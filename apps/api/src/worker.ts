@@ -6,6 +6,7 @@ import { Jobs, QUEUES, type QueueName } from './core/jobs.js';
 import { Mailer } from './core/mail.js';
 import { LOG, type Log } from './core/tokens.js';
 import { AuditService } from './modules/audit/audit.controller.js';
+import { ErpService } from './modules/erp/erp.service.js';
 import { PostingService } from './modules/erp/posting.service.js';
 import { DigestService } from './modules/invoices/digest.js';
 import { Flow } from './modules/invoices/flow.js';
@@ -25,6 +26,7 @@ export class Worker {
     reading: ReadingService,
     flow: Flow,
     posting: PostingService,
+    erp: ErpService,
     private readonly digest: DigestService,
     private readonly audit: AuditService,
     @Inject(LOG) private readonly log: Log,
@@ -33,6 +35,7 @@ export class Worker {
       mail: { run: (data: { id: string }, job) => mailer.send(data.id, job.lastTry), atOnce: 2 },
       read: { run: (data: { invoiceId: string; learn?: boolean }, job) => (data.learn ? reading.learn(data.invoiceId) : reading.run(data.invoiceId, job.lastTry)) },
       post: { run: (data: { invoiceId: string }, job) => posting.run(data.invoiceId, job.lastTry) },
+      sync: { run: (data: { companyId?: string }) => (data.companyId ? erp.sync(data.companyId) : erp.syncAll()) },
       recheck: { run: () => flow.everyHour() },
       digest: { run: () => this.digest.send() },
       tidy: { run: () => this.tidy() },

@@ -10,6 +10,7 @@ import { AccessGuard } from './core/guard.js';
 import { HealthController } from './core/health.controller.js';
 import { Jobs } from './core/jobs.js';
 import { Mailer } from './core/mail.js';
+import { Reach } from './core/reach.js';
 import { CONFIG, LOG, type Log } from './core/tokens.js';
 import { Work } from './core/work.js';
 import { AuditController, AuditService } from './modules/audit/audit.controller.js';
@@ -22,6 +23,8 @@ import { PeopleController, PeopleService } from './modules/people/people.control
 import { ApprovalsController } from './modules/approvals/approvals.controller.js';
 import { ApprovalsService } from './modules/approvals/approvals.service.js';
 import { RulesService } from './modules/approvals/rules.service.js';
+import { ErpController } from './modules/erp/erp.controller.js';
+import { ErpService } from './modules/erp/erp.service.js';
 import { PostingService } from './modules/erp/posting.service.js';
 import { DigestService } from './modules/invoices/digest.js';
 import { Flow } from './modules/invoices/flow.js';
@@ -49,7 +52,7 @@ export class AppModule {
   static with(config: Config, log: Log, parts: Parts = {}): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController],
+      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController, ErpController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOG, useValue: log },
@@ -70,6 +73,8 @@ export class AppModule {
         InvoicesService,
         ReadingService,
         DigestService,
+        Reach,
+        ErpService,
         PostingService,
         { provide: READER, useValue: parts.reader ?? localReader },
         Worker,

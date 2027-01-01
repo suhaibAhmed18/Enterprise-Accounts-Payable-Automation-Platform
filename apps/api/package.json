@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@apex/business-central": "workspace:*",
     "@apex/shared": "workspace:*",
     "@fastify/cookie": "11.1.6",
     "@fastify/helmet": "13.2.1",

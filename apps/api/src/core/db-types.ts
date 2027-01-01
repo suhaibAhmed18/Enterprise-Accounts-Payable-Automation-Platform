@@ -186,8 +186,10 @@ export interface Companies {
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
   erpCompanyId: string | null;
+  erpExemptGroup: string | null;
   erpProblem: string | null;
   erpSyncedAt: Timestamp | null;
+  freightAccountId: string | null;
   id: Generated<string>;
   legalName: string | null;
   name: string;
@@ -195,6 +197,7 @@ export interface Companies {
   priceTolerance: Generated<Numeric>;
   state: string | null;
   street: string | null;
+  taxAccountId: string | null;
   taxRate: Numeric | null;
   zip: string | null;
 }
