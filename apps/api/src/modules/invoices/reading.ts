@@ -3,7 +3,7 @@ import { cents, dec, findByName, type InvoiceField, isRouting, nameKey, numberKe
 import { SYSTEM } from '../../core/actor.js';
 import { Vault } from '../../core/crypto.js';
 import { Database } from '../../core/db.js';
-import { FileStore, type FileType } from '../../core/files.js';
+import { FileStore, type FileType, keepable } from '../../core/files.js';
 import { LOG, type Log } from '../../core/tokens.js';
 import { Work } from '../../core/work.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
@@ -19,6 +19,7 @@ export interface Reader {
 }
 export const READER = Symbol('reader');
 
+const UNREADABLE = 'This page could not be read by the computer. Please type in what it says.';
 /** From here on a field counts as read. Below, a person compares it with the page. */
 const SURE = 0.8;
 const NEEDED: [field: InvoiceField, name: string][] = [['supplier', 'supplierName'], ['number', 'number'], ['date', 'date'], ['total', 'total'], ['tax', 'tax'], ['subtotal', 'subtotal'], ['freight', 'freight'], ['dueDate', 'dueDate'], ['orderNumber', 'orderNumber'], ['currency', 'currency']];
@@ -54,10 +55,16 @@ export class ReadingService {
       const code = (err as { code?: string }).code;
       if (!code && !lastTry) throw err;
       // A person can still type in what the page says.
-      trouble = code ? (err as Error).message : 'This page could not be read by the computer. Please type in what it says.';
+      trouble = code ? (err as Error).message : UNREADABLE;
       this.log.warn({ invoice: invoiceId, code, err: (err as Error).message }, 'could not read an invoice');
     }
-    await this.save(invoiceId, reading, trouble, companies);
+    const clean = reading && (JSON.parse(JSON.stringify(reading), (_, v: unknown) => (typeof v === 'string' ? keepable(v) : v)) as Reading);
+    await this.save(invoiceId, clean, trouble, companies).catch(async (err: { code?: string; message: string }) => {
+      // A page can say anything, such as an amount with twenty digits that the database refuses. Without this nobody would hear of the invoice.
+      if (!clean || !(lastTry || err.code?.startsWith('22'))) throw err;
+      this.log.warn({ invoice: invoiceId, code: err.code, err: err.message }, 'could not keep what was read');
+      await this.save(invoiceId, null, UNREADABLE, companies);
+    });
   }
 
   private async supplierOf(r: Reading): Promise<string | null> {
@@ -109,7 +116,8 @@ export class ReadingService {
       const routing = get('routingNumber');
       const account = get('accountNumber')?.replace(/[\s-]/g, '') ?? null;
       const bank = routing && account && isRouting(routing) && /^[A-Z0-9]{4,17}$/i.test(account) ? { routing, account } : null;
-      if (bank && ((r!.fields.routingNumber!.confidence < SURE) || r!.fields.accountNumber!.confidence < SURE)) unsure.push('bank');
+      // Bank details that make no sense are not the same as none. Somebody has to look at them, because the check for a changed account cannot.
+      if (routing && account && (!bank || r!.fields.routingNumber!.confidence < SURE || r!.fields.accountNumber!.confidence < SURE)) unsure.push('bank');
 
       const number = get('number')?.slice(0, 60) ?? null;
       const { words: _, ...kept } = r ?? { words: [] };

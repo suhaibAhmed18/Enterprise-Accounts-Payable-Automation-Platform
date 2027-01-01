@@ -6,7 +6,7 @@ import type { Actor } from '../../core/actor.js';
 import type { Config } from '../../core/config.js';
 import { Vault } from '../../core/crypto.js';
 import type { Trx } from '../../core/db.js';
-import { FileStore, type FileType } from '../../core/files.js';
+import { cleanName, FileStore, type FileType } from '../../core/files.js';
 import { asPdf } from '../../core/page.js';
 import { changedMeanwhile, conflict, forbidden, invalid, notFound, wrong } from '../../core/problem.js';
 import { CONFIG } from '../../core/tokens.js';
@@ -41,7 +41,7 @@ export class InvoicesService {
     const kept = await this.files.add(ctx.trx, file.name, file.bytes, by);
     const { id } = await ctx.trx.insertInto('invoices').values({ companyId: from.companyId, source: from.source, messageId: from.messageId ?? null, sender: from.sender ?? null, fileId: kept.id, enteredBy: by, branchId: from.branchId ?? null, departmentId: from.departmentId ?? null, companyGiven: !(from.byPage ?? from.source === 'email') }).returning('id').executeTakeFirstOrThrow();
     if (by) await this.touched(ctx.trx, id, by);
-    ctx.audit({ action: 'invoice.arrived', entity: 'invoice', entityId: id, companyId: from.companyId, label: file.name, data: { source: from.source, file: file.name, ...(from.sender ? { sender: from.sender } : {}) } });
+    ctx.audit({ action: 'invoice.arrived', entity: 'invoice', entityId: id, companyId: from.companyId, label: cleanName(file.name), data: { source: from.source, file: cleanName(file.name), ...(from.sender ? { sender: from.sender } : {}) } });
     ctx.job('read', { invoiceId: id });
     return { id, name: file.name };
   }

@@ -22,8 +22,10 @@ export function typeOf(bytes: Uint8Array): FileType | null {
   // Some programs write a few bytes in front of the header.
   return Buffer.from(bytes.subarray(0, 1024)).includes('%PDF-') ? 'application/pdf' : null;
 }
+/** PostgreSQL keeps neither a zero character nor half of an emoji, and refuses everything that comes with it. */
+export const keepable = (text: string): string => text.replaceAll('\0', '').toWellFormed();
 /** Keeps what people recognize, and nothing that could be a path or a trick. */
-export const cleanName = (name: string): string => name.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150) || 'invoice';
+export const cleanName = (name: string): string => keepable(name).normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150).toWellFormed() || 'invoice';
 
 /** In a folder of this server, or in a bucket of any S3-compatible storage. */
 @Injectable()

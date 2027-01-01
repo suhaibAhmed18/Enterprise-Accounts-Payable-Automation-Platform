@@ -62,8 +62,11 @@ export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner
       const more = dec(facts.tax).minus(facts.right).toFixed(2);
       return w(`${supplier} charged ${usd(more)} too much sales tax.`, `The rate where the goods arrive is ${showPercent2(facts.rightRate)}. ${first} used ${showPercent2(facts.rate)}.`, `${does('ask', 'asks')} ${first} for a corrected invoice.`, { left: 'Right', right: 'This invoice', rows: [['Sales tax rate', showPercent2(facts.rightRate), showPercent2(facts.rate)], ['Sales tax', usd(facts.right), usd(facts.tax)]] });
     }
-    case 'order_missing':
-      return w(`${facts.name} did not name a purchase order.`, `Your rule asks for an order number on every invoice above ${usd(facts.above)}. Nobody has confirmed that this was ordered.`, `${does('find', 'finds')} the order, or ${you ? 'confirm' : 'confirms'} that none is needed.`, { left: 'Your rule', right: 'This invoice', rows: [['Order number', `Needed above ${usd(facts.above)}`, 'None given']] });
+    case 'order_missing': {
+      // The limit is in the currency of the company, whatever the invoice is in.
+      const above = showMoney(facts.above, facts.currency);
+      return w(`${facts.name} did not name a purchase order.`, `Your rule asks for an order number on every invoice above ${above}${facts.other ? `, and on every one that is not in ${facts.currency}` : ''}. Nobody has confirmed that this was ordered.`, `${does('find', 'finds')} the order, or ${you ? 'confirm' : 'confirms'} that none is needed.`, { left: 'Your rule', right: 'This invoice', rows: [['Order number', `Needed above ${above}`, 'None given']] });
+    }
     case 'order_unknown':
       if (facts.belongsTo) return w(`Order ${facts.number} belongs to another supplier.`, `It was placed with ${facts.belongsTo}, not with ${supplier}.`, `${does('find', 'finds')} the right order, or ${you ? 'ask' : 'asks'} ${first}.`, { left: `Order ${facts.number}`, right: 'This invoice', rows: [['Supplier', facts.belongsTo, supplier]] });
       if (facts.canceled) return w(`Order ${facts.number} was canceled.`, 'Nothing should have been delivered for it.', `${does('ask', 'asks')} ${first} what was delivered.`);

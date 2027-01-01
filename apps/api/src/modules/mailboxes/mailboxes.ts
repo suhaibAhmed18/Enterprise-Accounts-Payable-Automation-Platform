@@ -111,7 +111,7 @@ export class MailboxesService {
     });
     await this.work.run(SYSTEM, async (ctx) => {
       const note: string[] = [];
-      const row = await ctx.trx.insertInto('messages').values({ mailboxId: m.id, messageKey: mail.key.slice(0, 500), sender: mail.from?.slice(0, 300) ?? null, subject: mail.subject?.slice(0, 300) ?? null, state: files.length ? 'added' : 'nothing', note: files.length ? null : mail.files.length ? 'No attachment was a PDF or a scan.' : 'No attachment.' }).onConflict((o) => o.doNothing()).returning('id').executeTakeFirst();
+      const row = await ctx.trx.insertInto('messages').values({ mailboxId: m.id, messageKey: mail.key.slice(0, 500), sender: mail.from?.slice(0, 300) ?? null, subject: mail.subject?.slice(0, 300).toWellFormed() ?? null, state: mail.problem ? 'refused' : files.length ? 'added' : 'nothing', note: mail.problem ?? (files.length ? null : mail.files.length ? 'No attachment was a PDF or a scan.' : 'No attachment.') }).onConflict((o) => o.doNothing()).returning('id').executeTakeFirst();
       if (row) {
         let added = 0;
         for (const f of files.slice(0, 50)) {

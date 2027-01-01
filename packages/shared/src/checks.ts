@@ -85,7 +85,7 @@ export interface CheckInput {
     bankLast4: string | null;
     lines: CheckLine[];
   };
-  company: { name: string; taxRate: string | null; priceTolerance: string; orderNeededAbove: string | null; needsAccounts: boolean };
+  company: { name: string; currency: string; taxRate: string | null; priceTolerance: string; orderNeededAbove: string | null; needsAccounts: boolean };
   supplier: { id: string; name: string; blocked: string | null; ordersNotNeeded: boolean } | null;
   similarSuppliers: { id: string; name: string }[];
   /** Null when the invoice names no account, or one that is on file. */
@@ -108,7 +108,7 @@ export interface Finding {
 }
 
 const FREIGHT = /\b(freight|shipping|delivery|handling|postage|fuel surcharge|s ?& ?h)\b/i;
-/** Carriers bill what they want. Such lines are rarely on an order, so they are not compared with it. */
+/** Carriers bill what they want, and such lines are rarely on an order. So they may be there without one, up to the price of the goods. */
 export const isFreight = (description: string): boolean => FREIGHT.test(description);
 
 const itemKey = (number: string) => number.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -120,7 +120,6 @@ export function pairLines(lines: readonly CheckLine[], ordered: readonly CheckOr
   for (const line of lines) {
     const chosen = ordered.find((o) => o.id === line.orderLineId);
     if (chosen) { out.set(line.id, chosen); taken.add(chosen.id); continue; }
-    if (isFreight(line.description)) continue;
     for (const order of ordered) {
       const item = line.itemNumber && order.itemNumber ? (itemKey(line.itemNumber) === itemKey(order.itemNumber) ? 1 : -0.3) : 0;
       const words = likeness(nameKey(line.description), nameKey(order.description));
@@ -144,7 +143,11 @@ const nearly = (a: Amount, b: Amount, slack: Amount = '0.01') => dec(a).minus(b)
 export function check(input: CheckInput): Finding[] {
   const { invoice: v, company, supplier, order } = input;
   const found: Finding[] = [];
-  const add = (kind: ProblemKind, key: string, field: Finding['field'], facts: Finding['facts'] = {}) => found.push({ kind, key, field, facts });
+  const add = (kind: ProblemKind, key: string, field: Finding['field'], facts: Finding['facts'] = {}) => {
+    // The same line twice is two problems, or a yes to one of them would wave all of them through.
+    const again = found.filter((f) => f.kind === kind && (f.key === key || f.key.startsWith(`${key} #`))).length;
+    found.push({ kind, key: again ? `${key} #${again + 1}` : key, field, facts });
+  };
 
   // ---------------------------------------------- is everything there, and read rightly
   const empty: InvoiceField[] = [];
@@ -165,7 +168,8 @@ export function check(input: CheckInput): Finding[] {
   if (supplier && input.newBank) add('bank', input.newBank.last4, 'bank', { name: supplier.name, last4: input.newBank.last4, onFile: input.newBank.onFile });
 
   const twin = input.twins.find((t) => t.sameFile) ?? input.twins.find((t) => t.sameNumber) ?? input.twins[0];
-  if (twin) add('duplicate', twin.id, 'number', { twin, name: supplier?.name ?? v.supplierName, number: v.number, date: v.date, total: v.total });
+  // A yes to two invoices over the same amount is no yes to two with the same number.
+  if (twin) add('duplicate', twin.sameFile || twin.sameNumber ? twin.id : `${twin.id} total`, 'number', { twin, name: supplier?.name ?? v.supplierName, number: v.number, date: v.date, total: v.total });
 
   // ---------------------------------------------- does it add up
   const lineSum = sum(v.lines.map((l) => l.amount));
@@ -182,24 +186,29 @@ export function check(input: CheckInput): Finding[] {
     if (dec(v.tax).gt(most)) {
       const right = cents(subtotal.times(company.taxRate).div(100));
       const charged = v.taxRate !== null && dec(v.taxRate).gt(company.taxRate) ? dec(v.taxRate) : dec(v.tax).div(subtotal.isZero() ? 1 : subtotal).times(100).toDecimalPlaces(2);
-      add('tax', `${cents(v.tax)} ${dec(company.taxRate)}`, 'tax', { tax: cents(v.tax), right, rate: charged.toString(), rightRate: dec(company.taxRate).toString() });
+      add('tax', `${cents(v.tax)} ${right} ${dec(company.taxRate)}`, 'tax', { tax: cents(v.tax), right, rate: charged.toString(), rightRate: dec(company.taxRate).toString() });
     }
   }
 
   // ---------------------------------------------- the order
   const above = company.orderNeededAbove;
   if (!order && v.orderNumber) add('order_unknown', v.orderNumber, 'orderNumber', { number: v.orderNumber });
-  else if (!order && !supplier?.ordersNotNeeded && above !== null && dec(v.total!).gt(above)) add('order_missing', 'order', 'orderNumber', { above, name: supplier?.name ?? v.supplierName });
+  else if (!order && !supplier?.ordersNotNeeded && above !== null && (v.currency !== company.currency || dec(v.total!).gt(above))) add('order_missing', `order ${cents(v.total!)} ${v.currency}`, 'orderNumber', { above, currency: company.currency, other: v.currency !== company.currency, name: supplier?.name ?? v.supplierName });
   if (order && supplier && order.supplierId !== supplier.id) add('order_unknown', `${order.number} other`, 'orderNumber', { number: order.number, belongsTo: order.supplierName });
   else if (order && order.state === 'canceled') add('order_unknown', `${order.number} canceled`, 'orderNumber', { number: order.number, canceled: true });
-  else if (order && order.currency !== v.currency) add('currency', `${v.currency} ${order.currency}`, 'currency', { currency: v.currency, ordered: order.currency, number: order.number });
+  else if (order && order.currency !== v.currency) add('currency', `${v.currency} ${cents(v.total!)} ${order.currency} ${order.number}`, 'currency', { currency: v.currency, ordered: order.currency, number: order.number });
   else if (order && dec(v.total!).gt(0)) {
     const paired = pairLines(v.lines, order.lines);
     const now = new Map<string, Decimal>();
+    // A supplier who calls everything "delivery" must not get around the order that way.
+    const shipping = v.lines.filter((l) => !paired.has(l.id) && isFreight(l.description));
+    const carried = sum([v.freight, ...shipping.map((l) => l.amount)]);
+    const fair = carried.lte(Decimal.max(0, sum(v.lines.filter((l) => paired.has(l.id)).map((l) => l.amount))));
+    if (!fair && !shipping.length) add('not_ordered', `freight ${cents(v.freight!)}`, 'freight', { description: 'Freight', amount: cents(v.freight!), number: order.number });
     for (const line of v.lines) {
       const o = paired.get(line.id);
       if (!o) {
-        if (!isFreight(line.description)) add('not_ordered', `${nameKey(line.description)} ${cents(line.amount)}`, `line:${line.id}`, { description: line.description, amount: cents(line.amount), number: order.number });
+        if (!fair || !isFreight(line.description)) add('not_ordered', `${nameKey(line.description)} ${cents(line.amount)}`, `line:${line.id}`, { description: line.description, amount: cents(line.amount), number: order.number });
         continue;
       }
       const limit = dec(o.unitPrice).times(dec(company.priceTolerance).div(100).plus(1));
