@@ -97,7 +97,10 @@ export class CompanySignIn {
     const query = req.query as Record<string, unknown>;
     const a = await this.take(req, reply, text(query.state), 'sent', 'done');
     if (!a) return this.page({ problem: 'late' });
-    return this.end(req, reply, a, (p) => this.openId.finish(p, req.url.slice(req.url.indexOf('?') + 1), text(query.state), this.vault.open(a.sealed, sealedFor(a.id))));
+    return this.end(req, reply, a, async (p) => {
+      if (p.kind !== 'oidc') throw new Refusal('mismatch');
+      return this.openId.finish(p, req.url.slice(req.url.indexOf('?') + 1), text(query.state), this.vault.open(a.sealed, sealedFor(a.id)));
+    });
   }
 
   /**
@@ -152,10 +155,9 @@ export class CompanySignIn {
   /** Turns what the provider said into a session, a fresh confirmation or the result of a test. Returns where the browser goes. */
   private async end(req: Req, reply: FastifyReply, a: Attempt, prove: (p: ProviderRow) => Promise<Proven>): Promise<string> {
     const p = await this.provider(a);
-    let address: string | null = null;
+    let proven: Proven | undefined;
     try {
-      const proven = await prove(p);
-      address = proven.address;
+      proven = await prove(p);
       if (a.purpose === 'test') return await this.endTest(req, a, p, { proven });
       // It may have been switched off while the person was typing their password.
       if (!p.active) throw new Refusal('switched');
@@ -168,7 +170,7 @@ export class CompanySignIn {
     } catch (err) {
       const reason = this.why(err, p);
       if (a.purpose === 'test') return this.endTest(req, a, p, { reason });
-      await this.refused(req, p, reason, address);
+      await this.refused(req, p, reason, proven);
       return a.purpose === 'confirm' ? this.page({ attempt: a.id, outcome: outcomeOf(reason) }) : this.page({ problem: outcomeOf(reason), next: a.next });
     } finally {
       if (a.purpose !== 'test') await this.work.read.deleteFrom('signInAttempts').where('id', '=', a.id).execute();
@@ -190,7 +192,7 @@ export class CompanySignIn {
         userId: user.id, complete: true, with: p.kind as 'oidc' | 'saml', providerId: p.id, ip: req.ip, agent: req.headers['user-agent'],
         expiresAt: proven.until && proven.until < latest ? proven.until : latest,
         // The provider may have let them in without asking anything. Then the next sensitive step asks.
-        confirmedAt: proven.at && proven.at.getTime() <= Date.now() ? proven.at : new Date(0),
+        confirmedAt: proven.at ? new Date(Math.min(proven.at.getTime(), Date.now())) : new Date(0),
       });
     });
   }
@@ -269,9 +271,9 @@ export class CompanySignIn {
   }
 
   // ------------------------------------------------ small things
-  private async refused(req: Req, p: ProviderRow, reason: Reason, address: string | null): Promise<void> {
+  private async refused(req: Req, p: ProviderRow, reason: Reason, who?: Proven): Promise<void> {
     if (!NOT_THEIRS.has(reason)) await this.attempts.failed(this.key(req), 40);
-    await this.work.run(this.machine(req), async (ctx) => ctx.audit({ action: 'sign_in_provider.refused', entity: 'sign_in_provider', entityId: p.id, label: p.name, data: { why: REASONS[reason], ...(address ? { address } : {}) } }));
+    await this.work.run(this.machine(req), async (ctx) => ctx.audit({ action: 'sign_in_provider.refused', entity: 'sign_in_provider', entityId: p.id, label: p.name, data: { why: REASONS[reason], ...(who ? { address: who.address, subject: who.subject } : {}) } }));
   }
   /** Never the error itself: libraries put tokens, assertions and claims into theirs. */
   private why(err: unknown, p: ProviderRow): Reason {

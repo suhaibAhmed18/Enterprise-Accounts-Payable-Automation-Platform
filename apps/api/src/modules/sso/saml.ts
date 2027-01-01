@@ -5,7 +5,7 @@ import { DOMParser } from '@xmldom/xmldom';
 import type { Config } from '../../core/config.js';
 import { Database } from '../../core/db.js';
 import { CONFIG } from '../../core/tokens.js';
-import { fromSaml, type Proven } from './identity.js';
+import { fromSaml, moment, type Proven } from './identity.js';
 import { addresses, type ProviderRow, type SamlSettings, settingsOf, SKEW_SECONDS } from './provider.js';
 import { type Reason, Refusal } from './reasons.js';
 
@@ -110,8 +110,8 @@ export class Saml {
       ...fromSaml(s.entityId, nameId, attributes, s.emailFrom),
       issuer: s.entityId,
       name: first('http://schemas.microsoft.com/identity/claims/displayname', 'displayName', 'name', 'cn', 'urn:oid:2.16.840.1.113730.3.1.241') ?? null,
-      at: dateOf(signedIn?.AuthnInstant),
-      until: dateOf(signedIn?.SessionNotOnOrAfter),
+      at: moment(Date.parse(signedIn?.AuthnInstant ?? '')),
+      until: signedIn?.SessionNotOnOrAfter && !Number.isNaN(Date.parse(signedIn.SessionNotOnOrAfter)) ? new Date(signedIn.SessionNotOnOrAfter) : null,
       claims: [['NameID', nameId.value], ...(nameId.format ? [['NameID format', nameId.format] as [string, string]] : []), ...Object.entries(attributes).map(([k, v]) => [k, v.join(', ')] as [string, string])],
     };
   }
@@ -122,11 +122,6 @@ export class Saml {
     return generateServiceProviderMetadata({ issuer: at.metadata, callbackUrl: at.answer, wantAssertionsSigned: true, identifierFormat: null });
   }
 }
-
-const dateOf = (text: string | undefined) => {
-  const at = new Date(text ?? Number.NaN);
-  return Number.isNaN(at.getTime()) ? null : at;
-};
 
 /** Before anything is believed: what no honest provider sends, and what attacks are made of. */
 function look(xml: string, here: string): void {

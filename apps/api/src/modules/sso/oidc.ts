@@ -5,7 +5,7 @@ import { Vault } from '../../core/crypto.js';
 import { Problem } from '../../core/problem.js';
 import { Reach } from '../../core/reach.js';
 import { CONFIG } from '../../core/tokens.js';
-import { type Claims, fromEntra, fromOpenId, type Proven } from './identity.js';
+import { type Claims, fromEntra, fromOpenId, moment, type Proven } from './identity.js';
 import { addresses, type EntraSettings, issuerOf, type OpenIdSettings, type ProviderRow, providerSecret, settingsOf, SKEW_SECONDS } from './provider.js';
 import { type Reason, Refusal } from './reasons.js';
 
@@ -95,7 +95,7 @@ export class OpenId {
       ...who,
       issuer: String(claims.iss),
       name: typeof (claims.name ?? about.name) === 'string' ? String(claims.name ?? about.name) : null,
-      at: typeof claims.auth_time === 'number' ? new Date(claims.auth_time * 1000) : null,
+      at: moment(Number(claims.auth_time) * 1000),
       until: null,
       claims: Object.entries({ ...about, ...claims }).filter(([k]) => !NOISE.has(k)).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]),
     };

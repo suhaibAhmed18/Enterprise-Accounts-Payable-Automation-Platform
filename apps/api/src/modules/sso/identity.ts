@@ -1,4 +1,5 @@
 import { email } from '@apex/shared';
+import { SKEW_SECONDS } from './provider.js';
 import { type Reason, Refusal } from './reasons.js';
 
 /** What a provider has proven about the person who just signed in there. */
@@ -18,6 +19,8 @@ export interface Proven {
   claims: [name: string, value: string][];
 }
 type Who = Pick<Proven, 'subject' | 'address' | 'doubt'>;
+/** A moment in the past. One that is still to come would count as "just now" for ever. */
+export const moment = (ms: number): Date | null => (ms > 0 && ms <= Date.now() + SKEW_SECONDS * 1000 ? new Date(ms) : null);
 export type Claims = Record<string, unknown>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -76,6 +76,7 @@ const FIELDS: Record<string, string | [label: string, kind: Kind]> = {
   'person.managerId': ['Reports to', 'person'],
   'person.withCode': 'With a code',
   'sign_in_provider.address': 'Email address',
+  'sign_in_provider.subject': 'Lasting id there',
   'sign_in_provider.why': 'Reason',
 };
 

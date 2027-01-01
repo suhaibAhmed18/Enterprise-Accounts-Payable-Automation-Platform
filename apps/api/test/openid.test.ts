@@ -367,6 +367,8 @@ describe('confirm that it is you', () => {
     };
     expect(await again({ ...who, auth_time: now() - 600 })).toBe('no_time');
     expect(await again({ ...who, auth_time: undefined })).toBe('no_time');
+    // A time that is still to come would be fresh for ever.
+    expect(await again({ ...who, auth_time: now() + 3600 })).toBe('no_time');
     expect(await again(member(TENANT, 'Somebody Else', 'else@northfield.test'))).toBe('nobody');
     expect((await b.send('PUT', 'settings', settings)).body.error.code).toBe('confirm');
     expect(await again(who)).toBe('ok');

@@ -108,6 +108,9 @@ describe('the one address that other websites may post to', () => {
     const url = await b.start(id);
     for (const RelayState of ['', '/invoices', 'https://evil.test', 'x'.repeat(43)]) expect((await b.post({ ...idp.form(url, says(p.email, { inResponseTo: null })), RelayState })).to).toBe(late);
     expect((await b.send('GET', `auth/sso/finish?state=${idp.read(url).relay}`)).to).toBe(late);
+    // Not through the door of the other protocol either.
+    expect((await b.send('GET', `auth/sso/callback?code=x&state=${idp.read(await b.start(id)).relay}`)).to).toBe(`${APP}/sign-in?problem=failed`);
+    expect(await lastWhy()).toMatch(/does not belong/);
     await refused(says(p.email, { inResponseTo: null }), /does not belong/);
     await refused(says(p.email, { inResponseTo: '_of-another-request' }), /does not belong/);
     // The request in the signed part counts, not the one outside.
