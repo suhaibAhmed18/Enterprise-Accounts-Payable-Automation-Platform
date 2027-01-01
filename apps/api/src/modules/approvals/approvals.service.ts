@@ -184,13 +184,13 @@ export class ApprovalsService {
 
   async approve(who: Actor, invoiceId: string, body: z.output<typeof ApproveBody>): Promise<void> {
     const done = await this.work.run(who, async (ctx) => {
-      const { v } = await this.mine(ctx, who, invoiceId, body.version);
+      const { v, task: seen } = await this.mine(ctx, who, invoiceId, body.version);
       // The task can be an hour old. Since then somebody may have lost a role or got a lower limit, the supplier may have been
       // blocked, or another invoice used up the order. All of it has to be right at the very moment of the decision.
       await this.recheck(ctx, invoiceId);
       const task = await this.taskOf(ctx, who, invoiceId);
-      // What was found stays, so this does not end with an error here.
-      if (!task) return false;
+      // What was found stays, so this does not end with an error here. Another approval means that something changed which they have not seen.
+      if (task?.approvalId !== seen.approvalId) return false;
       await ctx.trx.updateTable('approvalTasks').set({ state: 'approved', decidedAt: new Date(), comment: body.comment }).where('id', '=', task.id).execute();
       ctx.audit({ action: 'invoice.step_approved', entity: 'invoice', entityId: v.id, companyId: v.companyId, label: v.number, data: { step: task.step, comment: body.comment, ...(task.insteadOf ? { insteadOf: task.insteadOf } : {}) } });
       const accepted = await ctx.trx.selectFrom('problems').select('id').where('invoiceId', '=', v.id).where('state', '=', 'accepted').executeTakeFirst();
@@ -198,7 +198,7 @@ export class ApprovalsService {
       await this.proceed(ctx, task.approvalId, full, facts);
       return true;
     });
-    if (!done) throw conflict('Something changed since this was sent to you, so it is not waiting for you any more. Load the page again to see why.');
+    if (!done) throw conflict('Something changed since this was sent to you, so your decision was not saved. Load the page again to see what it is.');
   }
 
   async reject(who: Actor, invoiceId: string, body: z.output<typeof RejectBody>): Promise<void> {

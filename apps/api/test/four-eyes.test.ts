@@ -38,9 +38,10 @@ describe('a decision', () => {
       // As if each had been checked before the other one was saved.
       await s.w.db.updateTable('invoices').set({ orderNumber: '80001' }).where('id', '=', id).execute();
     }
-    // The order is news to this one, so the approval starts again and the second click decides.
-    await approve(s.tom, both[0]!);
-    await approve(s.tom, both[0]!);
+    // The order is news to the first one too, so the approval starts again, and only a second look decides.
+    expect((await approve(s.tom, both[0]!)).status).toBe(409);
+    expect((await s.see(both[0]!)).orderFound).toBe('80001');
+    expect((await approve(s.tom, both[0]!)).status).toBe(204);
     expect(await state(both[0]!)).toBe('posting');
     expect((await approve(s.tom, both[1]!)).status).toBe(409);
     expect(await s.kinds(both[1]!)).toEqual(['quantity']);
