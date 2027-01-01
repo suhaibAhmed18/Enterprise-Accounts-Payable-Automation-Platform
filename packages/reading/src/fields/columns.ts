@@ -26,7 +26,7 @@ const KINDS: [ColumnKind, string][] = [
   ['quantity', '(?:qty|quantity|quan|qnty)(?: ?(?:shipped|ship|shpd|shp|invoiced|inv|billed|delivered|deliv|returned|used|sold|hrs|/hrs|hours|/hours|units|/units))?|(?:shipped|ship|shp|shpd|invoiced|billed|delivered|returned|net|actual) ?(?:qty|quantity|weight|wt|units)?|hours|hrs|hrs/qty|units?/hours|qty/hours|hours/qty|hours / qty|qty / hours|qty/hrs|units|days|cases|pieces|pcs|gallons|gals?|tons|yards|copies|sheets|no of units|usage|users?|seats|licenses|(?:total|regular|reg|billable|billed) (?:hours|hrs)|net (?:weight|wt)|qty usd?|count|months|weeks|nights|miles|loads|impressions|no of (?:pieces|days|hours)'],
   ['ordered', '(?:qty |quantity )?(?:ordered|order|ord|ordrd|back ?ordered|back ?order|b/o|bo|open|backord|bkord|allocated|balance)(?: ?(?:qty|quantity|ord|ordered))?|previously shipped'],
   ['item', '(?:item|part|product|prod|catalog|cat|cat\\.|stock|style|material|mat|sku|article|mfg|mfr|our|vendor|inventory|model|order|service|manufacturer|supplier|customer|cust|commodity|job|plu|reference)(?: part| item| product| stock)? ?(?:number|no|#|num|nbr|code|id)|sku|sku ?#|upc|ndc|part|item|code|product id|catalog|plu|item/part|part/item|stock|model|p/n|isbn|cpt|cpt code|proc code|item sku'],
-  ['description', '(?:item |product |service |charge |charges |work |job |part |material |goods )?(?:description|descriptions|desc|descrip|details?|particulars)(?: of (?:goods|services?|work|charges?|items?|product|merchandise|work performed|services? rendered|services? performed))?|(?:product|service|services|activity|items?|goods|particulars|charge|charge type|materials?|products?)(?: ?[/&] ?(?:service|services|description|product|products|details))?|services? (?:performed|rendered|provided)|work performed|item ?(?:[/&]|and) ?description|product description|description ?[/&] ?(?:notes|details|services?|part|item)|task|professional services|title|equipment|equipment description|item name|name of item|product and description|category|type of service|merchandise|summary'],
+  ['description', '(?:item|part|product|stock|sku|catalog)(?: ?(?:number|no|#|code|id))? ?(?:/|-|&|and) ?(?:product )?(?:description|desc)|(?:item |product |service |charge |charges |work |job |part |material |goods )?(?:description|descriptions|desc|descrip|details?|particulars)(?: of (?:goods|services?|work|charges?|items?|product|merchandise|work performed|services? rendered|services? performed))?|(?:product|service|services|activity|items?|goods|particulars|charge|charge type|materials?|products?)(?: ?[/&] ?(?:service|services|description|product|products|details))?|services? (?:performed|rendered|provided)|work performed|item ?(?:[/&]|and) ?description|product description|description ?[/&] ?(?:notes|details|services?|part|item)|task|professional services|title|equipment|equipment description|item name|name of item|product and description|category|type of service|merchandise|summary'],
   ['unit', 'u/?m|uom|um|unit|unit of measure|unit meas|per|pkg|pack|pack size|pack/size|size|u of m|unit/pkg|units of measure|measure|sell unit|price unit|price per unit|pricing uom|price um|price uom|uom price|u m|qty um|qty uom|sell uom'],
   ['line', 'line|ln|lin|line ?(?:#|no|number|item)|#|no|item ?(?:no)?|seq|pos|row|sl|sl no|s/n'],
   ['discount', '(?:disc|discount|dis)(?: ?(?:%|pct|percent|amt|amount))?|less|% ?(?:disc|discount|off)'],
@@ -36,8 +36,12 @@ const KINDS: [ColumnKind, string][] = [
 ];
 const COMPILED = KINDS.map(([kind, source]) => ({ kind, pattern: new RegExp(`^(?:${source})$`) }));
 
+/** "Line amount excl tax" and "Price usd" mean the same without their ending. */
+const plainHead = (phrase: string) => phrase.replace(/ (?:(?:excl|excluding|incl|including|before|ex|w\/o) (?:sales )?tax|usd|us|us\$)$/, '').trim() || phrase;
+
 function kindOf(phrase: string): ColumnKind | null {
-  for (const { kind, pattern } of COMPILED) if (pattern.test(phrase)) return kind;
+  const plain = plainHead(phrase);
+  for (const { kind, pattern } of COMPILED) if (pattern.test(plain)) return kind;
   return null;
 }
 
@@ -98,6 +102,17 @@ function stack(rows: Row[]): Part[] {
   return parts.sort((a, b) => a.x - b.x);
 }
 
+/** Heads of the boxes with the invoice number, the dates and the terms, which are no list of goods. */
+const ABOUT = /^(?:(?:invoice|bill|document|customer|cust|account|acct|client) (?:number|no|#|date|id|code)|(?:due|order|ship|shipped|invoice|statement) date|date (?:due|ordered|shipped)|terms|payment terms|ship via|shipped via|due|(?:customer |cust |your )?(?:p ?o|purchase order|order) (?:number|no|#)|purchase order|sales ?person|sales rep|sales order.*|page|amount due|balance due|total due|payments?)$/;
+
+function isAboutInvoice(columns: Column[]): boolean {
+  const about = columns.filter((c) => ABOUT.test(c.phrase)).length;
+  const sums = columns.filter((c) => /^(?:sub ?total|merchandise|freight|shipping|handling|(?:sales )?tax|misc.*|deposit|(?:invoice )?total(?: due)?)$/.test(c.phrase)).length;
+  const names = columns.some((c) => c.kind === 'description' || c.kind === 'item');
+  const numbers = columns.filter((c) => c.kind === 'quantity' || c.kind === 'price' || c.kind === 'amount').length;
+  return about > 3 || (about > 1 && numbers < 3) || (!names && (about > 0 || sums > 1)) || sums > 2;
+}
+
 /** Tries to read one to three rows as the head of a list of goods. */
 export function headAt(rows: Row[], start: number, recognized: boolean): TableHead | null {
   const first = rows[start]!;
@@ -108,18 +123,27 @@ export function headAt(rows: Row[], start: number, recognized: boolean): TableHe
     if (group.length < count || last.page !== first.page) break;
     if (count > 1 && last.base - group.at(-2)!.base > 1.75 * Math.max(last.size, first.size)) break;
     if (last.tokens.some((t) => (parseAmount(t.text)?.decimals ?? 0) > 0)) break;
+    // Heads are words. A number means that this is a filled-in box or already the first line.
+    if (group.some((row) => row.tokens.some((t) => /\d{2}/.test(t.text)))) break;
     const parts = stack(group);
     const columns: Column[] = [];
     let words = 0;
     let known = 0;
+    let odd = 0;
     for (const part of parts) {
       const read = columnsOfPart(part, recognized);
       words += part.tokens.length;
-      if (!read) continue;
-      known += part.tokens.length;
-      columns.push(...read);
+      if (read) {
+        known += part.tokens.length;
+        columns.push(...read);
+      } else {
+        // An unusual word still marks a column; what is in it has to tell its meaning.
+        odd++;
+        columns.push({ kind: 'other', phrase: phraseOf(part.tokens, recognized), x: part.x, right: part.right, from: part.x, to: part.right });
+      }
     }
-    if (known < words * 0.7 || columns.length < 2) continue;
+    if (columns.length - odd < 2 || odd > columns.length * 0.45 || (known < words * 0.7 && columns.length - odd < 3 && odd > 1)) continue;
+    if (isAboutInvoice(columns)) continue;
     const kinds = new Set(columns.map((c) => c.kind));
     const numbers = ['amount', 'price', 'quantity'].filter((k) => kinds.has(k as ColumnKind)).length;
     const names = ['description', 'item'].filter((k) => kinds.has(k as ColumnKind)).length;
@@ -161,6 +185,5 @@ function settle(columns: Column[]): Column[] {
     const named = sorted.find((c) => c.kind === 'item' && /^(?:item|part|product|material)$/.test(c.phrase));
     if (named) named.kind = 'description';
   }
-  if (!has('amount') && sorted.filter((c) => c.kind === 'price').length === 1 && !has('quantity')) has('price')!.kind = 'amount';
   return sorted;
 }

@@ -18,9 +18,9 @@ export interface RawWord {
   row: number;
 }
 
-/** How tesseract looks for text: a page with columns, loose pieces anywhere, one block, or one line. */
-export type Mode = 'page' | 'scattered' | 'block' | 'line';
-const MODES: Record<Mode, string> = { page: '3', scattered: '11', block: '6', line: '7' };
+/** How tesseract looks for text: a page with columns, loose pieces anywhere, one line, or one letter. */
+export type Mode = 'page' | 'scattered' | 'line' | 'letter';
+const MODES: Record<Mode, string> = { page: '3', scattered: '11', line: '7', letter: '10' };
 
 const data = dirname(createRequire(import.meta.url).resolve('@tesseract.js-data/eng/package.json'));
 

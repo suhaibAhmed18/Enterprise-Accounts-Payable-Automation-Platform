@@ -39,7 +39,7 @@ const N = '(?: ?(?:number|numbers|num|nbr|no|#|id|code))';
 
 const PATTERNS: [Kind, number, string][] = [
   // Numbers that look like invoice numbers and are not.
-  ['other', 1, `(?:original|applies to|applied to|apply to|credited|related|reference|against|for) (?:invoice|inv)${N}?`],
+  ['other', 1, `(?:original|applies to|applied to|apply to|credited|related|reference|against|for) (?:invoice|inv)(?:${N}| date)?`],
   ['other', 1, `(?:customer|cust|client|patient|member|vendor|supplier|dealer|store|branch|location|department|dept|route|job|project|matter|client matter|work order|wo|ticket|service ticket|delivery|delivery ticket|load|packing slip|packing list|picking|shipment|tracking|bol|bill of lading|b/l|pro|contract|quote|quotation|estimate|proposal|sales order|so|salesorder|our order|release|requisition|req|case|claim|serial|model|lot|batch|license|permit|meter|unit|truck|trailer|driver|agreement|rental agreement|reservation|registration|policy|exemption|resale|certificate|cert|control|confirmation|transaction|check|cheque|duns|cage|npi|dea|form|plan|subscription|seal|container|appointment|cycle|group|order ref|shipper|web order|internet order|registration|asn|edi|gl|s/o|slip)${N}`],
   ['other', 1, `(?:customer|client|our|order|ship|shipping|shipped|ship via|shipped via|via|carrier|ordered|sales|store|job|project|matter|work order|ticket|quote|estimate|contract|service|pickup|pick up|delivery|delivered|received|print|printed|post|posting|period|start|end|from|through|thru|cut off|cutoff|closing|last payment|payment|paid|discount|po|purchase order|effective|expiration|exp|expires|entered|requested|promised|completion|completed|call|read|next read|reading|cancel|week ending|week|check) date`],
   ['other', 1, 'date (?:ordered|shipped|delivered|received|printed|paid|required|entered|completed|of service|of order|of delivery|of shipment|of supply|requested)'],
@@ -58,6 +58,7 @@ const PATTERNS: [Kind, number, string][] = [
   ['dueDate', 0.92, 'due|net due|is due'],
 
   ['orderNumber', 0.98, `(?:customer |cust |your |client |buyer |buyers |customers |blanket )?(?:purchase order|po|p o|purch order|purchase ord|p/o)(?: ref| reference)?${N}?`],
+  ['other', 1, 'return authorization|rma|ra|original invoice date'],
   ['orderNumber', 0.9, `(?:customer|cust|your|client|buyers?|customers) (?:order|ord)(?: ref)?${N}?`],
   ['orderNumber', 0.55, `(?:order|ord)${N}`],
 
@@ -68,14 +69,14 @@ const PATTERNS: [Kind, number, string][] = [
   ['bankAccount', 0.97, `(?:bank|checking|check|deposit|ach|wire|beneficiary|savings|dda|credit to|receiving|our bank)(?: ?(?:account|acct|a/c))${N}?|dda${N}?`],
   ['account', 0.6, `(?:account|acct|a/c|acc)${N}?`],
 
-  ['billTo', 0.97, `(?:bill|billed|billing|invoice|invoiced|sold|sell|charge|charged|credit|credited)(?: to)(?: address| party)?${N}?|bill to/sold to|sold to/bill to|billing (?:address|information)|(?:customer|client|buyer) (?:name|address|name and address|information|info|details)|invoice for|prepared for|bill to customer|to`],
+  ['billTo', 0.97, `(?:bill|billed|billing|invoice|invoiced|sold|sell|charge|charged|credit|credited)(?: to)(?: address| party)?${N}?|bill to/sold to|sold to/bill to|billing (?:address|information)|(?:customer|client|buyer) (?:name|address|name and address|information|info|details)|invoice for|prepared for|service for|bill to customer|to`],
   ['billTo', 0.85, 'customer|client|purchaser|billed|bill to|sold to|for'],
   ['shipTo', 0.97, `(?:ship|shipped|shipping|deliver|delivered|delivery|consigned|dispatch)(?: to)(?: address| party)?${N}?|(?:shipping|delivery|service|job|site|project|work|property|installation|job site|jobsite) (?:address|location|site)|consignee|jobsite|job site|ship from|shipped from|shipper|origin|destination|service at|work performed at|premises|end user|location`],
   ['remitTo', 0.97, '(?:please )?(?:remit|send|mail|make)(?: all| your)?(?: payments?| checks?| checks? payable| remittance)? to|remit(?:tance)? (?:address|to address)|(?:please )?make (?:all )?checks? payable to|checks? payable to|payable to|pay to|payment address|remittance|payee|beneficiary|beneficiary name|account name|name on account|send payments? to|mail (?:payments?|checks?) to|pay to the order of'],
   ['from', 0.9, 'from|vendor|supplier|seller|sold by|billed by|issued by|invoice from|bill from|service provider|provider'],
 
   ['fax', 1, 'fax|fx|facsimile|f|fax #|fax no|fax number|telefax'],
-  ['phone', 1, 'phone|telephone|tel|ph|t|p|o|office|main|toll free|call|phone #|phone no|phone number|tel #|tel no|mobile|cell|direct|customer service|phone/fax'],
+  ['phone', 1, 'phone|telephone|tel|ph|t|p|o|office|main|toll free|call|phone #|phone no|phone number|tel #|tel no|mobile|cell|direct|customer (?:service|care|support|inquiries|relations)|phone/fax|questions|billing questions|billing inquiries|inquiries'],
   ['email', 1, 'email|e mail|mail|e|email address'],
 ];
 

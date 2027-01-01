@@ -43,5 +43,11 @@ export function dateAtStart(words: string[]): (FoundDate & { count: number }) | 
     const found = parseDate(words.slice(0, count).join(' '));
     if (found) return { ...found, count };
   }
+  // "12/22/2 025", as scans sometimes come apart.
+  for (const count of [2, 3]) {
+    const joined = words.slice(0, count).join('');
+    const found = words.length >= count && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(joined) ? parseDate(joined) : null;
+    if (found) return { ...found, count };
+  }
   return null;
 }

@@ -1,14 +1,14 @@
-import type { Found } from '../types.js';
+import type { Token } from '../layout/tokens.js';
+import { valueOf, type Value } from './candidates.js';
 import type { Context } from './context.js';
-import { round } from './candidates.js';
 
 const CODES = /^\(?(USD|CAD|EUR|GBP|AUD|MXN|CHF|JPY|CNY)\)?[.,:;]?$/;
 const SIGNS: Record<string, string> = { '€': 'EUR', '£': 'GBP', '¥': 'JPY', 'C$': 'CAD', 'CA$': 'CAD', 'CAD$': 'CAD', 'US$': 'USD', 'USD$': 'USD', 'A$': 'AUD' };
 
 /** The currency the page names, or the US dollar when it only shows a dollar sign. */
-export function readCurrency(context: Context): Found | undefined {
-  const votes = new Map<string, { count: number; token: Context['rows'][number]['tokens'][number] }>();
-  let dollar: Context['rows'][number]['tokens'][number] | undefined;
+export function readCurrency(context: Context): Value | undefined {
+  const votes = new Map<string, { count: number; token: Token }>();
+  let dollar: Token | undefined;
   let canada = false;
   for (const row of context.rows) {
     row.tokens.forEach((token, i) => {
@@ -20,8 +20,9 @@ export function readCurrency(context: Context): Found | undefined {
   }
   const ranked = [...votes].sort((a, b) => b[1].count - a[1].count);
   const first = ranked[0];
-  if (first) return { value: first[0], confidence: ranked.length > 1 ? 0.6 : 0.97, box: first[1].token.box };
-  if (dollar) return { value: 'USD', confidence: round(canada ? 0.5 : 0.94), box: dollar.box };
+  // A sign is easy to recognize, whatever the digits beside it look like.
+  if (first) return valueOf(first[0], ranked.length > 1 ? 0.6 : 0.97, [first[1].token], 1);
+  if (dollar) return valueOf('USD', canada ? 0.5 : 0.94, [dollar], 1);
   // No sign at all: dollars are likely in this market, but nothing on the page says so.
-  return canada ? undefined : { value: 'USD', confidence: 0.75 };
+  return canada ? undefined : valueOf('USD', 0.75, []);
 }

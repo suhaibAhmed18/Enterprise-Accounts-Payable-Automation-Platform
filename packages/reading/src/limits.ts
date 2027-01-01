@@ -10,4 +10,6 @@ export const limits = {
   /** Words on all pages together. */
   words: 60_000,
   heapMb: 768,
+  /** How much the whole process may grow while one file is read. */
+  growthMb: 1800,
 } as const;

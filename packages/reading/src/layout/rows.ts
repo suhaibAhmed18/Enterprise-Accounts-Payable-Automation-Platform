@@ -44,7 +44,7 @@ export function rowsOf({ page, width, height, tokens }: PageTokens, firstRow: nu
     let best: (typeof groups)[number] | undefined;
     for (let i = groups.length - 1; i >= 0 && groups[i]!.base > token.base - token.size * 2; i--) {
       const group = groups[i]!;
-      const reach = Math.min(group.size, token.size) * 0.38;
+      const reach = Math.max(Math.min(group.size, token.size), Math.max(group.size, token.size) * 0.6) * 0.38;
       const apart = Math.abs(group.base - token.base);
       if (apart > reach || (best && Math.abs(best.base - token.base) <= apart)) continue;
       // Words over each other are two rows, unless they stand on exactly the same line.

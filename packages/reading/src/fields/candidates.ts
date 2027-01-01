@@ -1,10 +1,23 @@
 import type { Cell, Row } from '../layout/rows.js';
 import { unite, type Token } from '../layout/tokens.js';
-import type { FieldHint, Found } from '../types.js';
+import type { FieldHint, FieldName, Found } from '../types.js';
 import { dateAtStart } from '../values/date.js';
 import { looksLikeCode, parseTaxId } from '../values/codes.js';
 import { sureness, type Context } from './context.js';
 import type { Kind, Label } from './labels.js';
+
+/** A field with the words it was read from. */
+export interface Value extends Found {
+  tokens: Token[];
+}
+
+export type Values = Partial<Record<FieldName, Value>>;
+
+/** The confidence is how sure the finding is; how well the words could be read comes on top of it. */
+export function valueOf(value: string, confidence: number, tokens: Token[], sure = sureness(tokens)): Value {
+  const box = unite(tokens.map((t) => t.box));
+  return { value, confidence: round(confidence * sure), ...(box ? { box } : {}), tokens };
+}
 
 /** One possible value for a field. */
 export interface Candidate {
@@ -134,13 +147,13 @@ export function candidatesFor(context: Context, kind: Kind, read: Reader, skip: 
 function ownedByAnother(context: Context, label: Label, token: Token): boolean {
   const row = context.rows.find((r) => r.tokens.includes(token))!;
   const own = context.labelsOf.get(row)!.filter((l) => l.right <= token.x + 1).at(-1);
-  if (!own || own.cell === label.cell) return false;
+  if (!own || own.cell === label.cell || ['phone', 'fax', 'email'].includes(own.kind)) return false;
   const cell = row.cells.find((c) => c.tokens.includes(token))!;
   return own.cell === cell || (own.cell.index === cell.index - 1 && own.to === own.cell.tokens.length);
 }
 
 /** Picks the best value and says how sure it is, which also depends on what else was possible. */
-export function choose(candidates: Candidate[]): (Found & { chosen: Candidate }) | undefined {
+export function choose(candidates: Candidate[]): Value | undefined {
   const groups = new Map<string, Candidate[]>();
   for (const candidate of candidates) groups.set(candidate.value, [...(groups.get(candidate.value) ?? []), candidate]);
   const ranked = [...groups.values()]
@@ -154,12 +167,7 @@ export function choose(candidates: Candidate[]): (Found & { chosen: Candidate })
   if (!first) return undefined;
   const rival = second ? second.score / first.score : 0;
   const doubt = rival > 0.93 ? 0.6 : rival > 0.84 ? 0.8 : 1;
-  return found(first.best, first.score * doubt);
+  return valueOf(first.best.value, first.score * doubt, first.best.tokens);
 }
-
-export const found = (candidate: Candidate, confidence: number): Found & { chosen: Candidate } => {
-  const box = unite(candidate.tokens.map((t) => t.box));
-  return { value: candidate.value, confidence: round(confidence * sureness(candidate.tokens)), ...(box ? { box } : {}), chosen: candidate };
-};
 
 export const round = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100) / 100;

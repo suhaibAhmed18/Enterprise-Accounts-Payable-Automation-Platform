@@ -1,8 +1,7 @@
-import type { FieldName, Found } from '../types.js';
-import { unite, type Token } from '../layout/tokens.js';
+import type { Token } from '../layout/tokens.js';
 import { isRoutingNumber } from '../values/codes.js';
-import { round, spotsOf } from './candidates.js';
-import { sureness, type Context } from './context.js';
+import { spotsOf, valueOf, type Values } from './candidates.js';
+import type { Context } from './context.js';
 import type { Label } from './labels.js';
 
 interface Number {
@@ -27,23 +26,19 @@ function digitsAt(context: Context, label: Label, fits: (digits: string) => bool
 }
 
 /** The supplier's bank. An account number counts only beside a routing number or with the word bank. */
-export function readBank(context: Context): Partial<Record<FieldName, Found>> {
-  const fields: Partial<Record<FieldName, Found>> = {};
+export function readBank(context: Context): Values {
+  const fields: Values = {};
   const routings: (Number & { valid: boolean })[] = [];
   for (const label of context.labels) {
     if (label.kind !== 'routingNumber') continue;
     const number = digitsAt(context, label, (digits) => digits.length === 9);
     if (number) routings.push({ ...number, valid: isRoutingNumber(number.value) });
   }
-  const put = (name: FieldName, { value, tokens }: Number, confidence: number) => {
-    const box = unite(tokens.map((t) => t.box));
-    fields[name] = { value, confidence: round(confidence * sureness(tokens)), ...(box ? { box } : {}) };
-  };
   const valid = routings.filter((r) => r.valid);
   const values = new Set(valid.map((r) => r.value));
   const routing = valid.find((r) => /ach/.test(r.label.phrase)) ?? valid[0] ?? routings[0];
   // A wrong check digit means a misread or mistyped number, so a person has to look.
-  if (routing) put('routingNumber', routing, !routing.valid ? 0.3 : values.size > 1 ? 0.7 : 0.97);
+  if (routing) fields.routingNumber = valueOf(routing.value, !routing.valid ? 0.3 : values.size > 1 ? 0.7 : 0.97, routing.tokens);
 
   const accounts: (Number & { score: number })[] = [];
   for (const label of context.labels) {
@@ -58,7 +53,7 @@ export function readBank(context: Context): Partial<Record<FieldName, Found>> {
   const account = accounts[0];
   if (account) {
     const rivals = accounts.some((a) => a.value !== account.value && a.score > account.score - 0.1);
-    put('accountNumber', account, account.score * (rivals ? 0.7 : 1));
+    fields.accountNumber = valueOf(account.value, account.score * (rivals ? 0.7 : 1), account.tokens);
   }
   return fields;
 }

@@ -1,83 +1,120 @@
-import { cents, truthOf, type Invoice, type Item, type Truth } from '../kit/invoice.js';
 import type { Omitted } from '../kit/layout.js';
-import type { Sheet, TextStyle } from '../kit/sheet.js';
+import { truthOf, type Invoice, type Item, type Party, type Truth } from '../kit/invoice.js';
+import type { Random } from '../kit/random.js';
+import type { Sheet } from '../kit/sheet.js';
 
-export const parens = (phone: string) => `(${phone.slice(0, 3)}) ${phone.slice(4)}`;
+export const noBank: Omitted[] = ['routingNumber', 'accountNumber'];
+
+export const paren = (phone: string) => `(${phone.slice(0, 3)}) ${phone.slice(4)}`;
 export const dots = (phone: string) => phone.replaceAll('-', '.');
-export const later = (date: Date, days: number) => new Date(date.getTime() + days * 86400000);
-export const cityLine = (party: { city: string; state: string; zip: string }) => `${party.city}, ${party.state} ${party.zip}`;
-export const whole = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-export const sumOf = (items: Item[]) => items.reduce((sum, item) => sum + item.amount, 0);
+export const place = (party: Party) => `${party.city}, ${party.state} ${party.zip}`;
+export const daysAfter = (date: Date, days: number) => new Date(date.getTime() + days * 86400000);
 
-export const row = (description: string, unit: string, quantity: number, price: number, code = ''): Item => ({
-  code, description, unit, quantity, price, amount: cents(quantity * price),
-});
+export const padLeft = (text: string, width: number) => text.slice(0, width).padEnd(width);
+export const padRight = (text: string, width: number) => text.padStart(width);
 
-export function reprice(invoice: Invoice, price: (item: Item, i: number) => number, quantity: (item: Item, i: number) => number): void {
-  invoice.items.forEach((item, i) => {
-    item.price = price(item, i);
-    item.quantity = quantity(item, i);
-    item.amount = cents(item.price * item.quantity);
+/** A whole number with commas; fractions as they are. */
+export const count = (n: number, places?: number) => n.toLocaleString('en-US', places === undefined ? { maximumFractionDigits: 4 } : { minimumFractionDigits: places, maximumFractionDigits: places });
+
+/** Half a cent goes up on invoices and down on credit memos. */
+const whole = (amount: number) => Math.sign(amount) * Math.round(Number(Math.abs(amount).toFixed(6)));
+export const cents = (dollars: number) => whole(dollars * 100);
+export const part = (amount: number, percent: number) => whole((amount * percent) / 100);
+
+/** New quantities or prices for the items, then the amounts again. `totalUp` has to follow. */
+export function relist(invoice: Invoice, change: (item: Item, index: number) => Partial<Item>): void {
+  invoice.items = invoice.items.map((item, index) => {
+    const next = { ...item, ...change(item, index) };
+    return { ...next, amount: cents(next.price * next.quantity) };
   });
+  totalUp(invoice);
 }
 
-/** Adds the invoice up again after its rows changed, or when it has fees on top. */
-export function retally(invoice: Invoice, { fees = 0, taxable }: { fees?: number; taxable?: number } = {}): void {
-  invoice.subtotal = sumOf(invoice.items);
-  invoice.tax = Math.round(((taxable ?? invoice.subtotal - invoice.discount) * invoice.taxRate) / 100);
+/** Every line once, at its price. */
+export const lumpSums = (invoice: Invoice) => relist(invoice, () => ({ quantity: 1 }));
+
+export interface Extras {
+  /** Percent of the goods. */
+  discount?: number;
+  /** Fees on rows of their own, in cents. */
+  fees?: number;
+  taxFreight?: boolean;
+  taxFees?: boolean;
+  /** Tax in several rows, each rounded by itself. */
+  rates?: number[];
+}
+
+/** Adds the invoice up from its lines and gives back the tax of each rate. */
+export function totalUp(invoice: Invoice, { discount = 0, fees = 0, taxFreight = false, taxFees = false, rates }: Extras = {}): number[] {
+  invoice.subtotal = invoice.items.reduce((sum, item) => sum + item.amount, 0);
+  invoice.discount = part(invoice.subtotal, discount);
+  const taxed = invoice.subtotal - invoice.discount + (taxFreight ? invoice.freight : 0) + (taxFees ? fees : 0);
+  const taxes = (rates ?? [invoice.taxRate]).map((rate) => part(taxed, rate));
+  if (rates) invoice.taxRate = Number(rates.reduce((sum, rate) => sum + rate, 0).toFixed(4));
+  invoice.tax = taxes.reduce((sum, tax) => sum + tax, 0);
   invoice.total = invoice.subtotal - invoice.discount + invoice.freight + fees + invoice.tax;
+  return taxes;
 }
 
-export function truth(invoice: Invoice, omit: Omitted[], fields: Truth['fields'] = {}): Truth {
-  const all = truthOf(invoice, omit);
-  return { ...all, fields: { ...all.fields, ...fields } };
-}
-
-export interface Cell {
-  w: number;
-  label: string;
-  value: string;
-}
-
-/** Boxes side by side with the label in the upper part and the value below it. */
-export function strip(
-  sheet: Sheet,
-  x: number,
-  y: number,
-  cells: Cell[],
-  { size = 9, labelSize = 7, labelHeight = 12, height = 30, fill, labelColor = '#000000', stroke = '#555555', align = 'center', bold = false, labelBold = false, divide = true }: {
-    size?: number; labelSize?: number; labelHeight?: number; height?: number; fill?: string; labelColor?: string; stroke?: string;
-    align?: 'left' | 'center' | 'right'; bold?: boolean; labelBold?: boolean; divide?: boolean;
-  } = {},
-): number {
-  for (const cell of cells) {
-    if (fill) sheet.box(x, y, cell.w, labelHeight, { fill });
-    sheet.box(x, y, cell.w, height, { stroke });
-    if (divide) sheet.rule(x, y + labelHeight, x + cell.w, y + labelHeight, 0.7, stroke);
-    const at = align === 'center' ? x + cell.w / 2 : align === 'right' ? x + cell.w - 4 : x + 4;
-    sheet.text(at, y + labelHeight - 3.5, cell.label, { size: labelSize, align, color: labelColor, bold: labelBold });
-    sheet.text(at, y + labelHeight + (height - labelHeight) / 2 + size * 0.35, cell.value, { size, align, bold });
-    x += cell.w;
+/** Prints everything in capitals, as older programs do. The names we know ourselves by stay as they are. */
+export function shout(invoice: Invoice): string[] {
+  const names = [invoice.buyer.name];
+  for (const party of [invoice.supplier, invoice.buyer, invoice.shipTo])
+    for (const key of ['name', 'street', 'city'] as const) party[key] = party[key].toUpperCase();
+  for (const item of invoice.items) {
+    item.description = item.description.toUpperCase();
+    item.unit = item.unit.toUpperCase();
   }
-  return y + height;
+  return names;
 }
 
-/** A label and its value on each row. */
+export const truth = (invoice: Invoice, omit: Omitted[], ourNames?: string[]): Truth => ({ ...truthOf(invoice, omit), ...(ourNames ? { ourNames } : {}) });
+
+export interface CellStyle {
+  head?: number;
+  body?: number;
+  size?: number;
+  headSize?: number;
+  fill?: string;
+  ink?: string;
+  line?: string;
+  align?: 'left' | 'center' | 'right';
+  bold?: boolean;
+}
+
+/** A row of boxes with a small heading above each value. Gives back its lower edge. */
+export function cells(s: Sheet, x: number, y: number, row: [width: number, head: string, value: string][], style: CellStyle = {}): number {
+  const { head = 14, body = 17, size = 9, headSize = 7.5, fill, ink = '#000000', line = '#444444', align = 'center', bold = false } = style;
+  for (const [width, title, value] of row) {
+    if (fill) s.box(x, y, width, head, { fill });
+    s.box(x, y, width, head, { stroke: line });
+    s.box(x, y + head, width, body, { stroke: line });
+    const at = align === 'center' ? x + width / 2 : align === 'right' ? x + width - 4 : x + 4;
+    s.text(at, y + head / 2 + headSize * 0.36, title, { size: headSize, align, color: ink, bold: true });
+    s.text(at, y + head + body / 2 + size * 0.36, value, { size, align, bold });
+    x += width;
+  }
+  return y + head + body;
+}
+
+/** Names on the left and values beside them. Gives back the baseline after the last one. */
 export function pairs(
-  sheet: Sheet,
-  y: number,
-  labelX: number,
+  s: Sheet,
+  x: number,
   valueX: number,
+  y: number,
   rows: ([label: string, value: string] | false)[],
-  { size = 9, leading = size * 1.45, labelAlign = 'left', valueAlign = 'left', labelStyle = {}, valueStyle = {} }: {
-    size?: number; leading?: number; labelAlign?: 'left' | 'right'; valueAlign?: 'left' | 'right'; labelStyle?: TextStyle; valueStyle?: TextStyle;
-  } = {},
+  style: { size?: number; leading?: number; labelAlign?: 'left' | 'right'; valueAlign?: 'left' | 'right'; bold?: boolean; color?: string; strongValue?: boolean } = {},
 ): number {
-  for (const pair of rows) {
-    if (!pair) continue;
-    sheet.text(labelX, y, pair[0], { size, align: labelAlign, ...labelStyle });
-    sheet.text(valueX, y, pair[1], { size, align: valueAlign, ...valueStyle });
+  const { size = 9, leading = size * 1.45, labelAlign = 'left', valueAlign = 'left', bold = false, color = '#000000', strongValue = false } = style;
+  for (const row of rows) {
+    if (!row) continue;
+    s.text(x, y, row[0], { size, align: labelAlign, bold, color });
+    s.text(valueX, y, row[1], { size, align: valueAlign, bold: strongValue });
     y += leading;
   }
   return y;
 }
+
+export const poBox = (random: Random) => `P.O. Box ${random.int(1000, 98999)}`;
+export const letters = (random: Random, n: number) => Array.from({ length: n }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[random.int(0, 22)]!).join('');

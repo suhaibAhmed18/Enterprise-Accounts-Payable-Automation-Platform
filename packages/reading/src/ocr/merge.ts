@@ -1,0 +1,117 @@
+import type { RawWord } from './engine.js';
+
+/** A word two readings had to agree on. */
+export interface SettledWord extends RawWord {
+  /** What the other reading saw here, when it differed. */
+  rival?: string;
+}
+
+const middleOf = (w: RawWord) => (w.y0 + w.y1) / 2;
+
+function touches(a: RawWord, b: RawWord): boolean {
+  const wide = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const shorter = Math.min(a.x1 - a.x0, b.x1 - b.x0);
+  return wide > shorter * 0.5 && middleOf(a) > b.y0 && middleOf(a) < b.y1 + 1 && middleOf(b) > a.y0 - 1 && middleOf(b) < a.y1 + 1;
+}
+
+const letters = (text: string) => text.replace(/[^a-z0-9]/gi, '');
+
+/** Equal, or words without numbers that differ only in a mark. In numbers every dot matters. */
+const same = (a: string, b: string) => a === b || (!/\d/.test(a) && letters(a).length > 1 && letters(a) === letters(b));
+
+/** Two sightings of one word leave little doubt. */
+const together = (a: number, b: number) => Math.min(0.99, 1 - (1 - a) * (1 - b) * 0.6);
+
+/** Scratches and the remains of ruled lines. */
+const isDirt = (word: RawWord) => /^[.,'`|_~\u2014\u2013\u2018\u2019:;[\]\\/*"\u00b0]+$/.test(word.text) || (/^[^a-z0-9$#%&@]+$/i.test(word.text) && word.confidence < 0.75) || word.confidence < 0.12;
+
+/** Tesseract can report one place twice when it cuts the page into blocks that overlap. */
+function once(words: RawWord[]): RawWord[] {
+  const kept: RawWord[] = [];
+  for (const word of [...words].sort((a, b) => b.confidence - a.confidence)) {
+    const twin = kept.some((w) => Math.min(w.x1, word.x1) - Math.max(w.x0, word.x0) > 0.7 * Math.max(w.x1 - w.x0, word.x1 - word.x0) && Math.min(w.y1, word.y1) - Math.max(w.y0, word.y0) > 0.6 * Math.min(w.y1 - w.y0, word.y1 - word.y0));
+    if (!twin) kept.push(word);
+  }
+  return kept;
+}
+
+/** Puts a number together that fell apart at its dot: "1,506" "." "56". */
+function joinNumbers(words: RawWord[]): RawWord[] {
+  const out: RawWord[] = [];
+  for (const word of [...words].sort((a, b) => a.x0 - b.x0)) {
+    const before = out.findLast((w) => Math.abs(w.base - word.base) < w.row * 0.25 && w.x1 <= word.x0 + 2 && word.x0 - w.x1 < Math.max(w.row, word.row) * 0.5);
+    const number = before && ((/^[$(-]{0,3}[\d,]*\d$/.test(before.text) && /^[.,]\d*[)-]?$/.test(word.text)) || (/^[$(-]{0,3}[\d,]*\d[.,]$/.test(before.text) && /^\d{1,4}[)-]?$/.test(word.text)));
+    if (before && number) {
+      Object.assign(before, { text: before.text + word.text, x1: word.x1, y0: Math.min(before.y0, word.y0), y1: Math.max(before.y1, word.y1), confidence: word.text.length === 1 ? before.confidence : Math.min(before.confidence, word.confidence) });
+    } else out.push({ ...word });
+  }
+  return out;
+}
+
+/**
+ * Puts two readings of one page together. Where they agree the word is surer than in either of them;
+ * where they differ the surer one stays, with little confidence and the other one noted.
+ */
+export function merge(first: RawWord[], second: RawWord[]): SettledWord[] {
+  const a = once(joinNumbers(first).filter((w) => !isDirt(w)));
+  const b = once(joinNumbers(second).filter((w) => !isDirt(w)));
+  const used = new Set<RawWord>();
+  const out: SettledWord[] = [];
+  const near = index(b);
+  for (const word of a) {
+    if (!word.confidence) continue;
+    const others = near(word).filter((other) => !used.has(other) && touches(word, other)).sort((x, y) => x.x0 - y.x0);
+    if (!others.length) {
+      out.push({ ...word, confidence: word.confidence * 0.86 });
+      continue;
+    }
+    const other = others[0]!;
+    if (others.length === 1 && same(word.text, other.text)) {
+      used.add(other);
+      out.push({ ...word, confidence: together(word.confidence, other.confidence) });
+      continue;
+    }
+    if (others.length > 1) {
+      others.forEach((o) => used.add(o));
+      const least = Math.min(...others.map((o) => o.confidence));
+      const agree = letters(word.text) === letters(others.map((o) => o.text).join(''));
+      // "1,506.56" in one piece is right, "58|LBR-248" in one piece is two columns.
+      if (agree && /^[\d.,$()-]+$/.test(word.text)) out.push({ ...word, confidence: together(word.confidence, least) });
+      else if (agree || least > word.confidence) out.push(...others.map((o) => ({ ...o, confidence: agree ? together(o.confidence, word.confidence) : o.confidence * 0.62 })));
+      else out.push({ ...word, confidence: word.confidence * 0.62, rival: others.map((o) => o.text).join('') });
+      continue;
+    }
+    // One word here may be several words there, which the next ones will show.
+    const parts = a.filter((w) => w !== word && !used.has(other) && w.confidence > 0 && touches(w, other));
+    if (parts.length) {
+      const joined = [word, ...parts].sort((x, y) => x.x0 - y.x0).map((w) => w.text).join('');
+      const agree = letters(joined) === letters(other.text);
+      if (agree && /^[\d.,$()-]+$/.test(other.text)) {
+        used.add(other);
+        parts.forEach((part) => (part.confidence = 0));
+        out.push({ ...other, confidence: together(word.confidence, other.confidence) });
+        continue;
+      }
+      out.push({ ...word, confidence: agree ? together(word.confidence, other.confidence) : word.confidence * 0.7, ...(agree ? {} : { rival: other.text }) });
+      continue;
+    }
+    used.add(other);
+    const [best, rest] = word.confidence >= other.confidence ? [word, other] : [other, word];
+    out.push({ ...best, confidence: best.confidence * 0.62, rival: rest.text });
+  }
+  const covered = index(out);
+  for (const word of b) {
+    if (!used.has(word) && word.confidence > 0.4 && !covered(word).some((other) => touches(word, other))) out.push({ ...word, confidence: word.confidence * 0.86 });
+  }
+  return out;
+}
+
+/** Words by their height on the page, to find neighbors quickly. */
+function index(words: RawWord[]): (word: RawWord) => RawWord[] {
+  const size = 64;
+  const bands = new Map<number, RawWord[]>();
+  for (const word of words) {
+    for (let band = Math.floor(word.y0 / size); band <= Math.floor(word.y1 / size); band++) bands.set(band, [...(bands.get(band) ?? []), word]);
+  }
+  return (word) => bands.get(Math.floor(middleOf(word) / size)) ?? [];
+}

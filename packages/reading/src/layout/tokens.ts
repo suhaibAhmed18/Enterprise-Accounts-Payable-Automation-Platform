@@ -122,6 +122,17 @@ function glue(tokens: Token[]): Token[] {
   return out;
 }
 
+/** Letter size and baseline from the tight box around a word, by the letters in it. Null for marks without letters. */
+export function stanceOf(text: string, top: number, bottom: number): { size: number; base: number } | null {
+  const hangs = /[gjpqyQ,;()$[\]|@/]/.test(text);
+  const high = /[A-Z0-9bdfhklit$()[\]|/%&#@]/.test(text);
+  if (!hangs && !high && !/[acemnorsuvwxz]/.test(text)) return null;
+  const size = (bottom - top) / ((high ? 0.72 : 0.52) + (hangs ? 0.2 : 0));
+  return { size, base: bottom - (hangs ? size * 0.2 : 0) };
+}
+
+export const lengthOf = (text: string) => [...text].reduce((sum, letter) => sum + breadth(letter), 0);
+
 export const wordOf = (token: Token, recognized: boolean): Word => ({
   text: token.text,
   page: token.page,

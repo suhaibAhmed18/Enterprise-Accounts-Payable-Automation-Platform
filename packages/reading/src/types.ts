@@ -100,5 +100,5 @@ export interface LayoutHints {
   /** Places that were read by mistake before. */
   avoid: Partial<Record<FieldName, FieldHint[]>>;
   /** Facts about the supplier itself that the page does not print as text, such as a name inside a logo. */
-  fixed: Partial<Record<'supplierName' | 'supplierTaxId' | 'supplierEmail' | 'supplierPhone', string>>;
+  fixed: Partial<Record<'supplierName' | 'supplierTaxId' | 'supplierEmail' | 'supplierPhone' | 'currency', string>>;
 }

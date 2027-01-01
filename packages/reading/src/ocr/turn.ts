@@ -20,8 +20,8 @@ export function turn({ width, height, data }: Gray, quarter: Quarter): Gray {
   return { width: w, height: h, data: out };
 }
 
-/** Sizes and rotates around the middle, clockwise in degrees, on white paper of the same size. */
-export function adjust(page: Gray, scale: number, degrees: number): Gray {
+/** Sizes and rotates around the middle, clockwise in degrees. `paper` fills the corners. */
+export function adjust(page: Gray, scale: number, degrees: number, paper = 255): Gray {
   if (scale === 1 && degrees === 0) return page;
   const source = createCanvas(page.width, page.height);
   const band = 256;
@@ -34,7 +34,7 @@ export function adjust(page: Gray, scale: number, degrees: number): Gray {
   }
   const canvas = createCanvas(Math.round(page.width * scale), Math.round(page.height * scale));
   const context = canvas.getContext('2d');
-  context.fillStyle = '#fff';
+  context.fillStyle = `rgb(${paper} ${paper} ${paper})`;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';

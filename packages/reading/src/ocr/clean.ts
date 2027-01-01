@@ -37,8 +37,11 @@ function middles({ width, height, data }: Gray, factor: number): Gray {
   return { width: w, height: h, data: out };
 }
 
-/** The middle value around each pixel, over a window of (2rx+1) by (2ry+1). */
-function median({ width, height, data }: Gray, rx: number, ry: number): Gray {
+/**
+ * The usual value around each block, over a window of (2rx+1) by (2ry+1). Light wins a close call,
+ * so the heavy letters of a heading are ink and not paper.
+ */
+function around({ width, height, data }: Gray, rx: number, ry: number): Gray {
   const out = new Uint8Array(width * height);
   const counts = new Uint32Array(256);
   for (let y = 0; y < height; y++) {
@@ -54,13 +57,95 @@ function median({ width, height, data }: Gray, rx: number, ry: number): Gray {
     for (let x = 0; x < width; x++) {
       if (x + rx < width) column(x + rx, 1);
       if (x - rx - 1 >= 0) column(x - rx - 1, -1);
-      let seen = 0;
+      let seen = counts[0]!;
       let value = 0;
-      while ((seen += counts[value]!) * 2 < total) value++;
+      while (seen < total * 0.62 && value < 255) seen += counts[++value]!;
       out[y * width + x] = value;
     }
   }
   return { width, height, data: out };
+}
+
+interface Band {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  shade: number;
+}
+
+/** The value in the middle when all pixels are sorted. */
+export function middleOf(data: Uint8Array): number {
+  const counts = new Uint32Array(256);
+  for (const value of data) counts[value]!++;
+  let value = 0;
+  for (let seen = counts[0]!; seen < data.length / 2; ) seen += counts[++value]!;
+  return value;
+}
+
+/** Dark boxes, such as the head of a table with white letters, with their exact edges. */
+function darkBands(page: Gray, blocks: Gray, factor: number, paper: number): Band[] {
+  const { width, height } = blocks;
+  const seen = new Uint8Array(width * height);
+  const dark = (i: number) => blocks.data[i]! < paper - 65;
+  const bands: Band[] = [];
+  for (let start = 0; start < seen.length; start++) {
+    if (seen[start] || !dark(start)) continue;
+    const box = { x0: width, y0: height, x1: 0, y1: 0 };
+    const stack = [start];
+    let size = 0;
+    seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      const x = i % width;
+      const y = (i - x) / width;
+      size++;
+      box.x0 = Math.min(box.x0, x);
+      box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y);
+      box.y1 = Math.max(box.y1, y);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const j = ny * width + nx;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height || seen[j] || !dark(j)) continue;
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+    const [w, h] = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1];
+    if (w < 8 || h < 4 || size < w * h * 0.62) continue;
+    bands.push(exact(page, { x0: box.x0 * factor, y0: box.y0 * factor, x1: (box.x1 + 1) * factor, y1: (box.y1 + 1) * factor, shade: 0 }, factor));
+  }
+  return bands;
+}
+
+/** Moves the edges of a band from whole blocks to the pixel where the dark begins. */
+function exact(page: Gray, band: Band, factor: number): Band {
+  const counts = new Uint32Array(256);
+  let total = 0;
+  for (let y = band.y0; y < Math.min(band.y1, page.height); y += 2) for (let x = band.x0; x < Math.min(band.x1, page.width); x += 2, total++) counts[page.data[y * page.width + x]!]!++;
+  let shade = 0;
+  for (let seen = counts[0]!; seen < total / 2; ) seen += counts[++shade]!;
+  const inBand = (x: number, y: number) => x >= 0 && y >= 0 && x < page.width && y < page.height && Math.abs(page.data[y * page.width + x]! - shade) < 45;
+  const row = (y: number) => {
+    let hits = 0;
+    let all = 0;
+    for (let x = band.x0 + factor; x < band.x1 - factor; x += 3, all++) if (inBand(x, y)) hits++;
+    return hits > all * 0.45;
+  };
+  const column = (x: number) => {
+    let hits = 0;
+    let all = 0;
+    for (let y = band.y0 + factor; y < band.y1 - factor; y += 2, all++) if (inBand(x, y)) hits++;
+    return hits > all * 0.45;
+  };
+  const edge = (from: number, step: 1 | -1, holds: (at: number) => boolean) => {
+    let at = from - step * 2 * factor;
+    for (let i = 0; i < 4 * factor && !holds(at); i++) at += step;
+    return at;
+  };
+  return { x0: edge(band.x0, 1, column), y0: edge(band.y0, 1, row), x1: edge(band.x1, -1, column) + 1, y1: edge(band.y1, -1, row) + 1, shade };
 }
 
 /**
@@ -69,21 +154,38 @@ function median({ width, height, data }: Gray, rx: number, ry: number): Gray {
  */
 export function evenOut(page: Gray, dpi: number): Gray {
   const factor = Math.max(2, Math.round(dpi / 37));
-  const paper = median(middles(page, factor), 8, 2);
+  const blocks = middles(page, factor);
+  const usual = middleOf(blocks.data);
+  const bands = darkBands(page, blocks, factor, usual);
+  for (const band of bands) {
+    // Blocks of a band say nothing about the paper beside it.
+    for (let y = Math.floor(band.y0 / factor); y <= Math.min(blocks.height - 1, Math.floor(band.y1 / factor)); y++) {
+      blocks.data.fill(usual, y * blocks.width + Math.max(0, Math.floor(band.x0 / factor)), y * blocks.width + Math.min(blocks.width, Math.floor(band.x1 / factor) + 1));
+    }
+  }
+  const paper = around(blocks, 11, 2);
   const { width, height, data } = page;
   const apart = new Uint8Array(width * height);
-  const counts = new Uint32Array(256);
   for (let y = 0; y < height; y++) {
     const y0 = Math.max(0, Math.min(paper.height - 1, Math.round(y / factor - 0.5)));
     for (let x = 0; x < width; x++) {
       const x0 = Math.max(0, Math.min(paper.width - 1, Math.round(x / factor - 0.5)));
-      const difference = Math.abs(data[y * width + x]! - paper.data[y0 * paper.width + x0]!);
-      apart[y * width + x] = difference;
-      counts[difference]!++;
+      apart[y * width + x] = Math.abs(data[y * width + x]! - paper.data[y0 * paper.width + x0]!);
     }
   }
+  for (const band of bands) {
+    const edge = Math.max(1, Math.round(dpi / 200));
+    for (let y = Math.max(0, band.y0 - edge); y < Math.min(height, band.y1 + edge); y++) {
+      for (let x = Math.max(0, band.x0 - edge); x < Math.min(width, band.x1 + edge); x++) {
+        const inside = y >= band.y0 + edge && y < band.y1 - edge && x >= band.x0 + edge && x < band.x1 - edge;
+        apart[y * width + x] = inside ? Math.abs(data[y * width + x]! - band.shade) : 0;
+      }
+    }
+  }
+  const counts = new Uint32Array(256);
+  for (const value of apart) counts[value]!++;
   // Ink is the darkest few pixels; a pale page is stretched until its ink is black.
-  const inked = (width * height) * 0.008;
+  const inked = width * height * 0.008;
   let ink = 255;
   for (let seen = 0; ink > 40 && (seen += counts[ink]!) < inked; ink--);
   // Most of the page is paper, so the middle difference measures its grain.
@@ -93,6 +195,24 @@ export function evenOut(page: Gray, dpi: number): Gray {
   const gain = 255 / (ink * 0.95 - floor);
   for (let i = 0; i < apart.length; i++) apart[i] = 255 - Math.max(0, Math.min(255, (apart[i]! - floor) * gain));
   return { width, height, data: apart };
+}
+
+/** Wipes single pixels that stand out from all around them, as on faxes. Dots and letters are larger than that. */
+export function withoutSpecks({ width, height, data }: Gray): Gray {
+  const out = data.slice();
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      const value = data[i]!;
+      const [left, right, up, down] = [data[i - 1]!, data[i + 1]!, data[i - width]!, data[i + width]!];
+      const far = value < left ? left - value > 60 && right - value > 60 && up - value > 60 && down - value > 60 : value - left > 60 && value - right > 60 && value - up > 60 && value - down > 60;
+      if (!far) continue;
+      let alike = 0;
+      for (const j of [i - width - 1, i - width + 1, i + width - 1, i + width + 1]) if (Math.abs(data[j]! - value) < 60) alike++;
+      if (alike < 2) out[i] = (left + right + up + down) / 4;
+    }
+  }
+  return { width, height, data: out };
 }
 
 /** Takes out ruled lines and boxes, which otherwise hide or split the text beside them. */
@@ -132,38 +252,4 @@ export function withoutRules(page: Gray, dpi: number): Gray {
   erase(width, height, (a, b) => b * width + a, (a, b) => dark(a, b));
   erase(height, width, (a, b) => a * width + b, (a, b) => dark(b, a));
   return { width, height, data };
-}
-
-/** How rough the page is: the share of ink pixels standing alone. */
-export function speckle({ width, height, data }: Gray): number {
-  let ink = 0;
-  let alone = 0;
-  for (let y = 1; y < height - 1; y += 2) {
-    for (let x = 1; x < width - 1; x++) {
-      const i = y * width + x;
-      if (data[i]! >= 128) continue;
-      ink++;
-      let near = 0;
-      for (const j of [i - 1, i + 1, i - width, i + width]) if (data[j]! < 128) near++;
-      if (near <= 1) alone++;
-    }
-  }
-  return ink ? alone / ink : 0;
-}
-
-/** Removes salt and pepper noise and keeps the edges of letters. */
-export function despeckle(page: Gray): Gray {
-  const { width, height, data } = page;
-  const out = data.slice();
-  const near = new Uint8Array(9);
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const i = y * width + x;
-      for (let k = 0, dy = -width; dy <= width; dy += width) for (let dx = -1; dx <= 1; dx++) near[k++] = data[i + dy + dx]!;
-      // Partial sort up to the middle is enough for the median of nine.
-      for (let a = 0; a <= 4; a++) for (let b = a + 1; b < 9; b++) if (near[b]! < near[a]!) [near[a], near[b]] = [near[b]!, near[a]!];
-      out[i] = near[4]!;
-    }
-  }
-  return { width, height, data: out };
 }

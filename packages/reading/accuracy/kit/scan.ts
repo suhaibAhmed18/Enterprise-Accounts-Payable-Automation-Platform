@@ -40,7 +40,7 @@ export async function scan(pdf: Uint8Array, style: ScanStyle, seed = 1): Promise
   const file = await PdfFile.open(pdf.slice());
   const random = new Random(seed * 7919);
   const pages: Gray[] = [];
-  for (let n = 1; n <= file.count; n++) pages.push(copy(await file.image(n, style.dpi), style, random));
+  for (let n = 1; n <= file.count; n++) pages.push(copy((await file.image(n, style.dpi)).picture, style, random));
   await file.close();
   return pages;
 }

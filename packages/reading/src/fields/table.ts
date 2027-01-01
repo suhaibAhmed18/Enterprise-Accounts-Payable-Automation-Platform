@@ -50,12 +50,13 @@ export function readGoods(context: Context): Goods {
     } else if (columns && open && row.page > page) {
       // The list goes on without a new head: skip the top of the page up to the first line that fits.
       page = row.page;
-      const next = all.slice(i).findIndex((r) => r.page === page && looksLikeLine(context, r, columns!));
+      const next = all.slice(i).findIndex((r, k) => r.page === page && (looksLikeLine(context, r, columns!) || headAt(all, i + k, context.recognized) !== null));
       if (next < 0) {
         i = endOfPage(all, i);
         continue;
       }
       i += next;
+      if (headAt(all, i, context.recognized)) continue;
     } else {
       i++;
       continue;
@@ -63,7 +64,9 @@ export function readGoods(context: Context): Goods {
     const { body, ended } = bodyFrom(context, all, i, columns!);
     setBounds(columns!, body, head?.rows ?? []);
     for (const r of body) rows.add(r);
-    items.push(...itemsOf(context, body.map((r) => cut(r, columns!)), columns!));
+    const cuts = body.map((r) => cut(r, columns!));
+    settleNumbers(columns!, cuts);
+    items.push(...itemsOf(context, cuts, columns!));
     i += body.length;
     if (ended) open = false;
   }
@@ -78,7 +81,7 @@ const endOfPage = (rows: Row[], from: number) => {
 const amountsIn = (row: Row) => row.tokens.map((t) => parseAmount(t.text)).filter((a): a is Amount => a !== null && (a.decimals >= 2 || a.money));
 
 function looksLikeLine(context: Context, row: Row, columns: Column[]): boolean {
-  if (!amountsIn(row).length || roleOf(phraseOf(row.tokens, context.recognized))) return false;
+  if (!amountsIn(row).length || roleOf(phraseOf(row.tokens, context.recognized), context.taught)) return false;
   const cells = cut(row, columns).cells;
   const money = columns.find((c) => c.kind === 'amount') ?? columns.find((c) => c.kind === 'price');
   const name = columns.find((c) => c.kind === 'description') ?? columns.find((c) => c.kind === 'item');
@@ -102,6 +105,8 @@ function bodyFrom(context: Context, all: Row[], start: number, columns: Column[]
       // Freight or a fee can also be one of the lines; then it has a quantity and a price like them.
       const asLine = plenty && amounts.length >= 2 && !/^(?:subtotal|total|paid|previous|ignore|tax)$/.test(role);
       if (role === 'page') return { body, ended: false };
+      // Labor can have a sum of its own before the parts begin.
+      if (!asLine && role === 'subtotal' && goesOn(context, all, i + 1, columns)) continue;
       if (!asLine && amounts.length) return { body, ended: true };
       if (!asLine && /total|balance|due/.test(phrase) && !amounts.length && row.cells.length <= 2 && row.tokens.length <= 4) return { body, ended: true };
     }
@@ -117,6 +122,71 @@ function bodyFrom(context: Context, all: Row[], start: number, columns: Column[]
   return { body, ended: false };
 }
 
+/** Whether more lines follow before the totals. */
+function goesOn(context: Context, all: Row[], from: number, columns: Column[]): boolean {
+  for (let i = from; i < Math.min(all.length, from + 6) && all[i]!.page === all[from]!.page; i++) {
+    const row = all[i]!;
+    const role = rowRole(context, row);
+    if (role && amountsIn(row).length) return false;
+    if (amountsIn(row).length >= 2 && looksLikeLine(context, row, columns)) return true;
+  }
+  return false;
+}
+
+/**
+ * Lets the multiplication decide which columns hold the quantity and the price, when the heads leave it open:
+ * of "List", "Net" and "Week" it is the one that gives the amounts.
+ */
+function settleNumbers(columns: Column[], cuts: Cut[]): void {
+  const of = (kind: ColumnKind) => columns.find((c) => c.kind === kind);
+  const lines = cuts.filter((c) => amountsIn(c.row).length);
+  if (!lines.length) return;
+  if (!of('description')) {
+    const letters = (column: Column) => cuts.reduce((total, c) => total + textLength(c.cells.get(column)), 0) / lines.length;
+    const text = columns.filter((c) => c.kind === 'other' || c.kind === 'item').sort((a, b) => letters(b) - letters(a))[0];
+    if (text && letters(text) >= 6) text.kind = 'description';
+  }
+  const [quantity, price, unit, discount] = [of('quantity'), of('price'), of('unit'), of('discount')];
+  const fit = (q: Column | undefined, p: Column | undefined, a: Column | undefined) => {
+    if (!q || !p || !a) return 0;
+    const hits = lines.filter((c) => check(numberIn(c.cells.get(q)), numberIn(c.cells.get(p)), numberIn(c.cells.get(a)), phraseOf(unit ? (c.cells.get(unit) ?? []) : [], false), discount ? numberIn(c.cells.get(discount)) : null)).length;
+    return hits / lines.length;
+  };
+  // "No." over codes is the number of the item, over 1, 2, 3 that of the line.
+  const counter = of('line');
+  if (counter && !of('item')) {
+    const codes = lines.filter((c) => (c.cells.get(counter) ?? []).some((t) => /[a-z]/i.test(t.text) || t.text.length > 3)).length;
+    if (codes > lines.length / 2) counter.kind = 'item';
+  }
+  const amount = of('amount');
+  const now = fit(quantity, price, amount);
+  if (now >= 0.6) return;
+  const numbers = columns.filter((c) => ['quantity', 'ordered', 'price', 'other', 'unit'].includes(c.kind));
+  let best = { fit: Math.max(now, 0.55), q: quantity, p: price, a: amount };
+  for (const a of amount ? [amount] : numbers) {
+    for (const q of numbers) {
+      for (const p of numbers) {
+        // The amount stands to the right of its price, which also tells the two apart when the quantity is one.
+        if (q === p || p === a || q === a || q.kind === 'price' || (!amount && a.x < p.x)) continue;
+        const value = fit(q, p, a);
+        if (value > best.fit) best = { fit: value, q, p, a };
+      }
+    }
+  }
+  if (best.q !== quantity || best.p !== price || best.a !== amount) {
+    if (quantity && quantity !== best.q) quantity.kind = 'ordered';
+    if (price && price !== best.p) price.kind = 'other';
+    best.q!.kind = 'quantity';
+    best.p!.kind = 'price';
+    best.a!.kind = 'amount';
+  } else if (!amount && price && (!quantity || !/unit|each|rate|per/.test(price.phrase))) {
+    // The only money on a line is what the line costs, unless the head says it is for one.
+    price.kind = 'amount';
+  }
+}
+
+const textLength = (tokens: Token[] | undefined) => (tokens ?? []).reduce((total, t) => total + (/[a-z]{2}/i.test(t.text) ? t.text.length : 0), 0);
+
 /** What a row at the foot of the list means, if it is not a line. Only the words in front of the amount count. */
 export function rowRole(context: Context, row: Row): ReturnType<typeof roleOf> {
   const words: Token[] = [];
@@ -125,11 +195,11 @@ export function rowRole(context: Context, row: Row): ReturnType<typeof roleOf> {
     if (amount && (amount.decimals || amount.money)) break;
     words.push(token);
   }
-  const whole = roleOf(phraseOf(words, context.recognized));
+  const whole = roleOf(phraseOf(words, context.recognized), context.taught);
   if (whole || !words.length) return whole;
   // Notes can stand to the left of the totals.
   const last = row.cells.filter((cell) => words.some((w) => cell.tokens.includes(w))).at(-1);
-  return last ? roleOf(phraseOf(last.tokens.filter((t) => words.includes(t)), context.recognized)) : null;
+  return last ? roleOf(phraseOf(last.tokens.filter((t) => words.includes(t)), context.recognized), context.taught) : null;
 }
 
 const closing = (phrase: string) => /^(?:thank you|thanks|please|terms|notes?|remit|payment|make check|comments?|all (?:claims|sales|returns)|returns|a (?:service|finance) charge|we appreciate|questions|bank|ach|wire|for questions|if you have|received by|signature|customer signature|authorized)\b/.test(phrase);
@@ -140,7 +210,8 @@ const spans = (row: Row, columns: Column[]) => columns.filter((c) => row.tokens.
 /** Puts the borders between columns into the widest white gap between their heads. */
 function setBounds(columns: Column[], body: Row[], heads: Row[]): void {
   const lines = body.filter((row) => amountsIn(row).length);
-  const tokens = [...(lines.length ? lines : body), ...heads].flatMap((row) => row.tokens);
+  // A border must not cut a head, so heads weigh more than a word that runs over.
+  const tokens = [...(lines.length ? lines : body), ...heads, ...heads, ...heads].flatMap((row) => row.tokens);
   for (let i = 0; i < columns.length; i++) {
     const column = columns[i]!;
     if (i === 0) column.from = -Infinity;
@@ -182,12 +253,32 @@ function cut(row: Row, columns: Column[]): Cut {
   return { row, cells };
 }
 
+const UNIT = /(?<=\d)[/*]?(?:ea|each|ft|in|lbs?|cs|bx|box|pk|pcs?|hrs?|hours?|gal|yds?|mo|dz|doz|rl|bg|bags?|bdl|sht|c|m|ct|kt|set|st|pr|tons?|tn|sf|lf|sy|cy|oz|qt|ml|kg|days?|wk|[tx*])\.?$/i;
+
+/** Other ways to read a number from a scan. Only used where the multiplication confirms one of them. */
+function otherReadings(tokens: Token[]): (Amount & { token: Token[] })[] {
+  const found: (Amount & { token: Token[] })[] = [];
+  // A dot too faint to see leaves a gap: "4 33".
+  tokens.forEach((token, i) => {
+    const next = tokens[i + 1];
+    const joined = next && /^\$?[\d,]+$/.test(token.text) && /^\d{2,4}$/.test(next.text) ? parseAmount(`${token.text}.${next.text}`) : null;
+    if (joined) found.push({ ...joined, token: [token, next!] });
+  });
+  // Letters that look like digits.
+  for (const token of tokens) {
+    const text = token.text.replace(/(?<=[\dlIO])(?:ea|cs|bx|pk|pc|lb|gal|hr|yd|ft|c|m)$/i, '').replace(/[lI|!]/g, '1').replace(/[oOQ]/g, '0').replace(/[sS](?=[\d.]|$)/g, '5').replace(/B/g, '8').replace(/[zZ]/g, '2');
+    const amount = text !== token.text && /\d/.test(token.text) ? parseAmount(text) : null;
+    if (amount) found.push({ ...amount, token: [token] });
+  }
+  return found;
+}
+
 /** The number in a cell, whatever unit or flag stands beside it. */
 function numberIn(tokens: Token[] | undefined): (Amount & { token: Token[] }) | null {
   if (!tokens?.length) return null;
   const whole = parseAmount(tokens.map((t) => t.text).join(' '));
   if (whole) return { ...whole, token: tokens };
-  const single = tokens.map((t) => ({ token: [t], amount: parseAmount(t.text.replace(/(?<=\d)\/?[a-z*]{1,5}\.?$/i, '')) })).filter((n) => n.amount);
+  const single = tokens.map((t) => ({ token: [t], amount: parseAmount(t.text.replace(UNIT, '')) })).filter((n) => n.amount);
   const best = single.find((n) => n.amount!.decimals >= 2) ?? single.at(-1);
   return best ? { ...best.amount!, token: best.token } : null;
 }
@@ -233,8 +324,8 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
   const cells = (kind: ColumnKind) => columns.filter((c) => c.kind === kind).flatMap((c) => anchor.cells.get(c) ?? []);
   const words = (kind: ColumnKind) => columns.filter((c) => c.kind === kind).flatMap((c) => cuts.flatMap((cut) => cut.cells.get(c) ?? []));
 
-  const amount = numberIn(cells('amount'));
-  const price = numberIn(cells('price'));
+  let amount = numberIn(cells('amount'));
+  let price = numberIn(cells('price'));
   let quantity = numberIn(cells('quantity'));
   const unit = phraseOf(cells('unit'), false);
   const off = numberIn(cells('discount'));
@@ -247,19 +338,29 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
     const other = [...cells('ordered'), ...cells('other')].map((t) => numberIn([t])).find((n) => n && check(n, price, amount, unit, off));
     if (other) quantity = other;
   }
+  if (context.recognized && !check(quantity, price, amount, unit, off)) {
+    const ways = (now: (Amount & { token: Token[] }) | null, kind: ColumnKind) => [...(now ? [now] : []), ...otherReadings(cells(kind))];
+    search: for (const q of ways(quantity, 'quantity')) for (const p of ways(price, 'price')) for (const a of ways(amount, 'amount')) {
+      if (!check(q, p, a, unit, off)) continue;
+      [quantity, price, amount] = [q, p, a];
+      break search;
+    }
+  }
   const settled = check(quantity, price, amount, unit, off);
 
   let name = cuts.flatMap((c) => columns.filter((k) => k.kind === 'description').flatMap((k) => c.cells.get(k) ?? []).map((token) => ({ token, row: c.row })));
   const detail = new Set(cuts.filter((c) => c !== anchor && isDetail(phraseOf(c.row.tokens, context.recognized))).map((c) => c.row));
   name = name.filter((n) => !detail.has(n.row));
   let description = name.map((n) => n.token.text).join(' ');
+  // Scans rarely show the difference between "lb" and "Ib".
+  if (context.recognized) description = description.replace(/(?<=\d ?)[I1|]b(?=s?\b)/g, 'lb');
   if (!/[a-z]/i.test(description) && item.length) {
     description = item.map((t) => t.text).join(' ');
     item = [];
   }
   if (!description && !amount && !price) return null;
   if (!description && !item.length && !quantity) return null;
-  if (roleOf(phraseOf(anchor.row.tokens.filter((t) => !parseAmount(t.text)), context.recognized)) && !quantity) return null;
+  if (roleOf(phraseOf(anchor.row.tokens.filter((t) => !parseAmount(t.text)), context.recognized), context.taught) && !quantity) return null;
   const itemNumber = item.filter((t) => !detail.has(cuts.find((c) => c.row.tokens.includes(t))!.row)).map((t) => t.text).join(' ');
 
   const numbers = [amount, price, quantity].filter((n) => n !== null);

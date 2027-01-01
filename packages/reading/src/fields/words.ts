@@ -25,11 +25,13 @@ export function plainWord(text: string, recognized: boolean): string {
   const word = text
     .toLowerCase()
     .replace(/(?<=[a-z]{2})[.](?=[a-z])/g, ' ')
+    .replace(/(?<=[a-z]{2})-(?=[a-z]{2})/g, ' ')
     .replace(/#/g, ' # ')
     .replace(/[^a-z0-9#%&/@ ]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!recognized || word.length < 4 || KNOWN_SET.has(word)) return word;
+  if (!recognized || (word.length < 4 && word !== 'ld') || KNOWN_SET.has(word)) return word;
+  if (word === 'ld') return 'id';
   const swapped = word.replace(/1/g, 'l').replace(/0/g, 'o').replace(/^l(?=n)/, 'i');
   if (KNOWN_SET.has(swapped)) return swapped;
   if (word.length < 5 || /\d{2}/.test(word)) return word;

@@ -1,8 +1,8 @@
 import { overlap, type Cell, type Row } from '../layout/rows.js';
-import { unite, type Token } from '../layout/tokens.js';
-import type { FieldName, Found } from '../types.js';
+import type { Token } from '../layout/tokens.js';
+import type { FieldName } from '../types.js';
 import { moneyText, parseAmount, type Amount } from '../values/amount.js';
-import { round } from './candidates.js';
+import { valueOf, type Values } from './candidates.js';
 import { sureness, type Context } from './context.js';
 import { roleOf, totalStrength, type Role } from './roles.js';
 import type { Goods } from './table.js';
@@ -18,10 +18,12 @@ export interface Entry {
   row: Row;
   /** A percentage in the same words, as in "Tax 8.25%". */
   rate: { text: string; tokens: Token[] } | null;
+  /** A person once pointed at this wording. */
+  learned: boolean;
 }
 
 export interface Totals {
-  fields: Partial<Record<FieldName, Found>>;
+  fields: Values;
   /** Null when there was nothing to compare. */
   agrees: boolean | null;
   /** The subtotal that the lines should add up to, in units. */
@@ -71,18 +73,22 @@ function entriesOf(context: Context, skip: Set<Row>): Entry[] {
     let start = 0;
     money.forEach((found, k) => {
       const at = row.tokens.indexOf(found.tokens[0]!);
-      const words = row.tokens.slice(start, at).filter((t) => !/^[$:]$/.test(t.text));
+      // Numbers in between, such as a rate in a row of boxes, explain nothing.
+      const between = row.tokens.slice(start, at).filter((t) => !/^[$:]$/.test(t.text));
+      const words = between.some((t) => /[a-z]/i.test(t.text)) ? between : [];
       const following = money[k + 1];
       const beside = following && row.tokens.indexOf(following.tokens[0]!) === at + found.tokens.length;
       // "Tax 8.25% 1,234.00 101.81": the last amount is the tax.
-      if (beside && words.length) return;
-      start = at + found.tokens.length;
       let explained = explain(context, row, words, found.tokens[0]!);
-      if (!explained && !words.length) explained = above(context, index, found.tokens);
+      if (beside && explained) return;
+      start = at + found.tokens.length;
+      const first = row.cells.find((c) => c.tokens.includes(found.tokens[0]!))!.tokens[0] === found.tokens[0];
+      if (!explained && (first || !words.length)) explained = above(context, index, found.tokens);
       const tokens = explained?.tokens ?? words;
       entries.push({
         role: explained?.role ?? null,
         phrase: phraseOf(tokens, recognized),
+        learned: context.taught.has(phraseOf(tokens, recognized)),
         amount: found.amount,
         units: found.amount.units,
         tokens: found.tokens,
@@ -103,8 +109,11 @@ function explain(context: Context, row: Row, words: Token[], amount: Token): { r
   }
   const parts = [...cells.values()];
   for (let from = parts.length - 1; from >= 0; from--) {
+    // A label can be cut in two by a small gap, but what stands far to its left is another text.
+    const gap = parts[from + 1] && parts[from + 1]![0]!.x - parts[from]!.at(-1)!.right;
+    if (gap && gap > 2.5 * amount.size) break;
     const tokens = parts.slice(from).flat();
-    const role = roleOf(phraseOf(tokens, context.recognized));
+    const role = roleOf(phraseOf(tokens, context.recognized), context.taught);
     if (role) return { role, tokens };
   }
   // The label can be the end of a longer text in the same cell: "Thank you! Total: 120.00".
@@ -112,7 +121,7 @@ function explain(context: Context, row: Row, words: Token[], amount: Token): { r
   for (let from = 1; from < near.length; from++) {
     const tokens = near.slice(from);
     if (!/[:.!|]$/.test(near[from - 1]!.text) && amount.x - near.at(-1)!.right > 3 * amount.size) continue;
-    const role = roleOf(phraseOf(tokens, context.recognized));
+    const role = roleOf(phraseOf(tokens, context.recognized), context.taught);
     if (role) return { role, tokens };
   }
   return null;
@@ -127,7 +136,7 @@ function above(context: Context, index: number, amount: Token[]): { role: Role; 
     if (other.page !== row.page || row.base - other.base > 3.2 * Math.max(row.size * 0.7, other.size)) return null;
     const cell = other.cells.find((c) => overlap(c, place) > 0.3 || (Math.abs(c.right - place.right) < 2 * c.size && overlap(c, place) > 0));
     if (!cell) continue;
-    const role = roleOf(phraseOf(cell.tokens, context.recognized));
+    const role = roleOf(phraseOf(cell.tokens, context.recognized), context.taught);
     return role ? { role, tokens: cell.tokens } : null;
   }
   return null;
@@ -158,18 +167,24 @@ function solve(entries: Entry[], goods: number | null): Solution | null {
   const subtotals = distinct(entries.filter((e) => e.role === 'subtotal'));
   const all = distinct(entries.filter((e) => e.role && ['discount', 'freight', 'fee', 'tax'].includes(e.role)));
   const parts = all.slice(-9);
-  const unknown = entries.filter((e) => e.role === null && e.units !== 0);
+  const unknown = entries.filter((e) => (e.role === null || e.role === 'subtotal') && e.units !== 0);
   const paid = distinct(entries.filter((e) => e.role === 'paid'));
   let best: Solution | null = null;
 
   const bases: { entry: Entry | null; units: number; worth: number }[] = subtotals.map((entry) => ({ entry, units: sign * entry.units, worth: 2 + (goods !== null && Math.abs(entry.units - goods) <= NEAR ? 1.5 : 0) }));
   if (goods !== null) {
-    for (const entry of unknown) if (Math.abs(entry.units - goods) <= NEAR && !subtotals.length) bases.push({ entry: { ...entry, role: 'subtotal' }, units: sign * goods, worth: 2.5 });
+    const last = Math.max(...totals.map((t) => t.row.index));
+    for (const entry of unknown) if (Math.abs(entry.units - goods) <= NEAR && !subtotals.length && entry.row.index < last) bases.push({ entry: { ...entry, role: 'subtotal' }, units: sign * goods, worth: 2.5 });
     bases.push({ entry: null, units: sign * goods, worth: 1.4 });
   }
+  // Some call the sum of the lines "Total charges" and add the tax to it.
+  for (const entry of distinct(totals)) bases.push({ entry, units: sign * entry.units, worth: 1 + (goods !== null && Math.abs(entry.units - goods) <= NEAR ? 1 : 0) });
   for (const base of bases) {
     for (const total of totals) {
       const target = sign * total.units;
+      const second = base.entry?.role === 'total' || base.entry?.role === 'due';
+      // A total is a base only for a larger one further down.
+      if (second && (base.entry === total || base.entry!.row.index > total.row.index || Math.abs(target) <= Math.abs(base.units))) continue;
       const fromHere = parts.filter((p) => p !== base.entry);
       for (let mask = 0; mask < 1 << fromHere.length; mask++) {
         const used = fromHere.filter((_, i) => mask & (1 << i));
@@ -179,11 +194,13 @@ function solve(entries: Entry[], goods: number | null): Solution | null {
         let extra: Entry | null = null;
         let worth = base.worth - left.filter((p) => p.units !== 0).length * 1.2 + used.length * 0.01;
         if (Math.abs(missing) > NEAR) {
-          extra = unknown.find((e) => e.row.index > (base.entry?.row.index ?? -1) && e.row.index < total.row.index && Math.abs(sign * e.units - missing) <= 1 && e !== base.entry) ?? null;
+          const between = unknown.filter((e) => e.row.index > (base.entry?.row.index ?? -1) && e.row.index < total.row.index && e !== base.entry);
+          extra = between.find((e) => Math.abs(sign * e.units - missing) <= 1) ?? (between.length > 1 && Math.abs(sign * sum(between) - missing) <= 1 ? between[0]! : null);
           if (!extra) continue;
           worth -= 0.8;
         }
-        worth += total.role === 'total' ? 0.5 * totalStrength(total.phrase) : 0.3 - (paid.some((p) => p.units !== 0) ? 0.6 : 0);
+        if (second && !used.some((p) => p.units !== 0) && !extra) continue;
+        worth += total.learned ? 1.5 : total.role === 'total' ? 0.5 * totalStrength(total.phrase) : 0.3 - (paid.some((p) => p.units !== 0) ? 0.6 : 0);
         worth += total.row.index / 1e6;
         if (!best || worth > best.worth) best = { subtotal: base.entry, base: base.units, total, parts: used, left, extra, worth };
       }
@@ -200,12 +217,11 @@ export function readTotals(context: Context, goods: Goods): Totals {
   const fields: Totals['fields'] = {};
   const put = (name: FieldName, list: Entry[], units: number, confidence: number) => {
     const tokens = list.flatMap((e) => e.tokens);
-    const box = unite(tokens.map((t) => t.box));
     const sure = sureness(tokens);
     // When independent amounts confirm each other, a doubtful letter shape matters less.
     const weight = confidence >= 0.95 ? Math.max(sure, 0.93) : sure;
     const odd = list.some((e) => e.amount.repaired) && confidence < 0.95 ? 0.7 : 1;
-    fields[name] = { value: moneyText(units), confidence: round(confidence * weight * odd), ...(box ? { box } : {}) };
+    fields[name] = valueOf(moneyText(units), confidence * odd, tokens, weight);
   };
   const named = (role: Role) => entries.filter((e) => e.role === role);
 
@@ -242,10 +258,10 @@ export function readTotals(context: Context, goods: Goods): Totals {
     }
   }
   readRate(context, entries, solution, fields);
-  return { fields, agrees: solution ? true : entries.some((e) => e.role === 'total' || e.role === 'due') && (lines !== null || named('subtotal').length) ? false : null, goods: solution?.subtotal?.units ?? named('subtotal').at(-1)?.units ?? null, entries };
+  return { fields, agrees: solution ? true : entries.some((e) => e.role === 'total' || e.role === 'due') && (lines !== null || named('subtotal').length) ? false : null, goods: (solution ? solution.subtotal : named('subtotal').at(-1))?.units ?? null, entries };
 }
 
-const strengthOf = (e: Entry) => (e.role === 'total' ? totalStrength(e.phrase) : 0.9) + e.row.index / 1e6;
+const strengthOf = (e: Entry) => (e.learned ? 1.2 : e.role === 'total' ? totalStrength(e.phrase) : 0.9) + e.row.index / 1e6;
 
 /** The printed tax rate, checked against the tax where that is possible. */
 function readRate(context: Context, entries: Entry[], solution: Solution | null, fields: Totals['fields']): void {
@@ -269,7 +285,6 @@ function readRate(context: Context, entries: Entry[], solution: Solution | null,
   const base = solution ? Math.abs(solution.base) : 0;
   const fits = [base, base - of('discount'), base - of('discount') + of('freight'), base + of('freight'), base - of('discount') + of('freight') + of('fee'), base - of('discount') + of('fee')].some((b) => b > 0 && Math.abs((b * value) / 100 - tax) <= 200);
   const tokens = rates.flatMap((r) => r.tokens);
-  const box = unite(tokens.map((t) => t.box));
   const sure = sureness(tokens);
-  fields.taxRate = { value: String(value), confidence: round(fits ? 0.97 * Math.max(0.93, sure) : 0.84 * sure), ...(box ? { box } : {}) };
+  fields.taxRate = valueOf(String(value), fits ? 0.97 : 0.84, tokens, fits ? Math.max(0.93, sure) : sure);
 }

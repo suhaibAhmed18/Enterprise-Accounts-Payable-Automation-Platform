@@ -1,5 +1,6 @@
 import { rowsOf, type PageRows, type Row } from '../layout/rows.js';
 import type { PageTokens, Token } from '../layout/tokens.js';
+import type { Role } from './roles.js';
 import { labelsIn, stackedLabels, type Label } from './labels.js';
 
 /** A document ready to be searched: its rows and every label on them. */
@@ -13,6 +14,8 @@ export interface Context {
   ourNames: string[];
   /** Usual letter size. */
   size: number;
+  /** What people said some wordings on this layout mean. */
+  taught: ReadonlyMap<string, Role>;
 }
 
 export function contextOf(tokens: PageTokens[], recognized: boolean, ourNames: string[]): Context {
@@ -37,10 +40,18 @@ export function contextOf(tokens: PageTokens[], recognized: boolean, ourNames: s
         found.push(label);
       }
     }
-    labelsOf.set(row, found);
+    labelsOf.set(row, found.filter((label) => !insideValue(label, found)));
   });
   const sizes = rows.flatMap((row) => row.tokens.map((t) => t.size)).sort((a, b) => a - b);
-  return { pages, rows, labels: [...labelsOf.values()].flat(), labelsOf, recognized, ourNames, size: sizes[sizes.length >> 1] ?? 10 };
+  return { pages, rows, labels: [...labelsOf.values()].flat(), labelsOf, recognized, ourNames, size: sizes[sizes.length >> 1] ?? 10, taught: new Map() };
+}
+
+/** "Cust order no   JOB 2687": a word like a label that belongs to the value of another one. */
+function insideValue(label: Label, all: Label[]): boolean {
+  const { tokens, row, index } = label.cell;
+  if (label.from !== 0 || tokens.length !== 2 || !/^[A-Z]{2,5}$/.test(tokens[0]!.text) || !/\d/.test(tokens[1]!.text)) return false;
+  const before = row.cells[index - 1];
+  return all.some((other) => other.cell === before && (other.kind === 'orderNumber' || other.kind === 'number') && other.strength >= 0.9 && other.to === before.tokens.length);
 }
 
 /** The least sure word decides how sure a value is. */

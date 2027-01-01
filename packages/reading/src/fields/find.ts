@@ -1,10 +1,11 @@
 import type { PageTokens } from '../layout/tokens.js';
-import type { FieldName, Found, LayoutHints, ReadLine } from '../types.js';
+import type { FieldName, LayoutHints, ReadLine } from '../types.js';
 import { moneyText, parseAmount } from '../values/amount.js';
 import { readBank } from './bank.js';
-import { candidatesFor, choose, readCode, readDate, readTaxId, round, type Candidate } from './candidates.js';
+import { candidatesFor, choose, readCode, readDate, readTaxId, round, type Candidate, type Values } from './candidates.js';
 import { contextOf, type Context } from './context.js';
 import { readCurrency } from './currency.js';
+import { applyHints, familiarity, taughtRoles } from './hints.js';
 import { readParties } from './parties.js';
 import { readGoods, readLooseGoods, type Goods } from './table.js';
 import { readTotals, type Totals } from './totals.js';
@@ -12,7 +13,7 @@ import { phraseOf } from './words.js';
 import type { Row } from '../layout/rows.js';
 
 export interface Findings {
-  fields: Partial<Record<FieldName, Found>>;
+  fields: Values;
   lines: ReadLine[];
   problems: string[];
 }
@@ -27,6 +28,10 @@ export interface FindOptions {
 /** Turns the words of a document into the fields and lines of an invoice. */
 export function findFields(pages: PageTokens[], options: FindOptions): Findings {
   const context = contextOf(pages, options.recognized, options.ourNames ?? []);
+  const { hints } = options;
+  // Hints only count on pages that look like the ones they were learned from.
+  const known = !!hints && familiarity(context, hints) >= 0.5;
+  if (known) context.taught = taughtRoles(hints);
   const problems: string[] = [];
   let goods = readGoods(context);
   if (!goods.items.length) goods = readLooseGoods(context);
@@ -36,9 +41,7 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
   const fields: Findings['fields'] = { ...parties.fields, ...readBank(context), ...totals.fields };
   const set = (name: FieldName, candidates: Candidate[]) => {
     const chosen = choose(candidates);
-    if (!chosen) return;
-    const { chosen: _, ...value } = chosen;
-    fields[name] = value;
+    if (chosen) fields[name] = chosen;
   };
   set('number', numbers(context, goods.rows));
   set('date', dates(context, goods.rows));
@@ -47,6 +50,7 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
   set('supplierTaxId', candidatesFor(context, 'supplierTaxId', readTaxId, goods.rows).map((c) => (c.label && [...parties.buyers].includes(c.label.cell) ? { ...c, score: 0.2 } : c)));
   const currency = readCurrency(context);
   if (currency) fields.currency = currency;
+  if (known) applyHints(context, hints, fields);
 
   settleDates(fields, problems);
   const lines = settleLines(goods, totals, problems);
@@ -67,15 +71,20 @@ function numbers(context: Context, goods: Set<Row>): Candidate[] {
   for (const kind of ['title', 'creditTitle'] as const) {
     for (const candidate of candidatesFor(context, kind, readCode, goods)) {
       // "Invoice 10345" and "Invoice: 10345", but not a number that only stands below a heading.
-      const direct = candidate.side === 'right' && candidate.label!.leads;
-      found.push({ ...candidate, score: direct ? 0.88 : 0.5 });
+      // and not the street number of an address beside the heading.
+      const row = context.rows.find((r) => r.tokens.includes(candidate.tokens[0]!))!;
+      const behind = row.tokens[row.tokens.indexOf(candidate.tokens.at(-1)!) + 1];
+      const alone = !behind || behind.x - candidate.tokens.at(-1)!.right > 1.1 * behind.size || candidate.label!.colon;
+      const marked = /^#/.test(candidate.tokens[0]!.text);
+      const direct = candidate.side === 'right' && candidate.label!.leads && alone;
+      found.push({ ...candidate, score: direct ? 0.88 : marked ? 0.84 : alone ? 0.5 : 0.2 });
     }
   }
   return found;
 }
 
 function dates(context: Context, goods: Set<Row>): Candidate[] {
-  const found = candidatesFor(context, 'date', readDate, goods);
+  const found = candidatesFor(context, 'date', readDate, goods).filter((c) => !goods.has(c.label!.cell.row));
   if (found.some((c) => c.score > 0.5)) return found;
   // A letter carries its date without a label.
   for (const row of context.rows) {
@@ -83,7 +92,7 @@ function dates(context: Context, goods: Set<Row>): Candidate[] {
     for (const cell of row.cells) {
       if (context.labelsOf.get(row)!.some((l) => l.cell === cell || l.cell.index === cell.index - 1)) continue;
       const date = readDate(cell.tokens);
-      if (date && date.tokens.length === cell.tokens.length) found.push({ value: date.value, score: 0.6, tokens: date.tokens, label: null, side: 'none' });
+      if (date && date.tokens.length === cell.tokens.length) found.push({ value: date.value, score: 0.72, tokens: date.tokens, label: null, side: 'none' });
     }
   }
   return found;
