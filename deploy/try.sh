@@ -17,13 +17,20 @@ get() { curl -ksS --fail-with-body "https://localhost:8443$1"; }
 get /sign-in | grep -q 'Apex AP'
 curl -ksSI https://localhost:8443/sign-in | grep -i 'strict-transport-security\|content-security-policy' | wc -l | grep -q 2
 count() { docker compose exec -T db psql -U postgres -d apex -tAc 'select count(*), (select count(*) from app.audit_log), (select count(*) from app.files) from app.invoices'; }
+# One of the pages once as it is and once as a scan, read by the program in its container, without any connection to the outside.
+docker compose exec -T worker node --input-type=module - < try-scan.mjs
 before="$(count)"
 ./apex backup
 ./apex check
 echo "Before: $before. Now everything is deleted except .env and the backups."
 docker compose down -v
 ./apex restore
+# This time with a certificate of the company, which only its owner can read.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout certs/key.pem -out certs/cert.pem 2>/dev/null
+chmod 600 certs/key.pem certs/cert.pem
+sed -i 's#^TLS=.*#TLS=files#' .env
 ./apex start
+curl -sS --fail --cacert certs/cert.pem https://localhost:8443/sign-in | grep -q 'Apex AP'
 after="$(count)"
 echo "After: $after"
 [ "${before%%|*}" = "${after%%|*}" ] || { echo "Invoices are missing."; exit 1; }
@@ -38,5 +45,5 @@ get /sign-in | grep -q 'Apex AP'
 trap - EXIT
 docker compose down -v
 # The backups belong to the user inside the container.
-rm -rf .env backups 2>/dev/null || sudo rm -rf .env backups
+rm -rf .env certs backups 2>/dev/null || sudo rm -rf .env certs backups
 echo "Everything works: installed, backed up, destroyed, restored, and moved to a new key."
