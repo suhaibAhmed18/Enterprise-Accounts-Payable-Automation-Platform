@@ -248,15 +248,20 @@ export class ApprovalsService {
     });
   }
 
+  /** Somebody who moved to another company takes nothing along. */
+  private seen(who: Actor) {
+    const mine = who.companies('invoices.view');
+    return mine === 'all' ? sql<boolean>`true` : sql<boolean>`i.company_id = any(${mine}::uuid[])`;
+  }
   /** The invoices that wait for this person, the oldest first. */
   async waitingFor(who: Actor) {
     return this.work.read.selectFrom('approvalTasks as t').innerJoin('approvalSteps as s', 's.id', 't.stepId').innerJoin('approvals as a', 'a.id', 's.approvalId').innerJoin('invoices as i', 'i.id', 'a.invoiceId').innerJoin('suppliers as p', 'p.id', 'i.supplierId').innerJoin('companies as c', 'c.id', 'i.companyId').leftJoin('users as u', 'u.id', 't.insteadOf')
       .select(['i.id', 'i.number', 'i.total', 'i.currency', 'i.dueDate', 'i.invoiceDate', 'p.name as supplierName', 'c.name as companyName', 's.name as step', 't.createdAt as since', 'u.name as insteadOf'])
-      .where('t.userId', '=', who.person).where('t.state', '=', 'open').where('s.state', '=', 'open').where('a.state', '=', 'open').orderBy('t.createdAt').execute();
+      .where('t.userId', '=', who.person).where('t.state', '=', 'open').where('s.state', '=', 'open').where('a.state', '=', 'open').where(this.seen(who)).orderBy('t.createdAt').execute();
   }
   async decidedBy(who: Actor) {
     return this.work.read.selectFrom('approvalTasks as t').innerJoin('approvalSteps as s', 's.id', 't.stepId').innerJoin('approvals as a', 'a.id', 's.approvalId').innerJoin('invoices as i', 'i.id', 'a.invoiceId').innerJoin('suppliers as p', 'p.id', 'i.supplierId').innerJoin('companies as c', 'c.id', 'i.companyId')
-      .select(['i.id', 'i.number', 'i.total', 'i.currency', 'i.state as invoiceState', 'p.name as supplierName', 'c.name as companyName', 't.state', 't.decidedAt', 't.comment']).where('t.userId', '=', who.person).where(sql<boolean>`t.state in ('approved', 'rejected')`).orderBy('t.decidedAt', 'desc').limit(50).execute();
+      .select(['i.id', 'i.number', 'i.total', 'i.currency', 'i.state as invoiceState', 'p.name as supplierName', 'c.name as companyName', 't.state', 't.decidedAt', 't.comment']).where('t.userId', '=', who.person).where(sql<boolean>`t.state in ('approved', 'rejected')`).where(this.seen(who)).orderBy('t.decidedAt', 'desc').limit(50).execute();
   }
 
   async stepsOf(k: Work['read'] | Trx, invoiceId: string) {

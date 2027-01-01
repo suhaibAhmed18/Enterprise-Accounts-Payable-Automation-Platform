@@ -34,6 +34,7 @@ export class DigestService {
           union all
           select t.user_id, a.invoice_id, 'approve', extract(day from now() - t.created_at)::int from app.approval_tasks t join app.approval_steps q on q.id = t.step_id and q.state = 'open' join app.approvals a on a.id = q.approval_id and a.state = 'open' where t.state = 'open'
         ) x join app.users u on u.id = x.user_id and u.active join app.invoices i on i.id = x.invoice_id left join app.suppliers s on s.id = i.supplier_id
+        where exists (select 1 from app.grants g where g.user_id = u.id and (g.company_id is null or g.company_id = i.company_id))
         order by u.id, x.days desc`.execute(ctx.trx)).rows;
       const people = new Map<string, typeof rows>();
       for (const r of rows) people.set(r.userId, [...(people.get(r.userId) ?? []), r]);

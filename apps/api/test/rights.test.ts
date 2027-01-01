@@ -1,5 +1,6 @@
 // What people and systems of one company could do to the others.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DigestService } from '../src/modules/invoices/digest.js';
 import { northfield, type Scene } from './scene.js';
 import type { Client } from './world.js';
 
@@ -31,6 +32,31 @@ describe('an administrator of one company', () => {
     expect((await local.send('PUT', `people/${own.id}/absence`, { ...away, standInId: local.id })).status).toBe(422);
     await local.put(`people/${own.id}/absence`, away);
   });
+});
+
+describe('somebody who moves to another company', () => {
+  it('takes nothing along', async () => {
+    const mover = await s.w.person('Mover', [{ role: 'approver', companyId: s.mfg }]);
+    const clerk = await s.w.person('Moving Clerk', [{ role: 'clerk', companyId: s.mfg }]);
+    const bill = (number: string, more: object = {}) => s.add({ supplierName: 'Cascade Rack & Shelving', number, date: '2026-03-03', subtotal: '77.00', total: '77.00', lines: [['Thing', '1', '77.00']], ...more });
+    const id = await bill('MV-1');
+    await s.tom.post(`invoices/${id}/pass`, { from: s.tom.id, to: mover.id });
+    const other = await bill('MV-2', { total: '79.00', date: '2026-05-05' });
+    await s.marcus.post(`invoices/${other}/problems/${(await s.see(other)).problems[0].id}/give`, { userId: clerk.id });
+    await s.w.db.deleteFrom('mails').execute();
+    for (const p of [mover, clerk]) await s.w.db.updateTable('grants').set({ companyId: s.log }).where('userId', '=', p.id).execute();
+    expect(await mover.get('approvals')).toEqual({ waiting: [], decided: [] });
+    await s.w.app.get(DigestService).send();
+    for (const p of [mover, clerk]) await expect(s.w.mailTo(p.email)).rejects.toThrow('No mail');
+  });
+});
+
+it('books no order to an account of another company', async () => {
+  const { id } = await s.w.db.insertInto('accounts').values({ companyId: s.mfg, number: '7000', name: 'Not theirs' }).returning('id').executeTakeFirstOrThrow();
+  const buyer = await s.w.person('Logistics Buyer', [{ role: 'purchasing', companyId: s.log }]);
+  const order = (accountId: string | null) => buyer.send('POST', 'orders', { companyId: s.log, supplierId: s.cascade, number: 'L-1', lines: [{ lineNo: 1, description: 'Pallet', quantity: '1', unitPrice: '1', accountId }] });
+  expect((await order(id)).status).toBe(422);
+  expect((await order(null)).status).toBe(201);
 });
 
 it('shows people of one company nothing of the others next to the approval rules, except for what the rules name', async () => {
