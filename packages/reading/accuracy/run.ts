@@ -2,8 +2,8 @@
  * Measures how well invoices are read. Run it with `pnpm accuracy`, or with options:
  *   --set heldout|reviewed|tuned  which layouts (heldout unless given)
  *   --kind text|scan|all  PDFs with text, scans of them, or both
- *   --seeds 3             how many invoices of each layout as text
- *   --scans 2             how many scans of each layout
+ *   --seeds 8             how many invoices of each layout as text
+ *   --scans 5             how many scans of each layout
  * Nobody who worked on the reader looked at the held-out layouts, so only sums are printed for them.
  * `sets.ts` says which layouts those are.
  */
@@ -22,8 +22,8 @@ const { values } = parseArgs({
   options: {
     set: { type: 'string', default: 'heldout' },
     kind: { type: 'string', default: 'all' },
-    seeds: { type: 'string', default: '4' },
-    scans: { type: 'string', default: '3' },
+    seeds: { type: 'string', default: '8' },
+    scans: { type: 'string', default: '5' },
   },
 });
 

@@ -257,7 +257,7 @@ export function readTotals(context: Context, goods: Goods): Totals {
       put('total', [first], first.units, level);
     }
     const subtotal = named('subtotal').at(-1);
-    if (subtotal) put('subtotal', [subtotal], subtotal.units, lines !== null && Math.abs(subtotal.units - lines) <= NEAR ? 0.95 : lines === null && !first ? 0.8 : 0.6);
+    if (subtotal) put('subtotal', [subtotal], subtotal.units, lines !== null && Math.abs(subtotal.units - lines) <= NEAR ? 0.95 : lines === null && !first ? 0.7 : 0.6);
     for (const role of ['freight', 'tax'] as const) {
       const used = distinct(named(role));
       if (used.length) put(role, used, sum(used), used.length === 1 ? 0.72 : 0.5);

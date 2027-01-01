@@ -1,6 +1,6 @@
 /**
  * For work on the reader: shows each mistake on the layouts it is tuned on, never on the held-out ones.
- *   node build/accuracy/look.js [part of an id] [seeds] [text | a scan style | all]
+ *   node build/accuracy/look.js [pattern for the id] [seeds] [text | a scan style | all]
  */
 import { findFields } from '../src/fields/find.js';
 import { tokensOfText, type PageTokens } from '../src/layout/tokens.js';
@@ -20,7 +20,7 @@ const lines = { right: 0, unsure: 0, wrong: 0 };
 const engine = how === 'text' ? null : await Engine.start();
 let turn = 0;
 
-for (const layout of [...sets.tuned, ...sets.reviewed].filter((l) => l.id.includes(part))) {
+for (const layout of [...sets.tuned, ...sets.reviewed].filter((l) => new RegExp(part).test(l.id))) {
   for (const seed of seeds.split(',').map(Number)) {
     const sample = await layout.make(seed);
     const pages: PageTokens[] = [];

@@ -17,8 +17,10 @@ export function otherReadings(tokens: Token[]): Number[] {
   // A dot too faint to see leaves a gap: "4 33".
   tokens.forEach((token, i) => {
     const next = tokens[i + 1];
-    const joined = next && /^\$?[\d,]+$/.test(token.text) && /^\d{2,4}$/.test(next.text) ? parseAmount(`${token.text}.${next.text}`) : null;
-    if (joined) found.push({ ...joined, token: [token, next!] });
+    const [left, right] = [token.text, next?.text.replace(UNIT, '') ?? ''];
+    const dotted = /^\$?[\d,]+\.$/.test(left) || /^\.\d/.test(right);
+    const joined = next && /^\$?[\d,]+\.?$/.test(left) && /^\.?\d{2,4}$/.test(right) ? parseAmount(`${left}${dotted ? '' : '.'}${right}`) : null;
+    if (joined && next) found.push({ ...joined, token: [token, next] });
   });
   for (const token of tokens) {
     // "3.300" for 3,300.

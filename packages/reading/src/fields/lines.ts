@@ -112,7 +112,7 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
   name = name.filter((n) => !detail.has(n.row));
   let description = name.map((n) => n.token.text).join(' ');
   // Scans rarely show the difference between "lb" and "Ib", or "II" and "Il".
-  if (context.recognized) description = description.replace(/(?<=\d ?)[I1|]b(?=s?\b)/g, 'lb').replace(/\b(?:Il|lI)\b/g, 'II');
+  if (context.recognized) description = description.replace(/(?<=\d ?)[I1|]b(?=s?\b)/g, 'lb').replace(/\b(?:Il|lI)\b/g, 'II').replace(/(?<=\d )0Z\b/g, 'OZ');
   if (!/[a-z]/i.test(description) && item.length) {
     description = item.map((t) => t.text).join(' ');
     item = [];
@@ -137,7 +137,7 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
       description,
       ...(itemNumber && !parseDate(itemNumber) ? { itemNumber } : {}),
       quantity: quantity ? plainNumber(quantity) : null,
-      unitPrice: price ? price.text : null,
+      unitPrice: price ? price.text.replace(/(\.\d{2}\d*?)0+$/, '$1') : null,
       amount: amount ? (amount.decimals < 2 ? moneyText(amount.units) : amount.text) : null,
       confidence: legible ? confidence : Math.min(confidence, 0.75),
       ...(box ? { box } : {}),

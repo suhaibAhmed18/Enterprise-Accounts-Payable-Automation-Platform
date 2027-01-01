@@ -18,6 +18,9 @@ const letters = (text: string) => text.replace(/[^a-z0-9]/gi, '');
 /** Equal, or words without numbers that differ only in a mark. In numbers every dot matters. */
 const same = (a: string, b: string) => a === b || (!/\d/.test(a) && letters(a).length > 1 && letters(a) === letters(b));
 
+/** One number with its dot, maybe with a unit behind it: "1,506.56" or "14.910/ea". */
+const isAmount = (text: string) => /^[$(-]{0,3}\d[\d,]*[.,]?\d*(?:\/?[a-z]{1,4})?[)-]?$/i.test(text);
+
 /** Two sightings of one word leave little doubt. */
 const together = (a: number, b: number) => Math.min(0.99, 1 - (1 - a) * (1 - b) * 0.6);
 
@@ -39,7 +42,7 @@ function joinNumbers(words: RawWord[]): RawWord[] {
   const out: RawWord[] = [];
   for (const word of [...words].sort((a, b) => a.x0 - b.x0)) {
     const before = out.findLast((w) => Math.abs(w.base - word.base) < w.row * 0.25 && w.x1 <= word.x0 + 2 && word.x0 - w.x1 < Math.max(w.row, word.row) * (/[.,]$/.test(w.text) || /^[.,]/.test(word.text) ? 0.8 : 0.5));
-    const number = before && ((/^[$(-]{0,3}[\d,]*\d$/.test(before.text) && /^[.,]\d*[)-]?$/.test(word.text)) || (/^[$(-]{0,3}[\d,]*\d[.,]$/.test(before.text) && /^\d{1,4}[)-]?$/.test(word.text)));
+    const number = before && ((/^[$(-]{0,3}[\d,]*\d$/.test(before.text) && /^[.,]\d*(?:\/?[a-z]{1,4})?[)-]?$/i.test(word.text)) || (/^[$(-]{0,3}[\d,]*\d[.,]$/.test(before.text) && /^\d{1,4}(?:\/?[a-z]{1,4})?[)-]?$/i.test(word.text)));
     if (before && number) {
       Object.assign(before, { text: before.text + word.text, x1: word.x1, y0: Math.min(before.y0, word.y0), y1: Math.max(before.y1, word.y1), confidence: word.text.length === 1 ? before.confidence : Math.min(before.confidence, word.confidence) });
     } else out.push({ ...word });
@@ -76,7 +79,7 @@ export function merge(first: RawWord[], second: RawWord[]): SettledWord[] {
       const least = Math.min(...others.map((o) => o.confidence));
       const agree = letters(word.text) === letters(others.map((o) => o.text).join(''));
       // "1,506.56" in one piece is right, "58|LBR-248" in one piece is two columns.
-      if (agree && /^[\d.,$()-]+$/.test(word.text)) out.push({ ...word, confidence: together(word.confidence, least) });
+      if (agree && isAmount(word.text)) out.push({ ...word, confidence: together(word.confidence, least) });
       else if (agree || least > word.confidence) out.push(...others.map((o) => ({ ...o, confidence: agree ? together(o.confidence, word.confidence) : o.confidence * 0.62 })));
       else out.push({ ...word, confidence: word.confidence * 0.62, rival: others.map((o) => o.text).join('') });
       continue;
@@ -86,7 +89,7 @@ export function merge(first: RawWord[], second: RawWord[]): SettledWord[] {
     if (parts.length) {
       const joined = [word, ...parts].sort((x, y) => x.x0 - y.x0).map((w) => w.text).join('');
       const agree = letters(joined) === letters(other.text);
-      if (agree && /^[\d.,$()-]+$/.test(other.text)) {
+      if (agree && isAmount(other.text)) {
         used.add(other);
         parts.forEach((part) => (part.confidence = 0));
         out.push({ ...other, confidence: together(word.confidence, other.confidence) });

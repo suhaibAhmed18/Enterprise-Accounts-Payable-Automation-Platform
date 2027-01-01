@@ -94,12 +94,17 @@ function bodyFrom(context: Context, all: Row[], start: number, columns: Column[]
       if (!asLine && /total|balance|due/.test(phrase) && !amounts.length && row.cells.length <= 2 && row.tokens.length <= 4) return { body, ended: true };
     }
     if (/^(?:continued|carried forward|page \d+|see next page|.*continued on (?:next|following|page).*)/.test(phrase)) return { body, ended: false };
+    // A speck that was taken for a word is no reason to stop.
+    if (context.recognized && row.tokens.length <= 2 && row.tokens.every((t) => t.confidence < 0.6 && !/\d/.test(t.text))) {
+      body.push(row);
+      continue;
+    }
     if (!amounts.length) {
       const last = body.at(-1);
       const gap = row.base - before.base;
       const sentence = row.tokens.length > 9 && row.cells.length === 1 && spans(row, columns) > 2;
       // "Signature" can also be the last word of a long description, close under it.
-      if (last && (gap > 3.2 * row.size || sentence || (gap > 1.7 * row.size && closing(phrase)))) return { body, ended: true };
+      if (last && (gap > 3.2 * Math.max(row.size, context.size) || sentence || (gap > 1.7 * row.size && closing(phrase)))) return { body, ended: true };
     }
     body.push(row);
   }

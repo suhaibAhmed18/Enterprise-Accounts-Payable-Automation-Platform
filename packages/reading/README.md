@@ -36,7 +36,7 @@ Each call starts one thread and ends it before it returns. `src/limits.ts` holds
 
 ## Checking it
 
-`pnpm test` takes about a minute. `pnpm accuracy` takes about a quarter of an hour and prints, for layouts nobody tuned the reader on, how many values are correct, wrong but sure, and uncertain. `accuracy/heldout` has to stay unseen: look for causes in `accuracy/tuned` and `accuracy/reviewed` with `node build/accuracy/look.js`.
+`pnpm test` takes about a minute. `pnpm accuracy` takes about a quarter of an hour and prints, for layouts nobody tuned the reader on, how many values are correct, wrong but sure, and uncertain. `accuracy/sets.ts` says which layouts are still unseen; keep them so, and look for causes in the others with `node build/accuracy/look.js`.
 
 ## Licenses of what it ships with
 
