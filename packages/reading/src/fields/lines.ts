@@ -15,7 +15,7 @@ export interface Item {
   amount: Amount | null;
   /** Whether quantity times price gives the amount; null when one of them is missing. */
   agrees: boolean | null;
-  /** False when a column of the page has no value on this line. */
+  /** False when a column of the page has no value on this line, or its text could hardly be read. */
   complete: boolean;
   /** The words of its numbers, which are worth another look when they do not multiply. */
   numbers: Token[];
@@ -84,6 +84,8 @@ function numbersOf(context: Context, cells: (kind: ColumnKind) => Token[]): Numb
     const readings = ways(found.quantity, 'quantity').flatMap((quantity) => ways(found.price, 'price').flatMap((price) => ways(found.amount, 'amount').map((amount) => ({ quantity, price, amount, agrees: null }))));
     found = readings.find(fits) ?? found;
   }
+  // The line beside a column can end up as one more digit: "542.667".
+  if (context.recognized && found.amount?.decimals === 3) found.amount = { ...found.amount, ...parseAmount(found.amount.text.slice(0, -1))! };
   found.agrees = fits(found);
   const { quantity, price, amount } = found;
   // Credits print the minus on the amount and often leave it out of the quantity.
@@ -101,8 +103,8 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
   const detail = new Set(cuts.filter((c) => c !== anchor && isDetail(phraseOf(c.row.tokens, context.recognized))).map((c) => c.row));
   name = name.filter((n) => !detail.has(n.row));
   let description = name.map((n) => n.token.text).join(' ');
-  // Scans rarely show the difference between "lb" and "Ib".
-  if (context.recognized) description = description.replace(/(?<=\d ?)[I1|]b(?=s?\b)/g, 'lb');
+  // Scans rarely show the difference between "lb" and "Ib", or "II" and "Il".
+  if (context.recognized) description = description.replace(/(?<=\d ?)[I1|]b(?=s?\b)/g, 'lb').replace(/\b(?:Il|lI)\b/g, 'II');
   if (!/[a-z]/i.test(description) && item.length) {
     description = item.map((t) => t.text).join(' ');
     item = [];
@@ -119,6 +121,9 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
   const gaps = (['quantity', 'price', 'amount'] as const).filter((kind) => columns.some((c) => c.kind === kind) && !{ quantity, price, amount }[kind]).length;
   const base = agrees === true ? 0.97 : agrees === false ? 0.45 : gaps ? 0.55 : amount ? 0.82 : 0.6;
   const box = unite(tokens.map((t) => t.box));
+  // The numbers decide how sure a line is, unless a word of its text could hardly be read.
+  const legible = sureness([...name.map((n) => n.token), ...item]) >= 0.62;
+  const confidence = round(base * (agrees === true ? Math.max(sure, 0.9) : sure));
   return {
     line: {
       description,
@@ -126,12 +131,12 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
       quantity: quantity ? plainNumber(quantity) : null,
       unitPrice: price ? price.text : null,
       amount: amount ? (amount.decimals < 2 ? moneyText(amount.units) : amount.text) : null,
-      confidence: round(base * (agrees === true ? Math.max(sure, 0.9) : sure)),
+      confidence: legible ? confidence : Math.min(confidence, 0.75),
       ...(box ? { box } : {}),
     },
     amount,
     agrees,
-    complete: gaps === 0,
+    complete: gaps === 0 && legible,
     numbers: numbers.flatMap((n) => n.token),
     tokens,
   };

@@ -128,6 +128,11 @@ describe('amounts', () => {
     expect(problems).toContain('This is a credit memo, so its amounts are shown as negative.');
   });
 
+  it('leaves amounts alone that a credit memo already prints with a minus', () => {
+    const { fields } = find([[400, 50, 'CREDIT MEMO', 16], [400, 380, 'Subtotal'], [500, 380, '(255.00)'], [400, 394, 'Sales tax'], [500, 394, '(15.30)']]);
+    expect(fields).toMatchObject({ subtotal: { value: '-255.00' }, tax: { value: '-15.30' } });
+  });
+
   it('joins descriptions over several rows', () => {
     const { lines } = find([...GOODS, [120, 343, 'with brass fittings'], [120, 354, 'and a long handle'], ...totals([['Total', '255.00']])]);
     expect(lines[1]!.description).toBe('Steel valve with brass fittings and a long handle');

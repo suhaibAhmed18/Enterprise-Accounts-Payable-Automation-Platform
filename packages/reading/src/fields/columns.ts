@@ -89,7 +89,8 @@ function columnsOfPart(part: Part, recognized: boolean): Column[] | null {
     columns.push(column(found, phraseOf(tokens.slice(from, to), recognized, headWord), tokens.slice(from, to)));
     from = to;
   }
-  return columns;
+  // "Employee / Position" that lost its slash is still one column.
+  return columns.every((c) => c.kind === 'other') ? [column('other', phrase, part.tokens)] : columns;
 }
 
 /** Joins words of two or three rows that stand over each other, such as "Unit" above "Price". */

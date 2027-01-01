@@ -17,7 +17,7 @@ export function setBounds(columns: Column[], body: Row[], heads: Row[]): void {
   const tokens = [...(lines.length ? lines : body), ...heads, ...heads, ...heads].flatMap((row) => row.tokens);
   for (let i = 0; i < columns.length; i++) {
     const column = columns[i]!;
-    if (i === 0) column.from = -Infinity;
+    if (i <= 0) column.from = -Infinity;
     const next = columns[i + 1];
     if (!next) {
       column.to = Infinity;
@@ -28,9 +28,31 @@ export function setBounds(columns: Column[], body: Row[], heads: Row[]): void {
     const low = straight('right', column.right) ? column.right - 1 : (column.x + Math.min(column.right, next.x)) / 2;
     const high = Math.max(low + 1, straight('x', next.x) ? next.x + 1 : (Math.max(next.x, column.right) + next.right) / 2);
     const border = whitest(tokens, low, high, next);
+    if (isOneColumn(column, next, lines, border)) {
+      column.kind = column.kind === 'other' ? next.kind : column.kind;
+      column.right = next.right;
+      columns.splice(i + 1, 1);
+      i--;
+      continue;
+    }
     column.to = border;
     next.from = border;
   }
+}
+
+/** "Employee / Position" that lost its slash looks like two heads, but the words below run on from one to the other. */
+function isOneColumn(column: Column, next: Column, lines: Row[], border: number): boolean {
+  if (![column, next].some((c) => c.kind === 'other') || ![column, next].every((c) => c.kind === 'other' || c.kind === 'description')) return false;
+  let both = 0;
+  let close = 0;
+  for (const { tokens } of lines) {
+    const left = tokens.findLast((t) => t.x >= column.from && (t.x + t.right) / 2 < border);
+    const right = tokens.find((t) => (t.x + t.right) / 2 >= border);
+    if (!left || !right) continue;
+    both++;
+    if (right.x - left.right < 0.6 * right.size) close++;
+  }
+  return both > 0 && close > both * 0.5;
 }
 
 function whitest(tokens: Token[], low: number, high: number, next: Column): number {

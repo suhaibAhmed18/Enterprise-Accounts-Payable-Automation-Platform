@@ -85,7 +85,7 @@ function rate(context: Context, cell: Cell, sites: string[], block: Block | unde
   if (/^[a-z]/.test(text)) score -= 0.5;
   // A sentence and not a name.
   if (/\b(?:please|thank|your|our|this|the following|for|with|are|is|be|to)\b/i.test(text) && !LEGAL.test(text)) score -= 0.9;
-  return { cell, text, score, signs, doubtful: context.recognized && isMisread(cell, text, sites) };
+  return { cell, text, score, signs, doubtful: context.recognized && (isMisread(cell, text, sites) || /,$/.test(cell.text)) };
 }
 
 /** "Fastencr" beside fastener.com, or a heading that breaks off in the middle. */

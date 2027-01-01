@@ -61,8 +61,9 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
       const field = fields[name];
       if (!field) continue;
       // "P0-98150" and "lNV-204" begin with PO and INV; nobody numbers anything P0.
-      field.value = field.value.replace(/^P0(?=-)/, 'PO').replace(/^[lL1|]NV(?=[-\d])/, 'INV');
-      if (isAmbiguous(field.value)) field.confidence = Math.min(field.confidence, 0.65);
+      // A scan also shows the O twice, once as a zero.
+      field.value = field.value.replace(/^P0O(?=[-\d])|^P0(?=-)/, 'PO').replace(/^[lL1|]NV(?=[-\d])/, 'INV');
+      if (isAmbiguous(field.value) || /^P0O/.test(field.tokens[0]?.text ?? '')) field.confidence = Math.min(field.confidence, 0.65);
     }
   }
   settleDates(fields, problems);
@@ -181,7 +182,7 @@ function mendSigns({ items }: Goods, totals: Totals): void {
 function makeNegative(fields: Findings['fields'], lines: ReadLine[], problems: string[]): void {
   const total = fields.total ? parseAmount(fields.total.value)!.units : 0;
   if (total < 0) return;
-  const flip = (text: string) => (text.startsWith('-') ? text.slice(1) : Number(text) === 0 ? text : `-${text}`);
+  const flip = (text: string) => (text.startsWith('-') || Number(text) === 0 ? text : `-${text}`);
   for (const name of ['subtotal', 'freight', 'tax', 'total'] as const) if (fields[name]) fields[name].value = flip(fields[name].value);
   for (const line of lines) {
     if (line.amount && !line.amount.startsWith('-')) {

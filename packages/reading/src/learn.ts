@@ -48,15 +48,15 @@ export function learn(reading: Reading, corrected: Partial<Record<FieldName, str
   return hints;
 }
 
-/** Rebuilds the rows of the pages from the words alone, turned upright. */
+/** Rebuilds the rows of the pages from the words alone, turned the way they are read. */
 function uprightContext(words: Word[], recognized: boolean): Context {
-  const turned = ([0, 90, 180, 270] as const).map((quarter) => () => contextOf(pagesOf(words, quarter), recognized, []));
-  const upright = turned[0]!();
-  if (upright.labels.length >= 4 || words.length < 20) return upright;
-  return turned.slice(1).reduce((best, make) => {
-    const next = make();
-    return next.labels.length > best.labels.length ? next : best;
-  }, upright);
+  // Long words are wide. Where they are tall the page lies on its side.
+  const shapes = words.filter((w) => w.text.length >= 5).map(({ box }) => (box.w * 612) / (box.h * 792)).sort((a, b) => a - b);
+  const sideways = (shapes[shapes.length >> 1] ?? 2) < 1;
+  // Of the two ways left, the right one has labels of several words in their order.
+  const worth = (context: Context) => context.labels.reduce((sum, label) => sum + label.phrase.split(' ').length ** 2, 0);
+  const [one, other] = (sideways ? ([90, 270] as const) : ([0, 180] as const)).map((quarter) => contextOf(pagesOf(words, quarter), recognized, [])) as [Context, Context];
+  return worth(other) > worth(one) ? other : one;
 }
 
 function pagesOf(words: Word[], quarter: 0 | 90 | 180 | 270): PageTokens[] {

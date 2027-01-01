@@ -37,6 +37,15 @@ describe('learning from corrections', () => {
     expect(fields).toMatchObject({ number: { value: next.truth.fields.number }, date: { value: next.truth.fields.date }, total: { value: next.truth.fields.total } });
   });
 
+  it('learns from a scan that lies on its side', async () => {
+    const first = await sample('misleading-words', 1);
+    const [page] = await scan(first.pdf, { dpi: 200, turned: 90, noise: 4 });
+    const reading = await readInvoice(jpeg(page!, 85), 'image/jpeg', { ourNames: first.truth.ourNames });
+    const hints = learn(reading, { number: first.truth.fields.number! });
+    const next = await sample('misleading-words', 3);
+    expect((await read(next, hints)).fields.number).toMatchObject({ value: next.truth.fields.number });
+  });
+
   it('does nothing on the pages of another supplier', async () => {
     const first = await sample('misleading-words', 1);
     const reading = await read(first);
