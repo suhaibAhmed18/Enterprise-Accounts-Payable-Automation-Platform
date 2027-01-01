@@ -20,7 +20,8 @@ if (!existsSync(path.join(dir, 'PG_VERSION'))) {
 }
 if (!running()) {
   // Nothing here is worth keeping after a power cut, so it can be fast.
-  spawnSync('pg_ctl', ['-D', dir, '-l', path.join(path.dirname(dir), 'postgres.log'), '-w', '-t', '60', '-o', `-p ${PORT} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200`, 'start'], { stdio: 'ignore' });
+  // Hidden, because on Windows every connection would otherwise open a console window of its own, and they are never closed.
+  spawnSync('pg_ctl', ['-D', dir, '-l', path.join(path.dirname(dir), 'postgres.log'), '-w', '-t', '60', '-o', `-p ${PORT} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200`, 'start'], { stdio: 'ignore', windowsHide: true });
   if (!running()) throw new Error(`PostgreSQL did not start. See ${path.join(path.dirname(dir), 'postgres.log')}`);
 }
 sql(`do $$ begin

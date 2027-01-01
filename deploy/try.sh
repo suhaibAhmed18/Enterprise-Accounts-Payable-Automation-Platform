@@ -7,13 +7,15 @@ cd "$(dirname "$0")"
 trap 'docker compose logs --tail 80 || true' EXIT
 ./apex setup
 sed -i 's#^APP_HOST=.*#APP_HOST=localhost#; s#^TLS=.*#TLS=internal#; s#^SMTP_URL=.*#SMTP_URL=smtp://localhost:2525#' .env
+# The usual ports can be taken on a computer that is not made for this.
+printf 'HTTP_PORT=8080\nHTTPS_PORT=8443\n' >> .env
 sudo chown 1000:1000 backups 2>/dev/null || chown 1000:1000 backups
 for tls in auto internal files; do docker compose run --rm --no-deps -e TLS=$tls proxy caddy adapt --config /etc/caddy/Caddyfile > /dev/null; done
 ./apex start
 docker compose exec -T api node dist/cli.js demo
-get() { curl -ksS --fail-with-body "https://localhost$1"; }
+get() { curl -ksS --fail-with-body "https://localhost:8443$1"; }
 get /sign-in | grep -q 'Apex AP'
-curl -ksSI https://localhost/sign-in | grep -i 'strict-transport-security\|content-security-policy' | wc -l | grep -q 2
+curl -ksSI https://localhost:8443/sign-in | grep -i 'strict-transport-security\|content-security-policy' | wc -l | grep -q 2
 count() { docker compose exec -T db psql -U postgres -d apex -tAc 'select count(*), (select count(*) from app.audit_log), (select count(*) from app.files) from app.invoices'; }
 before="$(count)"
 ./apex backup

@@ -71,6 +71,8 @@ export class Flow {
       if (v.state !== 'checks') await ctx.trx.updateTable('invoices').set({ state: 'checks' }).where('id', '=', id).execute();
       return;
     }
+    // The page does not say when it is due, but we agreed on something with this supplier.
+    if (!v.dueDate) await sql`update app.invoices i set due_date = i.invoice_date + s.terms_days from app.suppliers s where i.id = ${id} and s.id = i.supplier_id and s.terms_days is not null`.execute(ctx.trx);
     await this.approvals.ensure(ctx, v.id, accepted.length > 0);
   }
 
@@ -84,6 +86,15 @@ export class Flow {
         and not exists (select 1 from app.problems p where p.invoice_id = i.id and p.kind = 'duplicate' and p.state in ('open', 'accepted'))
       order by i.received_at, i.id limit 20`.execute(ctx.trx);
     for (const { id } of later.rows) await this.advance(ctx, id);
+  }
+
+  /** Which accounts people chose on the last invoices of this supplier: for the same words, or for everything when it was always the same. */
+  private async codedBefore(trx: Trx, v: { id: string; supplierId: string; companyId: string }): Promise<(description: string) => { accountId: string; costCenterId: string | null } | null> {
+    const { rows } = await sql<{ words: string; accountId: string; costCenterId: string | null }>`
+      with last as (select id, received_at from app.invoices where supplier_id = ${v.supplierId} and company_id = ${v.companyId} and id <> ${v.id} and state in ('approval', 'posting', 'posted') order by received_at desc limit 30)
+      select lower(l.description) as words, l.account_id, l.cost_center_id from last join app.invoice_lines l on l.invoice_id = last.id join app.accounts a on a.id = l.account_id and a.active order by last.received_at desc, l.line_no`.execute(trx);
+    const one = new Set(rows.map((r) => r.accountId)).size === 1 ? rows[0]! : null;
+    return (description) => rows.find((r) => r.words === description.toLowerCase()) ?? one;
   }
 
   async close(trx: Trx, invoiceId: string, kinds: ProblemKind[], by: string | null = null): Promise<void> {
@@ -154,10 +165,13 @@ export class Flow {
     const forCheck = lines.map((l) => ({ id: l.id, description: l.description, itemNumber: l.itemNumber, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount, orderLineId: l.orderLineId, hasAccount: l.accountId !== null }));
     const pairs = pairLines(forCheck, ordered);
     const usual = v.supplierId ? await trx.selectFrom('supplierCompanies').select(['accountId', 'costCenterId']).where('supplierId', '=', v.supplierId).where('companyId', '=', v.companyId).executeTakeFirst() : undefined;
+    const before = v.supplierId && lines.some((l) => !l.accountId) ? await this.codedBefore(trx, { ...v, supplierId: v.supplierId }) : null;
     for (const [n, l] of lines.entries()) {
       const pair = pairs.get(l.id)?.id ?? null;
-      const accountId = l.accountId ?? ordered.find((o) => o.id === pair)?.accountId ?? usual?.accountId ?? null;
-      const costCenterId = l.costCenterId ?? usual?.costCenterId ?? null;
+      const known = l.accountId ? null : before?.(l.description);
+      const accountId = l.accountId ?? ordered.find((o) => o.id === pair)?.accountId ?? known?.accountId ?? usual?.accountId ?? null;
+      // A cost center comes along only with the account that it was used with.
+      const costCenterId = l.costCenterId ?? (known && known.accountId === accountId ? known.costCenterId : null) ?? usual?.costCenterId ?? null;
       if (pair !== l.orderLineId || accountId !== l.accountId || costCenterId !== l.costCenterId) await trx.updateTable('invoiceLines').set({ orderLineId: pair, accountId, costCenterId }).where('id', '=', l.id).execute();
       forCheck[n]!.orderLineId = pair;
       forCheck[n]!.hasAccount = accountId !== null;

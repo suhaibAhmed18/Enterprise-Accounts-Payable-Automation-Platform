@@ -7,19 +7,12 @@ import { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
 import { Database } from '../../core/db.js';
+import { cell } from '../../core/table.js';
 import { Work } from '../../core/work.js';
 
 const Period = z.object({ from: day, to: day, companyId: uuid.optional() }).refine((v) => v.from <= v.to, { path: ['to'], message: 'The last day is before the first one.' });
 const Export = z.object({ from: day, to: day, companyId: uuid.optional(), what: z.enum(['invoices', 'problems', 'approvals']) });
 type Scope = z.output<typeof Period>;
-
-/** A cell that starts like a formula would run in Excel. Suppliers choose their own names, so this matters. */
-export const cell = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  const raw = value instanceof Date ? value.toISOString() : String(value);
-  const text = /^[=+\-@\t\r]/.test(raw) && !/^-?\d+(\.\d+)?$/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 @Injectable()
 export class ReportsService {

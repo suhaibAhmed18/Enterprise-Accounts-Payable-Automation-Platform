@@ -1,5 +1,5 @@
 'use client';
-import { showMoney, showQuantity } from '@apex/shared';
+import { PROBLEM_KINDS, type ProblemKind, showMoney, showQuantity } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { sayAction } from '@/app/(app)/audit/words';
@@ -111,7 +111,8 @@ function History({ v }: { v: Invoice }) {
       <ol className={`${s.details} ${s.history}`}>
         {v.history.map((h) => {
           const why = h.data.reason ?? h.data.comment ?? h.data.note ?? h.data.message;
-          return <li key={h.seq}><span>{sayTime(h.at)}</span><p><b>{h.actorName}</b>: {sayAction(h.action).replace(/^./, (c) => c.toLowerCase())}{typeof why === 'string' && why && <em>{why}</em>}</p></li>;
+          const kind = typeof h.data.kind === 'string' && h.data.kind in PROBLEM_KINDS ? PROBLEM_KINDS[h.data.kind as ProblemKind].name : null;
+          return <li key={h.seq}><span>{sayTime(h.at)}</span><p><b>{h.actorName}</b>: {sayAction(h.action).replace(/^./, (c) => c.toLowerCase())}{kind && `, ${kind.toLowerCase().replace(/^erp/, 'ERP')}`}{typeof why === 'string' && why && <em>{why}</em>}</p></li>;
         })}
       </ol>
     </Scroll>

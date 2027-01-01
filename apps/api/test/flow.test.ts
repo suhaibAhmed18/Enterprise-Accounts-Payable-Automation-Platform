@@ -235,3 +235,22 @@ describe('which company is meant', () => {
     expect(await s.see(id)).toMatchObject({ companyId: s.log, problems: [] });
   });
 });
+
+describe('accounts', () => {
+  it('are remembered from the last invoices of a supplier', async () => {
+    const account = async (number: string) => (await s.w.db.insertInto('accounts').values({ companyId: s.log, number, name: `Account ${number}` }).returning('id').executeTakeFirstOrThrow()).id;
+    const [paper, toner] = [await account('6100'), await account('6200')];
+    await s.supplier('Summit Office Products');
+    const bill = (number: string, ...lines: [string, string][]) => { const total = lines.reduce((n, [, a]) => n + Number(a), 0).toFixed(2); return { supplierName: 'Summit Office Products', number, date: '2027-01-02', total, subtotal: total, lines: lines.map(([d, a]) => [d, '1', a]) }; };
+    const coded = async (id: string) => (await s.see(id)).lines.map((l: { accountNumber: string | null }) => l.accountNumber);
+    const first = await s.add(bill('SU-1', ['Copy paper', '40.00'], ['Toner', '60.00']), s.amy, s.log);
+    const form = await s.form(first);
+    await s.amy.put(`invoices/${first}`, { ...form, lines: form.lines.map((l: object, i: number) => ({ ...l, accountId: i ? toner : paper })) });
+    const second = await s.add(bill('SU-2', ['TONER', '61.00'], ['Copy paper', '43.00'], ['Something new', '9.00']), s.amy, s.log);
+    expect(await coded(second)).toEqual(['6200', '6100', null]);
+    // An account that nobody may use any more is not suggested either.
+    await s.w.db.updateTable('accounts').set({ active: false }).where('id', '=', toner).execute();
+    const third = await s.add(bill('SU-3', ['Toner', '62.00'], ['Something new', '11.00']), s.amy, s.log);
+    expect(await coded(third)).toEqual(['6100', '6100']);
+  });
+});

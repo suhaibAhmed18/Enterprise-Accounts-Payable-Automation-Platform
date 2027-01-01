@@ -131,11 +131,21 @@ export class ErpService {
       await ctx.trx.updateTable('companies').set({ ...rest, erpExemptGroup: exemptGroup, ...(moved ? { erpSyncedAt: null, erpProblem: null } : {}) }).where('id', '=', companyId).execute();
       ctx.audit({ action: 'company.erp_linked', entity: 'company', entityId: companyId, companyId, label: before.name, data: body });
       if (body.connectionId && body.erpCompanyId) ctx.job('sync', { companyId });
+      await this.resume(ctx, companyId, true);
     }).catch((err) => {
       if ((err as { code?: string }).code === '23505') throw conflict('Another company is already connected to this one in the ERP.');
       if ((err as { code?: string }).code === '23503') throw invalid('This connection or account does not exist any more.');
       throw err;
     });
+  }
+  /** Invoices that were approved before the company was connected, or that waited for a setting, go on their way. */
+  private async resume(ctx: Ctx, companyId: string, settingsChanged: boolean): Promise<void> {
+    const ready = await ctx.trx.selectFrom('companies as c').innerJoin('connections as x', 'x.id', 'c.connectionId').select('c.id').where('c.id', '=', companyId).where('x.kind', '=', 'business_central').where('c.erpCompanyId', 'is not', null).where('c.erpSyncedAt', 'is not', null).executeTakeFirst();
+    if (!ready) return;
+    if (settingsChanged) await sql`update app.problems p set state = 'gone', ended_at = now() from app.invoices i where i.id = p.invoice_id and i.company_id = ${companyId} and i.state = 'posting' and p.kind = 'export' and p.state = 'open' and p.facts->>'code' = 'setup'`.execute(ctx.trx);
+    const waiting = await sql<{ id: string }>`select i.id from app.invoices i where i.company_id = ${companyId} and i.state = 'posting' and not exists (select 1 from app.problems p where p.invoice_id = i.id and p.kind = 'export' and p.state = 'open')
+      and not exists (select 1 from app.postings p where p.invoice_id = i.id and p.started_at > now() - interval '10 minutes') order by i.id limit 1000`.execute(ctx.trx);
+    for (const { id } of waiting.rows) ctx.job('post', { invoiceId: id }, { key: id });
   }
   async syncNow(who: Actor, companyId: string) {
     who.see('erp.view', companyId, 'This company');
@@ -173,6 +183,7 @@ export class ErpService {
       for (const id of changed) await this.work.run(SYSTEM, (ctx: Ctx) => this.orders.recheck(ctx, id));
       await this.work.read.updateTable('companies').set({ erpSyncedAt: started, erpProblem: null }).where('id', '=', companyId).execute();
       await this.work.read.updateTable('connections').set({ state: 'working', problem: null, checkedAt: started }).where('id', '=', c.connectionId).execute();
+      await this.work.run(SYSTEM, (ctx) => this.resume(ctx, companyId, false));
     } catch (err) {
       await this.work.read.updateTable('companies').set({ erpProblem: said(err) }).where('id', '=', companyId).execute();
       if (err instanceof BcError && (err.code === 'sign_in' || err.code === 'no_access')) await this.work.read.updateTable('connections').set({ state: 'broken', problem: err.message, checkedAt: new Date() }).where('id', '=', c.connectionId).execute();
