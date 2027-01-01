@@ -50,6 +50,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=4620
 WORKDIR /app
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build /app/apps/web/public/icons ./apps/web/public/icons
 # The licences of what is packed into the website, which ask to come along.
 COPY --from=build /app/docs/third-party-licenses.txt ./
 USER node

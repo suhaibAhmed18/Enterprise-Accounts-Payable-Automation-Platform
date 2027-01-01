@@ -49,6 +49,10 @@ Every check looks at the whole invoice again after every change (`packages/share
 
 Pages are read on the server itself, and no service of another company sees them for that. A PDF has its text inside, and a scan goes through text recognition (Tesseract). Each value comes with a confidence. Below 80 percent a person compares it with the page, and the place is marked. What people correct is remembered for that supplier.
 
+## Screens
+
+`apps/web/src/ui` holds every control, and a lint rule refuses those of the browser. Colors are variables with a light and a dark value in `globals.css`. Yellow, coral and light blue only ever mean trouble, never decoration. Filters stand in the address, so a link shows the same list. What people type is kept in the tab until it is saved. Actions that cannot be undone are held or slid, the others can be taken back.
+
 ## Limits
 
 - No payments, no goods receipts, no credit memos to Business Central, no electronic invoices, no supplier portal. These were left out of the first version on purpose.

@@ -136,6 +136,15 @@ It makes a backup, builds the new version, changes the database, and restarts. P
 - **A database of your own**: PostgreSQL 18 with two logins, as in [deploy/db/first-start.sh](../deploy/db/first-start.sh). Change the two addresses in `compose.yaml` and take out the service `db`. With point-in-time recovery there, you lose minutes instead of hours at worst.
 - **Files in an S3-compatible storage**: fill in the `S3_` lines.
 
+## When it can be reached from the internet
+
+Most companies keep it inside their network or behind a VPN, and then little of this matters. If people open it from everywhere:
+
+- **Administration from your network only.** Set `ADMIN_NETWORKS=10.0.0.0/8,203.0.113.7` in `.env`. Companies, people, connections and settings can then only be changed from there. Invoices and approvals still work from everywhere.
+- **Floods of requests.** The program slows down a visitor who asks too often and drops connections that only wait. It cannot stop an attack that fills your line. For that, put the service of your provider or a content delivery network in front, and let the firewall accept only its addresses. Set `TRUSTED_PROXIES` and `PROXIES=2` in `.env`, or every visitor looks like the same one.
+- **The way out.** The server only needs to reach your mail server, your ERP, the company accounts, and the storage and virus scanner if you use them. A firewall that allows nothing else makes stolen access much less useful.
+- **Codes.** Require them under Settings, or use company accounts that ask for a second step.
+
 ## What people read about privacy
 
 `/privacy`, `/terms` and `/cookies` open without signing in and speak in your name. They describe what the program does. Read them, and compare them with what you do around it: how long you keep logs and backups, which systems you connected, and what your own policies say. If something differs, write it into your own notice for employees and business partners.

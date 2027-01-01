@@ -1,5 +1,7 @@
 {
 	servers {
+		# Whose word about the real visitor counts. Only what stands in front of this server, see TRUSTED_PROXIES in .env.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 		# Somebody who sends one letter a minute does not keep a connection. Three minutes are enough for 25 MB over a slow line.
 		timeouts {
 			read_header 15s

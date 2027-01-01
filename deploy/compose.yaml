@@ -36,7 +36,7 @@ services:
     image: caddy:2.11-alpine
     restart: unless-stopped
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
-    environment: { APP_HOST: "${APP_HOST}", TLS: "${TLS:-auto}" }
+    environment: { APP_HOST: "${APP_HOST}", TLS: "${TLS:-auto}", TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1/32}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./certs:/certs:ro, proxy:/data]
     networks: [front]
     cap_drop: [ALL]
@@ -62,7 +62,7 @@ services:
 
   api:
     <<: *program
-    environment: { <<: *settings, ROLE: server, PROXIES: "1" }
+    environment: { <<: *settings, ROLE: server, PROXIES: "${PROXIES:-1}" }
     networks: [front, inside]
     volumes: [files:/data/files]
     mem_limit: 1536m

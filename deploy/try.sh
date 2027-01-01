@@ -15,6 +15,8 @@ for tls in auto internal files; do docker compose run --rm --no-deps -e TLS=$tls
 docker compose exec -T api node dist/cli.js demo
 get() { curl -ksS --fail-with-body "https://localhost:8443$1"; }
 get /sign-in | grep -q 'Apex AP'
+# The icon on the home screen of a phone.
+get "$(get /manifest.webmanifest | grep -o '/[^"]*\.png' | head -1)" | head -c 8 | grep -q PNG
 curl -ksSI https://localhost:8443/sign-in | grep -i 'strict-transport-security\|content-security-policy' | wc -l | grep -q 2
 count() { docker compose exec -T db psql -U postgres -d apex -tAc 'select count(*), (select count(*) from app.audit_log), (select count(*) from app.files) from app.invoices'; }
 # One of the pages once as it is and once as a scan, read by the program in its container, without any connection to the outside.
