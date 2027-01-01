@@ -92,7 +92,11 @@ export class ApprovalsService {
     const covered = new Set(yes.flatMap((t) => [t.userId, t.insteadOf]));
     const missing = [...new Set((await this.meant(ctx.trx, wanted.approvers, facts)).map(follow))].filter((m) => !covered.has(m));
     const people = await this.people(ctx.trx, v, missing);
-    const { tasks: able, out } = assign(missing, people, facts.amount, 'one');
+    const found = assign(missing, people, facts.amount, 'one');
+    // Where everybody has to agree, each has one voice: somebody who has agreed already cannot do it again for a colleague who is away.
+    const twice = found.tasks.filter((n) => wanted.need === 'all' && n.insteadOf && yes.some((t) => t.userId === n.userId));
+    const able = found.tasks.filter((n) => !twice.includes(n));
+    const out = [...found.out, ...twice.map((n) => ({ userId: n.insteadOf!, why: 'away' as const }))];
     // Without these two kinds of people a step for everybody cannot end. The others have nothing to say here any more.
     const blocking = wanted.need === 'all' ? out.filter((o) => o.why === 'away' || o.why === 'limit') : [];
     // First of all, whoever may not decide any more is not asked any more, also when nobody is left.
@@ -228,6 +232,7 @@ export class ApprovalsService {
       const person = (await this.people(ctx.trx, v, [to])).get(to);
       const { tasks } = assign([to], person ? new Map([[to, person]]) : new Map(), v.currency === v.companyCurrency ? v.total : null, 'one');
       if (tasks[0]?.userId !== to) throw invalid(`${person?.name ?? 'This person'} cannot decide this invoice: they are away, have a lower limit, no role in this company, or changed it themselves.`);
+      if (await ctx.trx.selectFrom('approvalTasks').select('id').where('stepId', '=', step.id).where('userId', '=', to).where('state', '=', 'approved').executeTakeFirst()) throw invalid(`${person?.name} has already agreed here. Choose somebody else.`);
       const task = await ctx.trx.selectFrom('approvalTasks').select('id').where('stepId', '=', step.id).where('userId', '=', from).where('state', '=', 'open').executeTakeFirst();
       if (!task && !controls) throw conflict('This invoice is not waiting for you.');
       if (task) await ctx.trx.updateTable('approvalTasks').set({ state: 'passed', decidedAt: new Date(), comment: note }).where('id', '=', task.id).execute();

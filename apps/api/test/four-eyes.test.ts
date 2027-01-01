@@ -65,6 +65,24 @@ describe('a decision', () => {
   });
 });
 
+describe('a step where everybody has to agree', () => {
+  const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+  beforeAll(() => s.rules([{ id: 'b', name: 'Both', when: [], steps: [step('Both', 'all', s.person(s.tom), s.person(s.laura))] }]));
+  it('gives nobody a second voice, as a stand-in or for a colleague who passes theirs on', async () => {
+    const id = await s.add(bill());
+    await s.laura.put(`people/${s.laura.id}/absence`, { from: day(-1), to: day(5), standInId: s.tom.id });
+    expect((await approve(s.tom, id)).status).toBe(204);
+    expect(await s.see(id)).toMatchObject({ state: 'approval', problems: [{ kind: 'approver', words: { why: expect.stringContaining('Laura Simmons is away') } }] });
+    expect((await approve(s.tom, id)).status).toBe(403);
+    await s.laura.delete(`people/${s.laura.id}/absence`);
+    expect((await s.laura.send('POST', `invoices/${id}/pass`, { from: s.laura.id, to: s.tom.id })).body.error.message).toContain('has already agreed');
+    await s.priya.post(`invoices/${id}/pass`, { from: s.laura.id, to: s.paul.id });
+    expect((await approve(s.paul, id)).status).toBe(204);
+    expect(await state(id)).toBe('posting');
+    await s.rules(s.simple);
+  });
+});
+
 describe('approval rules', () => {
   it('are published as they were read, not as somebody changed them a moment later', async () => {
     const { live } = await s.priya.get('rules');
