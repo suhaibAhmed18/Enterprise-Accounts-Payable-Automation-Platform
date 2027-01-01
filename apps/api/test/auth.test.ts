@@ -71,6 +71,11 @@ it('lets a whole office work from one address, and stops a flood of sign-ins', a
   expect(answers.slice(0, 60).every((s) => s === 204)).toBe(true);
   expect(answers.at(-1)).toBe(429);
   expect((await p.send('GET', 'auth/me')).status).toBe(200);
+  // Another way to write the same address is still the same address.
+  const d = w.visitor();
+  const again = [];
+  for (let i = 0; i < 62; i += 1) again.push((await d.send('POST', '/api/auth/%66orgot-password', { email: 'nobody@northfield.test' })).status);
+  expect([again[0], again.at(-1)]).toEqual([204, 429]);
 });
 
 describe('guessing', () => {
