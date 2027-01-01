@@ -1,11 +1,10 @@
-import { createReadStream } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import path from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import { AwsClient } from 'aws4fetch';
 import type { Config } from './config.js';
-import { newToken, sha256 } from './crypto.js';
+import { lockFile, newToken, sha256, unlockFile, Vault } from './crypto.js';
 import type { Trx } from './db.js';
 import { Problem } from './problem.js';
 import { CONFIG, LOG, type Log } from './tokens.js';
@@ -39,15 +38,21 @@ export function readable<T>(given: T): T {
 /** Keeps what people recognize, and nothing that could be a path or a trick. */
 export const cleanName = (name: string): string => oneLine(name).normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150).toWellFormed() || 'invoice';
 
-/** In a folder of this server, or in a bucket of any S3-compatible storage. */
+/** Where a file lies, and its own key, sealed. */
+export interface Kept { place: string; key: Uint8Array | null }
+const sealFor = (place: string) => `file ${place}`;
+
+/** In a folder of this server, or in a bucket of any S3-compatible storage. Each file is encrypted before it gets there. */
 @Injectable()
 export class FileStore {
   readonly #s3: AwsClient | null;
+  readonly #vault: Vault;
 
   constructor(
     @Inject(CONFIG) private readonly config: Config,
     @Inject(LOG) private readonly log: Log,
   ) {
+    this.#vault = new Vault(config);
     this.#s3 = config.S3_BUCKET ? new AwsClient({ accessKeyId: config.S3_ACCESS_KEY ?? '', secretAccessKey: config.S3_SECRET_KEY ?? '', region: config.S3_REGION, service: 's3', retries: 3 }) : null;
   }
   private url(place: string) {
@@ -58,9 +63,20 @@ export class FileStore {
     return path.join(this.config.FILES_DIR!, ...place.split('/'));
   }
 
-  async put(place: string, bytes: Uint8Array, type: string): Promise<void> {
+  /** A new key for a file at this place, sealed. */
+  newKey(place: string): Buffer {
+    return this.#vault.seal(newToken(), sealFor(place));
+  }
+  private keyOf({ place, key }: Kept): string | null {
+    return key && this.#vault.open(key, sealFor(place));
+  }
+
+  async put(kept: Kept, plain: Uint8Array): Promise<void> {
+    const { place } = kept;
+    const key = this.keyOf(kept);
+    const bytes = key ? lockFile(plain, key) : plain;
     if (this.#s3) {
-      const res = await this.#s3.fetch(this.url(place), { method: 'PUT', body: bytes as Uint8Array<ArrayBuffer>, headers: { 'content-type': type } });
+      const res = await this.#s3.fetch(this.url(place), { method: 'PUT', body: bytes as Uint8Array<ArrayBuffer>, headers: { 'content-type': 'application/octet-stream' } });
       if (!res.ok) throw new Error(`The file storage answered ${res.status}`);
       return;
     }
@@ -70,7 +86,12 @@ export class FileStore {
     await writeFile(`${file}.part`, bytes, { flush: true });
     await rename(`${file}.part`, file);
   }
-  async get(place: string): Promise<Buffer> {
+  async get(kept: Kept): Promise<Buffer> {
+    const key = this.keyOf(kept);
+    const bytes = await this.raw(kept.place);
+    return key ? unlockFile(bytes, key) : bytes;
+  }
+  private async raw(place: string): Promise<Buffer> {
     if (!this.#s3) return readFile(this.at(place));
     const res = await this.#s3.fetch(this.url(place));
     if (!res.ok) throw new Error(`The file storage answered ${res.status}`);
@@ -79,10 +100,6 @@ export class FileStore {
   async remove(place: string): Promise<void> {
     if (this.#s3) await this.#s3.fetch(this.url(place), { method: 'DELETE' });
     else await rm(this.at(place), { force: true });
-  }
-  async stream(place: string) {
-    if (!this.#s3) return createReadStream(this.at(place));
-    return this.get(place);
   }
 
   /** Checks, scans and keeps a file, and writes it down. */
@@ -96,8 +113,9 @@ export class FileStore {
     const sha = sha256(bytes);
     const now = new Date();
     const place = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${newToken()}.${TYPES[type]}`;
-    await this.put(place, bytes, type);
-    const { id } = await trx.insertInto('files').values({ name: cleanName(name), type, size: bytes.length, sha256: sha, place, scan, createdBy: by }).returning('id').executeTakeFirstOrThrow();
+    const key = this.newKey(place);
+    await this.put({ place, key }, bytes);
+    const { id } = await trx.insertInto('files').values({ name: cleanName(name), type, size: bytes.length, sha256: sha, place, key, scan, createdBy: by }).returning('id').executeTakeFirstOrThrow();
     return { id, type, sha };
   }
 

@@ -273,6 +273,7 @@ export interface Files {
   createdAt: Generated<Timestamp>;
   createdBy: string | null;
   id: Generated<string>;
+  key: Buffer | null;
   name: string;
   place: string;
   scan: Generated<string>;

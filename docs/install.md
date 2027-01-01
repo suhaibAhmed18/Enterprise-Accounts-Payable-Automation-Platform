@@ -30,7 +30,7 @@ Open `deploy/.env` and fill in `APP_HOST`, `SMTP_URL` and `MAIL_FROM`. Choose `T
 - `files`: a certificate of your company. Put it in `deploy/certs/cert.pem`, with the whole chain, and its key in `deploy/certs/key.pem`.
 - `internal`: made on the server. Browsers warn about it, so use it only to try things out.
 
-**Keep a copy of `MASTER_KEY` in your password manager now.** It encrypts bank details, tax IDs, passwords of connections, and every backup. Without it, a backup cannot be read by anybody, including us.
+**Keep a copy of `MASTER_KEY` in your password manager now.** It protects bank details, tax IDs, passwords of connections, every stored page, and every backup. Without it, neither the pages nor a backup can be read by anybody, including us.
 
 ```sh
 ./apex start

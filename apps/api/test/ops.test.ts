@@ -8,6 +8,7 @@ import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Config } from '../src/core/config.js';
 import { Vault } from '../src/core/crypto.js';
+import { FileStore } from '../src/core/files.js';
 import { DigestService } from '../src/modules/invoices/digest.js';
 import { AuditService } from '../src/modules/audit/audit.controller.js';
 import { backup, backupsIn, check, nextTime, restore, tooOld } from '../src/ops/backup.js';
@@ -114,8 +115,10 @@ describe('with real data', () => {
     expect((await app.query('select number from app.invoices order by number')).rows.map((r) => r.number)).toEqual(['A-1', 'A-2', 'A-3']);
     await expect(app.query('delete from app.audit_log')).rejects.toThrow('permission denied');
     await app.end();
-    const { place } = (await db.query('select place from app.files limit 1')).rows[0];
-    expect(readFileSync(path.join(config.FILES_DIR!, place)).subarray(0, 5).toString()).toBe('%PDF-');
+    // The folder only holds what nobody can read without the database and the key.
+    const kept = (await db.query('select place, key from app.files limit 1')).rows[0];
+    expect(readFileSync(path.join(config.FILES_DIR!, kept.place)).includes('%PDF-')).toBe(false);
+    expect((await new FileStore(config, log).get(kept)).subarray(0, 5).toString()).toBe('%PDF-');
     await db.end();
     await expect(restore(config, url, dir, undefined, log)).rejects.toThrow('not empty');
   });
@@ -171,6 +174,8 @@ describe('with real data', () => {
     const invoice = (await db.query('select id, bank_account, bank_mac from app.invoices where bank_account is not null')).rows[0];
     expect(vault.open(invoice.bank_account, `invoice-bank ${invoice.id}`)).toBe('4400123318');
     expect(vault.mac('072000326 4400123318', 'bank').equals(invoice.bank_mac)).toBe(true);
+    const page = (await db.query('select place, key from app.files limit 1')).rows[0];
+    expect((await new FileStore({ ...next, MASTER_KEY_OLD: undefined }, log).get(page)).subarray(0, 5).toString()).toBe('%PDF-');
     const mark = (await db.query('select seq::int, hash, signature from app.audit_marks')).rows[0];
     expect(vault.signAudit(mark.seq, mark.hash).equals(mark.signature)).toBe(true);
     await expect(db.query('update app.audit_marks set seq = 0')).rejects.toThrow('cannot be changed');
@@ -197,6 +202,7 @@ describe('with real data', () => {
         "bank_changes.mac",
         "bank_changes.routing",
         "connections.secret",
+        "files.key",
         "files.sha256",
         "invoices.bank_account",
         "invoices.bank_mac",

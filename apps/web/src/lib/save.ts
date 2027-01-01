@@ -35,6 +35,8 @@ export function useSave<A extends unknown[], T>(send: (...args: A) => Promise<T>
       } catch (err) {
         const problem = err instanceof ApiError ? err : new ApiError(0, 'fault', 'Something went wrong. Try again in a moment.');
         setFields(problem.fields);
+        // Somebody else was faster. Show how it is now, behind the message that says so.
+        if (problem.status === 409) void client.invalidateQueries();
         // The person closed "Confirm it is you" themselves, so nothing needs explaining.
         if (!Object.keys(problem.fields).length && problem.code !== 'confirm') messages.failed(problem.message);
         return undefined;

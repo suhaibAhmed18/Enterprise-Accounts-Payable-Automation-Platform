@@ -2,7 +2,7 @@ import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@ne
 import { Reflector } from '@nestjs/core';
 import type { Grant } from '@apex/shared';
 import { sql } from 'kysely';
-import { ACCESS, type AccessRule, type Req } from './access.js';
+import { ACCESS, type AccessRule, type Need, type Req } from './access.js';
 import { Actor } from './actor.js';
 import type { Config } from './config.js';
 import { sha256 } from './crypto.js';
@@ -16,6 +16,8 @@ export const FRESH_MINUTES = 15;
 export const cookieName = (secure: boolean) => (secure ? '__Host-apex' : 'apex');
 /** The roles of the person in the table that the query calls `u`. */
 export const grantsOfU = sql<Grant[]>`coalesce((select jsonb_agg(jsonb_build_object('role', g.role, 'companyId', g.company_id) order by g.role) from app.grants g where g.user_id = u.id), '[]')`;
+/** What ADMIN_NETWORKS keeps inside: companies, people and their rights, connections, and settings. */
+const ADMINISTRATION = new Set<Need>(['org.edit', 'people.edit', 'erp.edit', 'settings.edit']);
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 /**
  * The only address that another website may post to. With SAML the page of the provider makes the browser bring the answer, so it
@@ -60,9 +62,18 @@ export class AccessGuard implements CanActivate {
     if (rule.need === 'half') return true;
     if (found.mustSetUpCodes && !rule.beforeCodes) throw new Problem(403, 'set_up_codes', 'Set up sign-in codes to continue.');
     if (rule.need !== 'person' && !found.actor.somewhere(rule.need)) throw forbidden();
+    if (ADMINISTRATION.has(rule.need) && !this.inside(req.ip)) throw new Problem(403, 'network', 'This can only be changed from inside the network of your company.');
     if (rule.fresh && Date.now() - found.actor.session!.confirmedAt.getTime() > FRESH_MINUTES * 60_000)
       throw new Problem(403, 'confirm', 'Confirm that it is you to continue.');
     return true;
+  }
+
+  private inside(ip: string): boolean {
+    const list = this.config.ADMIN_NETWORKS;
+    if (!list) return true;
+    // A server that listens to both kinds writes old addresses in the new way.
+    const plain = ip.replace(/^::ffff:(?=\d+\.)/i, '');
+    return list.check(plain, plain.includes(':') ? 'ipv6' : 'ipv4');
   }
 
   private async key(req: Req, scope: Scope | undefined): Promise<KeyActor> {

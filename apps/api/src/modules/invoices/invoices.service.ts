@@ -190,15 +190,14 @@ export class InvoicesService {
   }
 
   async file(who: Actor, id: string) {
-    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.size']).where('i.id', '=', id).executeTakeFirst();
+    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key']).where('i.id', '=', id).executeTakeFirst();
     if (!row) throw notFound('This file');
     who.see('invoices.view', row.companyId, 'This file');
-    return { ...row, body: await this.files.stream(row.place) };
+    return { name: row.name, type: row.type, body: await this.files.get(row) };
   }
   async page(who: Actor, id: string): Promise<Uint8Array> {
-    const { place, type, body } = await this.file(who, id);
-    if ('destroy' in body) body.destroy();
-    return asPdf(await this.files.get(place), type as FileType);
+    const { type, body } = await this.file(who, id);
+    return asPdf(body, type as FileType);
   }
 
   // ------------------------------------------------ changing

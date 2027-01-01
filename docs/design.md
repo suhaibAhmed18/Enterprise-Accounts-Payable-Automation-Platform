@@ -35,6 +35,7 @@ Every check looks at the whole invoice again after every change (`packages/share
 
 - **Every address says who may call it**, or the server does not start. Permissions count for one company. `test/walls.test.ts` tries every address as every role, as a visitor, with a key, and from another website.
 - **Secrets** (bank accounts, tax IDs, passwords of connections, codes) are encrypted with AES-256-GCM, each bound to its row. They are never sent back to a browser.
+- **Files** are encrypted before they reach the folder or the bucket, each with a key of its own. The key lies sealed in the database, so a stolen disk or a bucket that was opened by mistake shows nothing.
 - **Passwords** are kept with Argon2id, and wrong ones slow down further attempts. Codes from an app can be required. Before the most sensitive steps, people confirm again that it is them.
 - **Sessions** are random numbers in a cookie that scripts cannot read. The database holds only their fingerprint.
 - **Files from strangers** are judged by what is in them, can be scanned for viruses, and are opened in a thread with limits for time and memory. They are never shown as a page.

@@ -1,9 +1,11 @@
 // The holes that are found most often in web applications, each tried against the running server. Who may open which address
 // stands in walls.test.ts, what strangers can send in strangers.test.ts, and two people for everything that matters in four-eyes.test.ts.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Route, routesOf } from '../src/app.js';
+import { readConfig } from '../src/core/config.js';
+import { CONFIG } from '../src/core/tokens.js';
 import { northfield, type Scene } from './scene.js';
 import type { Client } from './world.js';
 
@@ -146,5 +148,41 @@ describe('what the browser gets', () => {
   it('and files in a bucket are never made public', () => {
     const text = readFileSync(path.resolve(import.meta.dirname, '../src/core/files.ts'), 'utf8');
     expect(text).not.toMatch(/x-amz-acl|public-read|getSignedUrl/i);
+  });
+});
+
+describe('administration from certain networks only', () => {
+  const config = (v: string) => readConfig({ NODE_ENV: 'test', APP_URL: 'http://localhost', DATABASE_URL: 'postgres://x', MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), FILES_DIR: '/tmp', ADMIN_NETWORKS: v });
+  it('refuses changes from elsewhere, and nothing else', async () => {
+    const given = s.w.app.get(CONFIG) as { ADMIN_NETWORKS: ReturnType<typeof config>['ADMIN_NETWORKS'] };
+    try {
+      // The visitors in these tests come from 10.0.0.0/8.
+      given.ADMIN_NETWORKS = config('192.168.0.0/16, 2001:db8::/32').ADMIN_NETWORKS;
+      for (const [method, url] of [['GET', 'settings'], ['PUT', 'settings'], ['POST', 'people'], ['POST', 'connections'], ['POST', 'companies']] as const) expect((await admin.send(method, url, {})).body, `${method} ${url}`).toMatchObject({ error: { code: 'network' } });
+      expect((await admin.send('GET', 'people')).status).toBe(200);
+      expect((await admin.send('GET', 'auth/me')).status).toBe(200);
+      given.ADMIN_NETWORKS = config('192.168.0.0/16 10.0.0.0/8').ADMIN_NETWORKS;
+      expect((await admin.send('GET', 'settings')).status).toBe(200);
+    } finally {
+      given.ADMIN_NETWORKS = null;
+    }
+  });
+  it('does not start with a network that is none', () => {
+    for (const v of ['10.0.0.0/33', 'office', '10.0.0', '10.0.0.0/x', '::1/129']) expect(() => config(v), v).toThrow('ADMIN_NETWORKS');
+  });
+});
+
+describe('a file in the storage', () => {
+  it('cannot be read there, nor exchanged for another one', async () => {
+    const [a, b] = [await s.add(s.good), await s.add(s.good)];
+    const rows = (await s.w.owner.query('select i.id, f.place, f.key from app.invoices i join app.files f on f.id = i.file_id where i.id = any($1)', [[a, b]])).rows as { id: string; place: string }[];
+    const at = (id: string) => path.join(s.w.config.FILES_DIR!, rows.find((r) => r.id === id)!.place);
+    expect(readFileSync(at(a)).includes('%PDF')).toBe(false);
+    expect((await s.marcus.send('GET', `invoices/${a}/file`)).status).toBe(200);
+    // Somebody who can write into the folder puts one invoice where the other one was.
+    const own = readFileSync(at(a));
+    writeFileSync(at(a), readFileSync(at(b)));
+    expect((await s.marcus.send('GET', `invoices/${a}/file`)).status).toBe(500);
+    writeFileSync(at(a), own);
   });
 });

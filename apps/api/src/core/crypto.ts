@@ -10,6 +10,22 @@ export const sha256 = (data: string | Uint8Array) => createHash('sha256').update
 export const newToken = () => randomBytes(32).toString('base64url');
 export const equal = (a: Uint8Array, b: Uint8Array) => a.length === b.length && timingSafeEqual(a, b);
 
+/** A whole file with its own key: first the nonce, then the proof, then the content. */
+export function lockFile(plain: Uint8Array, key: string): Buffer {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), iv);
+  const body = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]);
+}
+export function unlockFile(locked: Buffer, key: string): Buffer {
+  try {
+    const d = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64url'), locked.subarray(0, 12)).setAuthTag(locked.subarray(12, 28));
+    return Buffer.concat([d.update(locked.subarray(28)), d.final()]);
+  } catch {
+    throw new Error('This file is damaged in the storage, or somebody changed it. Restore it from a backup.');
+  }
+}
+
 /**
  * Encrypts secrets with AES-256-GCM. The context, such as "supplier-bank 0198...", is part of the seal, so a sealed value
  * that is copied to another row does not open there.

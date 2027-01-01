@@ -1,3 +1,4 @@
+import { BlockList, isIP } from 'node:net';
 import { z } from 'zod';
 
 const key = z
@@ -30,6 +31,20 @@ const Env = z
     CLAMAV_PORT: z.coerce.number().int().default(3310),
     SMTP_URL: z.string().optional(),
     MAIL_FROM: z.string().default('Apex AP <apex-ap@localhost>'),
+    /** From where the product may be administered, such as 10.0.0.0/8,203.0.113.7. Empty means from everywhere. */
+    ADMIN_NETWORKS: z.string().default('').transform((v, ctx) => {
+      const list = new BlockList();
+      const given = v.split(/[\s,]+/).filter(Boolean);
+      for (const one of given) {
+        const [address = '', size] = one.split('/');
+        const kind = isIP(address);
+        const most = kind === 6 ? 128 : 32;
+        const bits = size === undefined ? most : /^\d{1,3}$/.test(size) ? Number(size) : -1;
+        if (!kind || bits < 0 || bits > most) ctx.addIssue({ code: 'custom', message: `"${one}" is not an address or a network. Write them like 10.0.0.0/8 or 203.0.113.7, with commas between them.` });
+        else list.addSubnet(address, bits, kind === 6 ? 'ipv6' : 'ipv4');
+      }
+      return given.length ? list : null;
+    }),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
     /** Private addresses that connections set up in the product may reach, such as a mail server next door. */
     ALLOW_PRIVATE_HOSTS: yes,

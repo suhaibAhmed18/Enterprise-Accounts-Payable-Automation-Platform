@@ -55,7 +55,7 @@ export class InvoicesController {
     // Files come from strangers. They are shown by our viewer and never run as a page.
     return reply
       .header('content-type', f.type)
-      .header('content-length', f.size)
+      .header('content-length', f.body.length)
       .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`)
       .header('content-security-policy', "default-src 'none'; sandbox")
       .header('cache-control', 'private, max-age=300')

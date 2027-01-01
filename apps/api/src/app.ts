@@ -26,7 +26,7 @@ const kindOf = ({ routeOptions: { url = '' } }: FastifyRequest) => (GUESSABLE.te
 const PER_MINUTE = { 'sign-in': 60, start: 300, rest: 6000 };
 
 export async function buildApp(config: Config, log: Log, parts: Parts = {}): Promise<NestFastifyApplication> {
-  const adapter = new FastifyAdapter({ trustProxy: config.PROXIES || false, bodyLimit: 1024 * 1024, genReqId: () => randomUUID(), logger: false } as object);
+  const adapter = new FastifyAdapter({ trustProxy: config.PROXIES || false, bodyLimit: 1024 * 1024, requestTimeout: 180_000, genReqId: () => randomUUID(), logger: false } as object);
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(config, log, parts), adapter, { logger: nestLog(log), abortOnError: false });
   app.setGlobalPrefix('api', { exclude: [{ path: 'healthz', method: RequestMethod.GET }, { path: 'readyz', method: RequestMethod.GET }] });
 

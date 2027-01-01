@@ -13,6 +13,8 @@ const SEALED: { table: string; columns: string[]; context: (row: Record<string, 
   { table: 'bank_accounts', columns: ['routing', 'account'], context: (r) => `bank ${r.supplier_id}`, also: 'supplier_id' },
   { table: 'bank_changes', columns: ['routing', 'account'], context: (r) => `bank ${r.supplier_id}`, also: 'supplier_id' },
   { table: 'invoices', columns: ['bank_routing', 'bank_account'], context: (r) => `invoice-bank ${r.id}` },
+  // Only the key of each file is sealed again. The files themselves stay as they are.
+  { table: 'files', columns: ['key'], context: (r) => `file ${r.place}`, also: 'place' },
 ];
 const BANK = { bank_accounts: 'mac', bank_changes: 'mac', invoices: 'bank_mac' } as Record<string, string>;
 
@@ -29,7 +31,7 @@ export async function rotate(config: Config, ownerUrl: string, say: (line: strin
   await db.connect();
   try {
     await db.query('begin');
-    await db.query('lock table app.users, app.connections, app.sign_in_providers, app.mailboxes, app.suppliers, app.bank_accounts, app.bank_changes, app.invoices, app.audit_marks in share row exclusive mode');
+    await db.query('lock table app.users, app.connections, app.sign_in_providers, app.mailboxes, app.suppliers, app.bank_accounts, app.bank_changes, app.invoices, app.files, app.audit_marks in share row exclusive mode');
     let moved = 0;
     for (const { table, columns, context, also } of SEALED) {
       for (let after = '00000000-0000-0000-0000-000000000000'; ; ) {

@@ -88,10 +88,12 @@ export const Loading = ({ what, rows = 3 }: { what: string; rows?: number }) => 
 );
 
 export function Failed({ error, again }: { error: unknown; again?: () => void }) {
+  // Trying again does not help somebody who may not see it.
+  const may = !(error instanceof ApiError && error.code === 'forbidden');
   return (
     <div className={s.failed} role="alert">
-      <p>{error instanceof ApiError ? error.message : 'This part could not be loaded.'}</p>
-      {again && <Button onClick={again}>Try again</Button>}
+      <p>{may ? (error instanceof ApiError ? error.message : 'This part could not be loaded.') : 'Your role does not include this page. Somebody who administers Apex AP can change that.'}</p>
+      {again && may && <Button onClick={again}>Try again</Button>}
     </div>
   );
 }

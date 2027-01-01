@@ -74,12 +74,12 @@ export async function backup(config: Config, ownerUrl: string, dir: string, log:
     let files = 0;
     let bytes = (await stat(path.join(dir, `${name}.apexbk`))).size;
     for (;;) {
-      const { rows } = await db.query<{ id: string; place: string; sha256: Buffer }>('select id, place, sha256 from app.files where id > $1 order by id limit 1000', [after]);
+      const { rows } = await db.query<{ id: string; place: string; key: Buffer | null; sha256: Buffer }>('select id, place, key, sha256 from app.files where id > $1 order by id limit 1000', [after]);
       if (!rows.length) break;
       for (const f of rows) {
         const to = path.join(dir, 'files', ...`${f.place}.apexbk`.split('/'));
         if (await exists(to)) continue;
-        const content = await store.get(f.place);
+        const content = await store.get(f);
         if (!sha256(content).equals(f.sha256)) throw new Error(`The file ${f.place} is damaged in the storage. It is not what was uploaded. Restore it from an earlier backup.`);
         await write(to, seal(Readable.from([content]), config.MASTER_KEY));
         files += 1;
@@ -194,12 +194,12 @@ export async function restore(config: Config, ownerUrl: string, dir: string, whi
     let after = '00000000-0000-0000-0000-000000000000';
     let files = 0;
     for (;;) {
-      const { rows } = await db.query<{ id: string; place: string; type: string; sha256: Buffer }>('select id, place, type, sha256 from app.files where id > $1 order by id limit 1000', [after]);
+      const { rows } = await db.query<{ id: string; place: string; key: Buffer | null; sha256: Buffer }>('select id, place, key, sha256 from app.files where id > $1 order by id limit 1000', [after]);
       if (!rows.length) break;
       for (const f of rows) {
-        const there = await store.get(f.place).then((b) => sha256(b).equals(f.sha256), () => false);
+        const there = await store.get(f).then((b) => sha256(b).equals(f.sha256), () => false);
         if (there) continue;
-        await store.put(f.place, await pageFrom(config, dir, f.place, f.sha256), f.type);
+        await store.put(f, await pageFrom(config, dir, f.place, f.sha256));
         files += 1;
       }
       after = rows.at(-1)!.id;

@@ -191,9 +191,9 @@ export class PublicApi {
     }));
   }
   async file(who: KeyActor, id: string) {
-    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.size']).where('i.id', '=', id).executeTakeFirst();
+    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key']).where('i.id', '=', id).executeTakeFirst();
     if (!row || !who.may('api', row.companyId)) throw notFound('This file');
-    return { ...row, body: await this.files.stream(row.place) };
+    return { name: row.name, type: row.type, body: await this.files.get(row) };
   }
 
   /** Only for companies that Apex AP does not post for by itself. */
@@ -266,7 +266,7 @@ export class PublicController {
   }
   @Get('invoices/:id/file') @ApiOperation({ summary: 'Get the page of an invoice as it arrived' }) @Access('key', { scope: 'invoices.read' }) async file(@Who() who: KeyActor, @Param('id', { schema: uuid }) id: string, @Res({ passthrough: false }) reply: FastifyReply) {
     const f = await this.api.file(who, id);
-    return reply.header('content-type', f.type).header('content-length', f.size).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`).send(f.body);
+    return reply.header('content-type', f.type).header('content-length', f.body.length).header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`).send(f.body);
   }
   @Post('invoices/:id/posted') @HttpCode(200) @ApiOperation({ summary: 'Say that an invoice was posted', description: 'Can be sent again with the same number.' }) @Access('key', { scope: 'invoices.post' }) posted(@Who() who: KeyActor, @Param('id', { schema: uuid }) id: string, @Body({ schema: Posted }) b: Of<typeof Posted>) {
     return this.api.posted(who, id, b);

@@ -7,6 +7,8 @@ export const isSmall = (): boolean => window.matchMedia(SMALL).matches;
 
 /** A short tap that can be felt, where the phone has one and its owner did not ask for less movement. */
 export function feel(pattern: number | number[]): void {
+  // Browsers only allow it after the first tap.
+  if (navigator.userActivation?.hasBeenActive === false) return;
   if (window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(pattern);
 }
 

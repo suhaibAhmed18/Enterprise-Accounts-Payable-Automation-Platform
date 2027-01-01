@@ -1,3 +1,14 @@
+{
+	servers {
+		# Somebody who sends one letter a minute does not keep a connection. Three minutes are enough for 25 MB over a slow line.
+		timeouts {
+			read_header 15s
+			read_body 3m
+			idle 2m
+		}
+	}
+}
+
 # TLS in .env chooses one of these three.
 (auto) {
 	# A certificate from Let's Encrypt. The server has to be reachable from the internet under its name.
