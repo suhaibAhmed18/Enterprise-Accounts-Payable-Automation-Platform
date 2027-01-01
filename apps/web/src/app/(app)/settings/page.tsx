@@ -1,0 +1,121 @@
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { type FormEvent, useMemo, useState } from 'react';
+import { api } from '@/lib/api';
+import { useSave } from '@/lib/save';
+import { useSession } from '@/lib/session';
+import { Facts, Failed, Loading, Page } from '@/parts/page';
+import { Button, Checkbox, Dialog, SearchSelect, TextField } from '@/ui';
+import s from './settings.module.css';
+import { sayZone, timeZones } from './zones';
+
+interface Settings {
+  name: string;
+  timeZone: string;
+  codesRequired: boolean;
+  passwordSignIn: boolean;
+}
+
+export default function SettingsPage() {
+  const { can } = useSession();
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('settings') });
+  return (
+    <Page title="Settings" intro="What counts for all companies and everybody who works with Apex AP.">
+      {settings.isError ? (
+        <Failed error={settings.error} again={() => void settings.refetch()} />
+      ) : !settings.data ? (
+        <Loading what="settings" />
+      ) : can('settings.edit', null) ? (
+        <SettingsForm now={settings.data} />
+      ) : (
+        <div className={s.readOnly}>
+          <Facts
+            items={[
+              ['Name', settings.data.name],
+              ['Time zone', sayZone(settings.data.timeZone)],
+              ['Codes at sign-in', settings.data.codesRequired ? 'Required for everybody' : 'Everybody decides for themselves'],
+              ['Sign-in with a password', settings.data.passwordSignIn ? 'Allowed' : 'Only for administrators'],
+            ]}
+          />
+          <p>Only an administrator of all companies can change this.</p>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+function SettingsForm({ now }: { now: Settings }) {
+  const { me } = useSession();
+  const router = useRouter();
+  const [name, setName] = useState(now.name);
+  const [timeZone, setTimeZone] = useState<string | null>(now.timeZone);
+  const [codesRequired, setCodesRequired] = useState(now.codesRequired);
+  const [passwordSignIn, setPasswordSignIn] = useState(now.passwordSignIn);
+  const [warning, setWarning] = useState(false);
+  const zones = useMemo(() => timeZones(now.timeZone), [now.timeZone]);
+  // Codes that become required can send this very person to the page where they are set up, so the session is asked again.
+  const { save, busy, fields } = useSave(() => api.put('settings', { name, timeZone: timeZone ?? '', codesRequired, passwordSignIn }), { done: 'Settings saved', refresh: ['settings'], then: () => router.refresh() });
+
+  const newCodes = codesRequired && !now.codesRequired;
+  const noPasswords = !passwordSignIn && now.passwordSignIn;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (newCodes || noPasswords) setWarning(true);
+    else void save();
+  };
+  return (
+    <form noValidate onSubmit={submit}>
+      <div className={s.columns}>
+        <section className={s.block} aria-labelledby="organization">
+          <h2 id="organization">Your organization</h2>
+          <div className="stack">
+            <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" hint="The name of your group. New people see it in their invitation." />
+            <SearchSelect label="Time zone" value={timeZone} onChange={setTimeZone} error={fields.timeZone} options={zones} placeholder="Type a city" nothing="No time zone with this city. Try a larger one nearby." hint="Decides when a day begins and ends, for example in the audit trail." />
+          </div>
+        </section>
+        <section className={s.block} aria-labelledby="signing-in">
+          <h2 id="signing-in">Signing in</h2>
+          <div className={s.choices}>
+            <Checkbox label="Everybody needs codes" note="After the password, people type a code from an app on their phone. A stolen password alone is then worth nothing." checked={codesRequired} onChange={setCodesRequired} />
+            <Checkbox label="People may sign in with a password" note="Without it, everybody signs in through their company account. Administrators keep their password as the way back in." checked={passwordSignIn} onChange={setPasswordSignIn} />
+          </div>
+        </section>
+      </div>
+      <div className={s.save}>
+        <Button look="main" type="submit" busy={busy}>Save settings</Button>
+      </div>
+      <Dialog
+        open={warning}
+        onOpenChange={setWarning}
+        title={newCodes && noPasswords ? 'Change how everybody signs in?' : newCodes ? 'Require codes for everybody?' : 'Switch off passwords?'}
+        actions={
+          <>
+            <Button
+              look="main"
+              onClick={() => {
+                setWarning(false);
+                void save();
+              }}
+            >
+              Save settings
+            </Button>
+            <Button onClick={() => setWarning(false)}>Cancel</Button>
+          </>
+        }
+      >
+        {newCodes && (
+          <p>
+            <b>Codes.</b> Whoever signs in with a password and has no codes yet must set them up before their next step, also in the middle of their work. They need their phone for it, so tell them first.
+            {!me.codesOn && me.signedInWith === 'password' && ' This includes you: the page for it opens right after saving.'}
+          </p>
+        )}
+        {noPasswords && (
+          <p>
+            <b>Passwords.</b> Only administrators can still sign in with one. Make sure that signing in through the company account is set up and works, or everybody else is locked out.
+          </p>
+        )}
+      </Dialog>
+    </form>
+  );
+}

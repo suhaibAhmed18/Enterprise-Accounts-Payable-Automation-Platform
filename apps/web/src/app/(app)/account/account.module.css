@@ -1,0 +1,92 @@
+.you {
+  display: grid;
+  gap: 20px;
+  padding: 24px 22px 26px;
+  background: var(--pale);
+}
+
+.you > p {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+/* The roles bring their own columns, because each has a sentence. */
+.you > dl + dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px 28px;
+}
+
+.roles small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 0 48px;
+}
+
+.part {
+  display: grid;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 4px solid var(--ink);
+}
+
+.part > p {
+  max-width: 62ch;
+}
+
+/* The steps for codes come from the sign-in page, where the page around them gives them their distances. */
+.setup,
+.setup form {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  max-width: 420px;
+}
+
+.setup form > * {
+  max-width: 100%;
+}
+
+.devices {
+  border-top: 4px solid var(--ink);
+}
+
+.devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 12px 0;
+}
+
+.devices li + li {
+  border-top: 2px solid var(--pale);
+}
+
+.devices li > div {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.devices span {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 20px 12px;
+}
