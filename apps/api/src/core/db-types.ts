@@ -36,6 +36,58 @@ export interface Absences {
   userId: string;
 }
 
+export interface Accounts {
+  active: Generated<boolean>;
+  companyId: string;
+  erpId: string | null;
+  id: Generated<string>;
+  name: string;
+  number: string;
+}
+
+export interface Approvals {
+  endedAt: Timestamp | null;
+  fingerprint: string;
+  id: Generated<string>;
+  invoiceId: string;
+  ruleName: string;
+  ruleVersionId: string;
+  startedAt: Generated<Timestamp>;
+  state: Generated<string>;
+}
+
+export interface ApprovalSteps {
+  approvalId: string;
+  id: Generated<string>;
+  name: string;
+  need: string;
+  openedAt: Timestamp | null;
+  position: number;
+  state: Generated<string>;
+}
+
+export interface ApprovalTasks {
+  comment: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  id: Generated<string>;
+  insteadOf: string | null;
+  remindedAt: Timestamp | null;
+  state: Generated<string>;
+  stepId: string;
+  userId: string;
+}
+
+export interface ApproverGroupMembers {
+  groupId: string;
+  userId: string;
+}
+
+export interface ApproverGroups {
+  id: Generated<string>;
+  name: string;
+}
+
 export interface Attempts {
   blockedUntil: Timestamp | null;
   fails: Generated<number>;
@@ -73,6 +125,40 @@ export interface AuditMarks {
   signature: Buffer;
 }
 
+export interface BankAccounts {
+  account: Buffer;
+  active: Generated<boolean>;
+  bankName: string | null;
+  confirmedAt: Generated<Timestamp>;
+  confirmedBy: string | null;
+  id: Generated<string>;
+  last4: string;
+  mac: Buffer;
+  routing: Buffer;
+  supplierId: string;
+}
+
+export interface BankChanges {
+  account: Buffer;
+  bankName: string | null;
+  calledAt: Timestamp | null;
+  calledBy: string | null;
+  calledNumber: string | null;
+  calledPerson: string | null;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  enteredBy: string | null;
+  id: Generated<string>;
+  invoiceId: string | null;
+  last4: string;
+  mac: Buffer;
+  note: string | null;
+  openedAt: Generated<Timestamp>;
+  routing: Buffer;
+  state: Generated<string>;
+  supplierId: string;
+}
+
 export interface Branches {
   active: Generated<boolean>;
   city: string | null;
@@ -83,12 +169,25 @@ export interface Branches {
   taxRate: Numeric | null;
 }
 
+export interface Comments {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  invoiceId: string;
+  text: string;
+  userId: string | null;
+}
+
 export interface Companies {
   active: Generated<boolean>;
   city: string | null;
   code: string;
+  connectionId: string | null;
+  costDimension: string | null;
   createdAt: Generated<Timestamp>;
   currency: Generated<string>;
+  erpCompanyId: string | null;
+  erpProblem: string | null;
+  erpSyncedAt: Timestamp | null;
   id: Generated<string>;
   legalName: string | null;
   name: string;
@@ -98,6 +197,28 @@ export interface Companies {
   street: string | null;
   taxRate: Numeric | null;
   zip: string | null;
+}
+
+export interface Connections {
+  checkedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  name: string;
+  problem: string | null;
+  secret: Buffer | null;
+  settings: Generated<Json>;
+  state: Generated<string>;
+}
+
+export interface CostCenters {
+  active: Generated<boolean>;
+  code: string;
+  companyId: string;
+  erpDimensionId: string | null;
+  erpId: string | null;
+  id: Generated<string>;
+  name: string;
 }
 
 export interface Departments {
@@ -128,6 +249,86 @@ export interface Grants {
   userId: string;
 }
 
+export interface InvoiceHands {
+  invoiceId: string;
+  userId: string;
+}
+
+export interface InvoiceLines {
+  accountId: string | null;
+  amount: Numeric;
+  costCenterId: string | null;
+  description: string;
+  id: Generated<string>;
+  invoiceId: string;
+  itemNumber: string | null;
+  lineNo: number;
+  orderLineId: string | null;
+  quantity: Numeric;
+  unitPrice: Numeric;
+}
+
+export interface Invoices {
+  approvedAt: Timestamp | null;
+  bankAccount: Buffer | null;
+  bankLast4: string | null;
+  bankMac: Buffer | null;
+  bankRouting: Buffer | null;
+  branchId: string | null;
+  companyId: string;
+  currency: Generated<string>;
+  departmentId: string | null;
+  dueDate: string | null;
+  endedReason: string | null;
+  enteredBy: string | null;
+  erpId: string | null;
+  erpNumber: string | null;
+  fileId: string | null;
+  freight: Numeric | null;
+  id: Generated<string>;
+  invoiceDate: string | null;
+  messageId: string | null;
+  number: string | null;
+  numberKey: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  postedAt: Timestamp | null;
+  postingDate: string | null;
+  readAt: Timestamp | null;
+  reading: Json | null;
+  readingProblem: string | null;
+  receivedAt: Generated<Timestamp>;
+  sender: string | null;
+  source: string;
+  state: Generated<string>;
+  subtotal: Numeric | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  tax: Numeric | null;
+  taxRate: Numeric | null;
+  total: Numeric | null;
+  unsure: Generated<string[]>;
+  version: Generated<number>;
+}
+
+export interface Mailboxes {
+  active: Generated<boolean>;
+  checkedAt: Timestamp | null;
+  companyId: string;
+  folder: Generated<string>;
+  host: string;
+  id: Generated<string>;
+  lastUid: Generated<Int8>;
+  name: string;
+  port: Generated<number>;
+  problem: string | null;
+  secret: Buffer;
+  settings: Generated<Json>;
+  signIn: Generated<string>;
+  uidValidity: Int8 | null;
+  username: string;
+}
+
 export interface Mails {
   body: string;
   createdAt: Generated<Timestamp>;
@@ -147,9 +348,89 @@ export interface MailTokens {
   userId: string;
 }
 
+export interface Messages {
+  id: Generated<string>;
+  mailboxId: string;
+  messageKey: string;
+  note: string | null;
+  receivedAt: Generated<Timestamp>;
+  sender: string | null;
+  state: string;
+  subject: string | null;
+}
+
+export interface OrderLines {
+  accountId: string | null;
+  amount: Numeric;
+  description: string;
+  erpInvoiced: Generated<Numeric>;
+  id: Generated<string>;
+  itemNumber: string | null;
+  lineNo: number;
+  orderId: string;
+  quantity: Numeric;
+  unitPrice: Numeric;
+}
+
+export interface Orders {
+  buyerId: string | null;
+  companyId: string;
+  currency: Generated<string>;
+  erpId: string | null;
+  id: Generated<string>;
+  number: string;
+  orderDate: string | null;
+  state: Generated<string>;
+  supplierId: string;
+  total: Generated<Numeric>;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Postings {
+  code: string | null;
+  endedAt: Timestamp | null;
+  id: Generated<string>;
+  invoiceId: string;
+  message: string | null;
+  startedAt: Generated<Timestamp>;
+  startedBy: string | null;
+  state: string;
+}
+
+export interface Problems {
+  endedAt: Timestamp | null;
+  endedBy: string | null;
+  facts: Generated<Json>;
+  field: string | null;
+  grouping: string;
+  id: Generated<string>;
+  invoiceId: string;
+  key: string;
+  kind: string;
+  openedAt: Generated<Timestamp>;
+  ownedAt: Generated<Timestamp>;
+  ownerId: string | null;
+  ownerRole: string | null;
+  reason: string | null;
+  remindedAt: Timestamp | null;
+  state: Generated<string>;
+}
+
 export interface RecoveryCodes {
   codeHash: Buffer;
   userId: string;
+}
+
+export interface RuleVersions {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  id: Generated<string>;
+  note: string | null;
+  publishedAt: Timestamp | null;
+  publishedBy: string | null;
+  rules: Json;
+  state: string;
+  version: number;
 }
 
 export interface Sessions {
@@ -176,6 +457,36 @@ export interface Settings {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface SupplierCompanies {
+  accountId: string | null;
+  companyId: string;
+  costCenterId: string | null;
+  erpId: string | null;
+  erpNumber: string | null;
+  supplierId: string;
+}
+
+export interface Suppliers {
+  blockedReason: string | null;
+  city: string | null;
+  createdAt: Generated<Timestamp>;
+  email: string | null;
+  id: Generated<string>;
+  layout: Json | null;
+  name: string;
+  nameKey: string;
+  ordersNotNeeded: Generated<boolean>;
+  phone: string | null;
+  state: string | null;
+  street: string | null;
+  taxId: Buffer | null;
+  taxIdLast4: string | null;
+  taxIdMac: Buffer | null;
+  termsDays: number | null;
+  version: Generated<number>;
+  zip: string | null;
+}
+
 export interface Users {
   active: Generated<boolean>;
   approvalLimit: Numeric | null;
@@ -195,19 +506,42 @@ export interface Users {
 
 export interface DB {
   absences: Absences;
+  accounts: Accounts;
+  approvals: Approvals;
+  approvalSteps: ApprovalSteps;
+  approvalTasks: ApprovalTasks;
+  approverGroupMembers: ApproverGroupMembers;
+  approverGroups: ApproverGroups;
   attempts: Attempts;
   auditHead: AuditHead;
   auditLog: AuditLog;
   auditMarks: AuditMarks;
+  bankAccounts: BankAccounts;
+  bankChanges: BankChanges;
   branches: Branches;
+  comments: Comments;
   companies: Companies;
+  connections: Connections;
+  costCenters: CostCenters;
   departments: Departments;
   files: Files;
   grants: Grants;
+  invoiceHands: InvoiceHands;
+  invoiceLines: InvoiceLines;
+  invoices: Invoices;
+  mailboxes: Mailboxes;
   mails: Mails;
   mailTokens: MailTokens;
+  messages: Messages;
+  orderLines: OrderLines;
+  orders: Orders;
+  postings: Postings;
+  problems: Problems;
   recoveryCodes: RecoveryCodes;
+  ruleVersions: RuleVersions;
   sessions: Sessions;
   settings: Settings;
+  supplierCompanies: SupplierCompanies;
+  suppliers: Suppliers;
   users: Users;
 }

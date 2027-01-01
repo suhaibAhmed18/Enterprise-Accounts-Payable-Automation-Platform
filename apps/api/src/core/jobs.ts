@@ -7,11 +7,23 @@ import { LOG, type Log } from './tokens.js';
 /** Everything that happens later, and how often it is tried. */
 export const QUEUES = {
   mail: { retryLimit: 8, retryDelay: 30, retryBackoff: true, expireInSeconds: 120 },
+  /** Reads the page of a new invoice. */
+  read: { retryLimit: 2, retryDelay: 20, expireInSeconds: 600 },
+  /** Sends an approved invoice to the ERP. */
+  post: { retryLimit: 12, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
+  /** Every hour: people come back, leave, and orders arrive. */
+  recheck: { retryLimit: 1, retryDelay: 60, expireInSeconds: 900 },
+  /** Every morning: one mail for each person who has something waiting. */
+  digest: { retryLimit: 2, retryDelay: 300, expireInSeconds: 900 },
   tidy: { retryLimit: 2, retryDelay: 60, expireInSeconds: 900 },
 } as const satisfies Record<string, { retryLimit: number; retryDelay: number; retryBackoff?: boolean; expireInSeconds: number }>;
 export type QueueName = keyof typeof QUEUES;
 
-export const SCHEDULES: { queue: QueueName; cron: string }[] = [{ queue: 'tidy', cron: '17 3 * * *' }];
+export const SCHEDULES: { queue: QueueName; cron: string }[] = [
+  { queue: 'tidy', cron: '17 3 * * *' },
+  { queue: 'recheck', cron: '7 * * * *' },
+  { queue: 'digest', cron: '30 11 * * 1-5' },
+];
 
 @Injectable()
 export class Jobs implements OnApplicationShutdown {

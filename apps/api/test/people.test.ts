@@ -67,12 +67,13 @@ it('signs somebody out at once when they leave, and keeps one administrator', as
   await boss.post(`people/${c.id}/switch-off`);
   expect((await c.send('GET', 'auth/me')).status).toBe(401);
   await boss.post(`people/${c.id}/switch-on`);
-  const second = await w.person('Second Admin', ['admin']);
-  const both = await Promise.all([boss.send('POST', `people/${second.id}/switch-off`), second.send('POST', `people/${boss.id}/switch-off`)]);
+  const own = await startWorld();
+  const one = await own.person('First Admin', ['admin']);
+  const two = await own.person('Second Admin', ['admin']);
+  const both = await Promise.all([one.send('POST', `people/${two.id}/switch-off`), two.send('POST', `people/${one.id}/switch-off`)]);
   expect(both.map((r) => r.status).sort()).not.toEqual([204, 204]);
-  const { rows } = await w.owner.query("select count(*)::int as n from app.users u join app.grants g on g.user_id = u.id where u.active and g.role = 'admin' and g.company_id is null");
+  const { rows } = await own.owner.query("select count(*)::int as n from app.users u join app.grants g on g.user_id = u.id where u.active and g.role = 'admin' and g.company_id is null");
   expect(rows[0].n).toBeGreaterThan(0);
-  await w.db.updateTable('users').set({ active: true }).where('id', 'in', [boss.id, second.id]).execute();
 });
 
 it('keeps who is away, and who stands in', async () => {

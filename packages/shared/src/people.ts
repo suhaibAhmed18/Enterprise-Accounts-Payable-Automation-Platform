@@ -3,7 +3,7 @@
 export const ROLES = {
   clerk: { name: 'AP clerk', help: 'Adds and corrects invoices and keeps supplier records.' },
   lead: { name: 'AP lead', help: 'Does what a clerk does, settles differences, confirms bank details and sends invoices to the ERP.' },
-  purchasing: { name: 'Purchasing', help: 'Answers questions about orders and prices.' },
+  purchasing: { name: 'Purchasing', help: 'Adds orders, and answers questions about orders and prices.' },
   approver: { name: 'Approver', help: 'Sees the invoices of the company and decides the ones that the rules send to them.' },
   controller: { name: 'Finance controller', help: 'Sees everything in the company, settles differences and writes the approval rules.' },
   admin: { name: 'Administrator', help: 'Sets up companies, people and connections. Cannot approve or change an invoice by being an administrator.' },
@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'suppliers.edit',
   'suppliers.confirm',
   'orders.view',
+  'orders.edit',
   'rules.view',
   'rules.edit',
   'reports.view',
@@ -41,7 +42,7 @@ const clerk: Permission[] = [...look, 'invoices.edit', 'suppliers.edit'];
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   clerk,
   lead: [...clerk, 'invoices.settle', 'invoices.answer', 'invoices.post', 'suppliers.confirm', 'reports.view', 'rules.view', 'erp.view'],
-  purchasing: [...look, 'invoices.answer'],
+  purchasing: [...look, 'invoices.answer', 'orders.edit'],
   approver: look,
   controller: [
     ...look,

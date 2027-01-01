@@ -13,8 +13,25 @@ import { Database } from '../src/core/db.js';
 import { Jobs, type QueueName } from '../src/core/jobs.js';
 import { codeAt, stepNow } from '../src/modules/auth/codes.js';
 import { hashPassword } from '../src/modules/auth/passwords.js';
+import type { Reader } from '../src/modules/invoices/reading.js';
 import { Worker } from '../src/worker.js';
 import { urlOf } from './setup.js';
+
+/** Reads what a test wrote into the file, so that every test knows exactly what stands on the page. */
+export const fakeReader: Reader = {
+  async read(bytes) {
+    const text = Buffer.from(bytes).toString().slice(5);
+    if (text.startsWith('damaged')) throw Object.assign(new Error('This file is damaged and cannot be opened.'), { code: 'damaged' });
+    const { confidence = {}, lines, ...fields } = JSON.parse(text);
+    return {
+      engine: 'text', pages: 1, words: [], problems: [],
+      fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { value: String(v), confidence: confidence[k] ?? 0.97, box: { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.02 } }])),
+      lines: (lines ?? []).map(([description, quantity, unitPrice, amount, itemNumber]: string[]) => ({ description, quantity, unitPrice, amount: amount ?? (Number(quantity) * Number(unitPrice)).toFixed(2), itemNumber, confidence: confidence.lines ?? 0.95 })),
+    };
+  },
+  learn: (_reading, corrected, before) => ({ ...(before as object), ...corrected }),
+};
+export const page = (content: object | string) => Buffer.from(`%PDF-${typeof content === 'string' ? content : JSON.stringify(content)}`);
 
 export const PASSWORD = 'green ladder river stone';
 let hashed: Promise<string>;
@@ -54,6 +71,17 @@ export class Client {
     if (r.status >= 300) throw new Error(`${method} ${url} answered ${r.status}: ${JSON.stringify(r.body)}`);
     return r.body;
   }
+  async upload(companyId: string, ...files: { name?: string; content: object | string | Buffer }[]): Promise<{ name: string; id?: string; error?: string }[]> {
+    const b = '----apex';
+    const body = Buffer.concat([
+      Buffer.from(`--${b}\r\ncontent-disposition: form-data; name="companyId"\r\n\r\n${companyId}\r\n`),
+      ...files.flatMap((f, i) => [Buffer.from(`--${b}\r\ncontent-disposition: form-data; name="file"; filename="${f.name ?? `invoice-${i}.pdf`}"\r\ncontent-type: application/pdf\r\n\r\n`), f.content instanceof Buffer ? f.content : page(f.content), Buffer.from('\r\n')]),
+      Buffer.from(`--${b}--\r\n`),
+    ]);
+    const r = await this.send('POST', 'invoices/upload', body, { 'content-type': `multipart/form-data; boundary=${b}` });
+    if (r.status >= 300) throw new Error(`upload answered ${r.status}: ${JSON.stringify(r.body)}`);
+    return r.body.files;
+  }
   get = <T = any>(url: string) => this.ok<T>('GET', url);
   post = <T = any>(url: string, body: unknown = {}) => this.ok<T>('POST', url, body);
   put = <T = any>(url: string, body: unknown = {}) => this.ok<T>('PUT', url, body);
@@ -87,7 +115,7 @@ export async function startWorld(env: Record<string, string> = {}): Promise<Worl
     NODE_ENV: 'test', APP_URL: 'http://localhost:4620', DATABASE_URL: urlOf('apex_app', name), DATABASE_POOL: '8', MASTER_KEY: randomBytes(32).toString('base64'),
     FILES_DIR: mkdtempSync(path.join(tmpdir(), 'apex-')), LOG_LEVEL: 'silent', ...env,
   });
-  const app = await buildApp(config, pino({ level: process.env.TEST_LOG ?? 'silent' }));
+  const app = await buildApp(config, pino({ level: process.env.TEST_LOG ?? 'silent' }), { reader: fakeReader });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   await app.get(Jobs).start(false);

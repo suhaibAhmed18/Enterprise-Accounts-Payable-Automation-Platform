@@ -5,6 +5,7 @@ import type { Config } from './core/config.js';
 import { Vault } from './core/crypto.js';
 import { Database } from './core/db.js';
 import { ErrorFilter, fromIssues } from './core/errors.js';
+import { FileStore } from './core/files.js';
 import { AccessGuard } from './core/guard.js';
 import { HealthController } from './core/health.controller.js';
 import { Jobs } from './core/jobs.js';
@@ -18,17 +19,37 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { Sessions } from './modules/auth/sessions.js';
 import { OrgController, OrgService } from './modules/org/org.controller.js';
 import { PeopleController, PeopleService } from './modules/people/people.controller.js';
+import { ApprovalsController } from './modules/approvals/approvals.controller.js';
+import { ApprovalsService } from './modules/approvals/approvals.service.js';
+import { RulesService } from './modules/approvals/rules.service.js';
+import { PostingService } from './modules/erp/posting.service.js';
+import { DigestService } from './modules/invoices/digest.js';
+import { Flow } from './modules/invoices/flow.js';
+import { InvoicesController } from './modules/invoices/invoices.controller.js';
+import { InvoicesService } from './modules/invoices/invoices.service.js';
+import { localReader } from './modules/invoices/local-reader.js';
+import { Owners } from './modules/invoices/owners.js';
+import { type Reader, READER, ReadingService } from './modules/invoices/reading.js';
+import { OrdersController, OrdersService } from './modules/orders/orders.controller.js';
+import { ChoicesController } from './modules/org/choices.controller.js';
+import { SuppliersController } from './modules/suppliers/suppliers.controller.js';
+import { SuppliersService } from './modules/suppliers/suppliers.service.js';
 import { Worker } from './worker.js';
 
 const CORE = [Database, Jobs, Work, Mailer, { provide: Vault, useFactory: (c: Config) => new Vault(c), inject: [CONFIG] }];
 
+/** What tests and other installations put in place of ours. */
+export interface Parts {
+  reader?: Reader;
+}
+
 @Global()
 @Module({})
 export class AppModule {
-  static with(config: Config, log: Log): DynamicModule {
+  static with(config: Config, log: Log, parts: Parts = {}): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, OrgController, PeopleController, AuditController],
+      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOG, useValue: log },
@@ -39,6 +60,18 @@ export class AppModule {
         OrgService,
         PeopleService,
         AuditService,
+        FileStore,
+        SuppliersService,
+        OrdersService,
+        Owners,
+        ApprovalsService,
+        Flow,
+        RulesService,
+        InvoicesService,
+        ReadingService,
+        DigestService,
+        PostingService,
+        { provide: READER, useValue: parts.reader ?? localReader },
         Worker,
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },

@@ -2,13 +2,14 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { type LoggerService, RequestMethod } from '@nestjs/common';
 import { ModulesContainer, NestFactory, Reflector } from '@nestjs/core';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { AppModule } from './app.module.js';
+import { AppModule, type Parts } from './app.module.js';
 import { ACCESS } from './core/access.js';
 import type { Config } from './core/config.js';
 import type { Log } from './core/tokens.js';
@@ -16,9 +17,9 @@ import type { Log } from './core/tokens.js';
 /** Addresses where somebody could try out passwords, codes or links. They have a counter of their own. */
 const GUESSABLE = /^\/api\/auth\/(sign-in|code|forgot-password|new-password|link|confirm)\b(?!s)/;
 
-export async function buildApp(config: Config, log: Log): Promise<NestFastifyApplication> {
+export async function buildApp(config: Config, log: Log, parts: Parts = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ trustProxy: config.PROXIES || false, bodyLimit: 1024 * 1024, genReqId: () => randomUUID(), logger: false } as object);
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(config, log), adapter, { logger: nestLog(log), abortOnError: false });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(config, log, parts), adapter, { logger: nestLog(log), abortOnError: false });
   app.setGlobalPrefix('api', { exclude: [{ path: 'healthz', method: RequestMethod.GET }, { path: 'readyz', method: RequestMethod.GET }] });
 
   // These answers are data, never pages: nothing in them may run or be framed.
@@ -29,6 +30,7 @@ export async function buildApp(config: Config, log: Log): Promise<NestFastifyApp
     frameguard: { action: 'deny' },
   });
   await app.register(cookie);
+  await app.register(multipart, { limits: { files: 50, fields: 10, fileSize: config.MAX_FILE_MB * 1024 * 1024, parts: 60 }, throwFileSizeLimit: true });
   await app.register(rateLimit, {
     global: true,
     timeWindow: 60_000,
