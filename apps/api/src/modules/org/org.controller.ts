@@ -6,6 +6,7 @@ import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
 import { changedMeanwhile, conflict, invalid, notFound } from '../../core/problem.js';
 import { changes, type Ctx, Work } from '../../core/work.js';
+import { companySignInWorks } from '../sso/works.js';
 
 const TAKEN: Record<string, string> = {
   companies_code: 'Another company has this code already.',
@@ -93,6 +94,7 @@ export class OrgService {
       if (version !== undefined && version !== before.version) throw changedMeanwhile();
       const diff = changes(before, body);
       if (!Object.keys(diff).length) return;
+      if (before.passwordSignIn && !body.passwordSignIn && !(await companySignInWorks(ctx.trx))) throw conflict('Nobody could sign in any more. Set up a company account below, switch it on, and sign in with it once as an administrator. Then switch off passwords.');
       await ctx.trx.updateTable('settings').set({ ...body, version: before.version + 1, updatedAt: new Date() }).execute();
       ctx.audit({ action: 'settings.changed', entity: 'settings', label: body.name, data: diff });
     });

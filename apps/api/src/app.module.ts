@@ -37,6 +37,11 @@ import { OrdersController, OrdersService } from './modules/orders/orders.control
 import { ChoicesController } from './modules/org/choices.controller.js';
 import { SuppliersController } from './modules/suppliers/suppliers.controller.js';
 import { SuppliersService } from './modules/suppliers/suppliers.service.js';
+import { OpenId } from './modules/sso/oidc.js';
+import { ProvidersService } from './modules/sso/providers.service.js';
+import { Saml } from './modules/sso/saml.js';
+import { CompanySignIn } from './modules/sso/sign-in.service.js';
+import { ProvidersController, SsoController } from './modules/sso/sso.controller.js';
 import { Worker } from './worker.js';
 
 const CORE = [Database, Jobs, Work, Mailer, { provide: Vault, useFactory: (c: Config) => new Vault(c), inject: [CONFIG] }];
@@ -52,7 +57,7 @@ export class AppModule {
   static with(config: Config, log: Log, parts: Parts = {}): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController, ErpController],
+      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController, ErpController, SsoController, ProvidersController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOG, useValue: log },
@@ -76,6 +81,10 @@ export class AppModule {
         Reach,
         ErpService,
         PostingService,
+        OpenId,
+        Saml,
+        CompanySignIn,
+        ProvidersService,
         { provide: READER, useValue: parts.reader ?? localReader },
         Worker,
         { provide: APP_GUARD, useClass: AccessGuard },

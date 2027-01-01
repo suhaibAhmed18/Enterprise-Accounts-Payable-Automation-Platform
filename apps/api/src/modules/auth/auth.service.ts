@@ -43,11 +43,7 @@ export class AuthService {
       await this.attempts.failed(keys[1]!, 40);
       throw WRONG();
     }
-    if (!settings.passwordSignIn) {
-      const isAdmin = await this.work.read.selectFrom('grants').select('role').where('userId', '=', user.id).where('role', '=', 'admin').executeTakeFirst();
-      // Administrators keep their password as the way back in when the company sign-in is broken.
-      if (!isAdmin) throw new Problem(403, 'use_sso', 'Your organization signs in through its company account. Use the button for it.');
-    }
+    if (!(await this.mayUsePassword(this.work.read, user.id))) throw new Problem(403, 'use_sso', 'Your organization signs in through its company account. Use the button for it.');
     await this.attempts.worked(keys[0]!);
     const complete = !user.codesOnAt;
     const token = await this.work.run(new Actor('person', user.id, user.name, [], from.ip), async (ctx) => {
@@ -55,6 +51,12 @@ export class AuthService {
       return this.sessions.open(ctx.trx, { userId: user.id, complete, ...from });
     });
     return { token, step: { next: !complete ? 'code' : settings.codesRequired ? 'set-up-codes' : 'done' } };
+  }
+
+  /** Administrators keep their password as the way back in when the company sign-in is broken. */
+  private async mayUsePassword(k: Work['read'] | Trx, userId: string): Promise<boolean> {
+    const { passwordSignIn } = await k.selectFrom('settings').select('passwordSignIn').executeTakeFirstOrThrow();
+    return passwordSignIn || (await k.selectFrom('grants').select('role').where('userId', '=', userId).where('role', '=', 'admin').executeTakeFirst()) !== undefined;
   }
 
   async secondStep(actor: Actor, code: string, from: Visitor): Promise<string> {
@@ -101,7 +103,7 @@ export class AuthService {
     const [user, settings, session, companies] = await Promise.all([
       this.work.read.selectFrom('users').select(['id', 'name', 'email', 'codesOnAt']).where('id', '=', actor.person).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('settings').select(['codesRequired', 'timeZone']).executeTakeFirstOrThrow(),
-      this.work.read.selectFrom('sessions').select('signedInWith').where('id', '=', actor.session!.id).executeTakeFirstOrThrow(),
+      this.work.read.selectFrom('sessions as s').leftJoin('signInProviders as p', 'p.id', 's.providerId').select(['s.signedInWith', 'p.name as provider']).where('s.id', '=', actor.session!.id).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('companies').select(['id', 'name']).where('active', '=', true).orderBy('name').execute(),
     ]);
     const all = actor.grants.some((g: Grant) => g.companyId === null);
@@ -114,6 +116,7 @@ export class AuthService {
       codesOn: user.codesOnAt !== null,
       codesRequired: settings.codesRequired,
       signedInWith: session.signedInWith as Me['signedInWith'],
+      provider: session.provider,
       timeZone: settings.timeZone,
       companies: all ? companies : companies.filter((c) => actor.grants.some((g: Grant) => g.companyId === c.id)),
     };
@@ -123,6 +126,9 @@ export class AuthService {
   async confirm(actor: Actor, given: { password?: string; code?: string }): Promise<{ minutes: number }> {
     const key = `confirm ${actor.id}`;
     await this.attempts.mayTry(key);
+    // Whoever came through the company account confirms there. An old password from before must not be a way around it.
+    const { signedInWith } = await this.work.read.selectFrom('sessions').select('signedInWith').where('id', '=', actor.session!.id).executeTakeFirstOrThrow();
+    if (signedInWith !== 'password') throw invalid('You signed in with your company account. Confirm there that it is you.');
     const user = await this.work.read.selectFrom('users').select(['passwordHash', 'codesOnAt']).where('id', '=', actor.person).executeTakeFirstOrThrow();
     const byCode = given.code !== undefined && user.codesOnAt !== null;
     const good = byCode ? await this.work.run(actor, (ctx) => this.useCode(ctx, actor.person, given.code!)) : given.password !== undefined && (await checkPassword(user.passwordHash, given.password));
@@ -138,7 +144,7 @@ export class AuthService {
   // ------------------------------------------------ passwords
   async forgot(email: string): Promise<void> {
     const user = await this.work.read.selectFrom('users').select(['id', 'name', 'passwordHash']).where('email', '=', email).where('active', '=', true).executeTakeFirst();
-    if (!user) return;
+    if (!user || !(await this.mayUsePassword(this.work.read, user.id))) return;
     const recent = await this.work.read.selectFrom('mailTokens').select('createdAt').where('userId', '=', user.id).where('createdAt', '>', new Date(Date.now() - 120_000)).executeTakeFirst();
     if (recent) return;
     await this.work.run(SYSTEM, async (ctx) => {
@@ -158,10 +164,16 @@ export class AuthService {
   }
 
   async invite(ctx: Ctx, user: { id: string; email: string; name: string }): Promise<string> {
+    const { name } = await ctx.trx.selectFrom('settings').select('name').executeTakeFirstOrThrow();
+    const hello = `Hello ${user.name},\n\n${ctx.actor.kind === 'person' ? `${ctx.actor.name} added you` : 'you were added'} to ${name}, where your company checks and approves supplier invoices.`;
+    if (!(await this.mayUsePassword(ctx.trx, user.id))) {
+      const page = `${this.config.APP_URL}/sign-in`;
+      ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nYou need no password of your own. Open this page and sign in with your company account:\n\n${page}`);
+      return page;
+    }
     const token = await this.mailToken(ctx.trx, user.id, 'invite', 24 * 7);
     const link = `${this.config.APP_URL}/welcome#${token}`;
-    const { name } = await ctx.trx.selectFrom('settings').select('name').executeTakeFirstOrThrow();
-    ctx.mail(user.email, `You are invited to ${name}`, `Hello ${user.name},\n\n${ctx.actor.kind === 'person' ? `${ctx.actor.name} added you` : 'you were added'} to ${name}, where your company checks and approves supplier invoices.\n\nOpen this link to choose your password. It works for seven days and only once:\n\n${link}`);
+    ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nOpen this link to choose your password. It works for seven days and only once:\n\n${link}`);
     return link;
   }
 
@@ -180,6 +192,8 @@ export class AuthService {
       .where('u.active', '=', true)
       .executeTakeFirst();
     if (!row) throw invalid('This link was already used or is too old. Ask for a new one on the sign-in page.');
+    // A link from before passwords were switched off would otherwise be a way around the company account.
+    if (!(await this.mayUsePassword(k, row.id))) throw invalid('Your organization signs in through its company account. Use the button for it on the sign-in page.');
     return row;
   }
 

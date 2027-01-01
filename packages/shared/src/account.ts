@@ -28,6 +28,8 @@ export interface Me {
   codesOn: boolean;
   codesRequired: boolean;
   signedInWith: 'password' | 'oidc' | 'saml';
+  /** The name of the company account they came through. */
+  provider: string | null;
   /** Where the organization works. Times are shown there, wherever the reader sits. */
   timeZone: string;
   companies: { id: string; name: string }[];
