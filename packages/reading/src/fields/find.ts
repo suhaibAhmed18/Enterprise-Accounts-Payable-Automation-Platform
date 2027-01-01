@@ -56,7 +56,15 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
   if (currency && (currency.tokens.length || fields.total || goods.items.length)) fields.currency = currency;
   if (known) applyHints(context, hints, fields);
 
-  if (context.recognized) for (const name of ['number', 'orderNumber'] as const) if (fields[name] && isAmbiguous(fields[name].value)) fields[name].confidence = Math.min(fields[name].confidence, 0.65);
+  if (context.recognized) {
+    for (const name of ['number', 'orderNumber'] as const) {
+      const field = fields[name];
+      if (!field) continue;
+      // "P0-98150" and "lNV-204" begin with PO and INV; nobody numbers anything P0.
+      field.value = field.value.replace(/^P0(?=-)/, 'PO').replace(/^[lL1|]NV(?=[-\d])/, 'INV');
+      if (isAmbiguous(field.value)) field.confidence = Math.min(field.confidence, 0.65);
+    }
+  }
   settleDates(fields, problems);
   const credit = isCredit(context);
   if (credit && context.recognized) mendSigns(goods, totals);

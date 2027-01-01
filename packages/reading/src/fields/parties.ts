@@ -6,7 +6,7 @@ import type { Context } from './context.js';
 import type { Kind, Label } from './labels.js';
 import { addressUnder, fitsSite, isAddressLine, isName, nameText } from './names.js';
 import { readSupplier, type Name } from './supplier.js';
-import { likeness, nameKey, nearlySame, sameCompany } from './words.js';
+import { likeness, looksSame, nameKey, nearlySame, sameCompany } from './words.js';
 
 /** The lines under or beside a label such as "Bill to". */
 export interface Block {
@@ -110,9 +110,11 @@ export function readParties(context: Context, goods: Set<Row>): Parties {
 
 function readBuyer(context: Context, blocks: Block[]): { text: string; cell: Cell; score: number } | null {
   const ours = (text: string) => context.ourNames.some((name) => sameCompany(name, text));
+  // In a scan our own name is known better than it was read: "Hartwcll Foods" is Hartwell Foods.
+  const spelled = (text: string) => (context.recognized ? context.ourNames.find((name) => nameKey(name) !== nameKey(text) && nameKey(name).length > 5 && Math.max(likeness(nameKey(name), nameKey(text)), likeness(name.toLowerCase(), text.toLowerCase())) > 0.7) : undefined) ?? text;
   let best: { text: string; cell: Cell; score: number } | null = null;
   const offer = (cell: Cell, score: number) => {
-    if (!best || score > best.score) best = { text: nameText(cell), cell, score };
+    if (!best || score > best.score) best = { text: spelled(nameText(cell)), cell, score };
   };
   for (const block of blocks) {
     if (block.kind !== 'billTo' && block.kind !== 'shipTo') continue;
@@ -133,9 +135,11 @@ function readBuyer(context: Context, blocks: Block[]): { text: string; cell: Cel
 
 /** What mail addresses of companies begin with, to notice "biling@". */
 const MAILBOXES = ['billing', 'accounting', 'accounts', 'invoices', 'invoice', 'invoicing', 'receivables', 'receivable', 'payables', 'sales', 'orders', 'office', 'support', 'service', 'remittance', 'finance', 'contact', 'hello'];
+const ENDINGS = /\.(?:com|net|org|biz|us|io|co|gov|edu|info|coop|inc|llc|pro|shop|store|ai|app|tech|energy|solutions|services|group|supply|law|cpa|build|farm)$/;
 const misspelled = (mail: string) => {
   const box = mail.split('@')[0]!;
-  return !MAILBOXES.includes(box) && MAILBOXES.some((known) => known.length > 4 && nearlySame(known, box));
+  if (!ENDINGS.test(mail)) return true;
+  return !MAILBOXES.includes(box) && MAILBOXES.some((known) => known.length > 4 && (nearlySame(known, box) || looksSame(known, box)));
 };
 
 type Put = (name: FieldName, value: string, cells: Cell[], confidence: number) => void;

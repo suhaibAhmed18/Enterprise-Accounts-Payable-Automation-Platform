@@ -1,5 +1,5 @@
 import { ReadingError } from './errors.js';
-import { findFields } from './fields/find.js';
+import { findFields, type Findings, type FindOptions } from './fields/find.js';
 import { tokensOfText, wordOf, type PageTokens } from './layout/tokens.js';
 import { limits } from './limits.js';
 import { confirm, lookAtDoubts } from './ocr/confirm.js';
@@ -43,6 +43,15 @@ async function open(file: Uint8Array, type: FileType, maxPages: number): Promise
   return { count: 1, text: async () => null, picture: async () => picture, close: closed };
 }
 
+/** The words are worth showing even if something about them makes the search for values fail. */
+function findSafely(pages: PageTokens[], options: FindOptions): Findings {
+  try {
+    return findFields(pages, options);
+  } catch {
+    return { fields: {}, lines: [], doubts: [], problems: ['The values of this invoice could not be found. Enter them by hand.'] };
+  }
+}
+
 /** Reads a whole file. Runs inside the worker thread, which can be stopped at any time. */
 export async function readDocument(file: Uint8Array, type: FileType, options: ReadOptions): Promise<Reading> {
   const start = performance.now();
@@ -80,7 +89,7 @@ export async function readDocument(file: Uint8Array, type: FileType, options: Re
     if (!count) problems.push('No text was found in this file.');
 
     const recognized = engine !== undefined;
-    const find = () => findFields(pages, { recognized, ourNames: options.ourNames ?? [], ...(options.hints ? { hints: options.hints } : {}) });
+    const find = () => findSafely(pages, { recognized, ourNames: options.ourNames ?? [], ...(options.hints ? { hints: options.hints } : {}) });
     let findings = find();
     if (engine && !late()) {
       if (await lookAtDoubts(engine, findings, pictures)) findings = find();

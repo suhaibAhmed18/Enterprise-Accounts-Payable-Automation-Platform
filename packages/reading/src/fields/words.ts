@@ -5,9 +5,39 @@ const KNOWN = (
   'invoice number date due total subtotal amount balance purchase order customer account terms freight shipping handling delivery ' +
   'sales tax quantity description price extended extension unit units rate hours credit memo note discount payment please remit ' +
   'bill billed sold ship shipped ordered routing federal identification phone email item part product service services charge charges ' +
-  'original reference statement surcharge merchandise deposit previous current county state count rated terms notes'
+  'original reference statement surcharge merchandise deposit previous current county state count rated terms notes details extension ' +
+  'material materials employee received issued dated telephone equipment activity catalog backordered detail products activity labor rental usage'
 ).split(' ');
-const KNOWN_SET = new Set(KNOWN);
+/** Short words that only the head of a list is full of; elsewhere they would be found in too many other words. */
+const HEADS = 'qty rate unit item part each cost hrs uom disc ext net list line code sku total price amt hours date days tax'.split(' ');
+
+/** Letters that look alike in a scan become one: "Tofa1" and "Total" come out the same. */
+const shapeOfWord = (word: string) =>
+  word
+    .replace(/ri|r1/g, 'n')
+    .replace(/rn|nn/g, 'm')
+    .replace(/cl/g, 'd')
+    .replace(/vv/g, 'w')
+    .replace(/[il1|!j]/g, 'l')
+    .replace(/[o0qg]/g, 'o')
+    .replace(/[tf]/g, 't')
+    .replace(/[ce]/g, 'c')
+    .replace(/[hbk8]/g, 'h')
+    .replace(/[vyu]/g, 'v')
+    .replace(/[s5]/g, 's')
+    .replace(/[z2]/g, 'z');
+
+/** Whether two words can only be told apart by letters that look alike. */
+export const looksSame = (a: string, b: string) => a !== b && shapeOfWord(a) === shapeOfWord(b);
+
+const byShape = (words: string[]) => {
+  const shapes = new Map<string, string>();
+  for (const word of words) shapes.set(shapeOfWord(word), word);
+  return shapes;
+};
+const KNOWN_SET = new Set([...KNOWN, ...HEADS]);
+const KNOWN_SHAPES = byShape(KNOWN.filter((word) => word.length >= 5));
+const HEAD_SHAPES = byShape(HEADS);
 
 /** True when one letter was swapped, lost or added. */
 export function nearlySame(a: string, b: string): boolean {
@@ -20,6 +50,17 @@ export function nearlySame(a: string, b: string): boolean {
   return Math.max(a.length, b.length) - i - j <= 1;
 }
 
+/** The label word a misread word most likely is, or the word itself. */
+function mended(word: string): string {
+  const shape = shapeOfWord(word);
+  const exact = KNOWN_SHAPES.get(shape);
+  if (exact) return exact;
+  // One more wrong letter is only trusted in longer words: "count" is not "county".
+  if (shape.length < 6 || /\d{2}/.test(word)) return word;
+  for (const [known, name] of KNOWN_SHAPES) if (known.length >= 6 && nearlySame(known, shape)) return name;
+  return word;
+}
+
 /** A word of the page as it is compared with labels: "P.O.#:" gives "po #". */
 export function plainWord(text: string, recognized: boolean): string {
   const word = text
@@ -30,16 +71,18 @@ export function plainWord(text: string, recognized: boolean): string {
     .replace(/[^a-z0-9#%&/@ ]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (recognized && /^[l1i][do]$/.test(word)) return 'id';
-  if (!recognized || word.length < 4 || KNOWN_SET.has(word)) return word;
-  const swapped = word.replace(/1/g, 'l').replace(/0/g, 'o').replace(/^l(?=n)/, 'i');
-  if (KNOWN_SET.has(swapped)) return swapped;
-  if (word.length < 5 || /\d{2}/.test(word)) return word;
-  // A lost or added letter is only trusted in longer words: "count" is not "county".
-  return KNOWN.find((known) => known.length >= 5 && (known.length === swapped.length || swapped.length > 6) && nearlySame(known, swapped)) ?? word;
+  if (!recognized || KNOWN_SET.has(word)) return word;
+  if (/^[l1i][do]$/.test(word)) return 'id';
+  return word.length < 5 ? word : mended(word);
 }
 
-export const phraseOf = (tokens: Token[], recognized: boolean) => tokens.map((t) => plainWord(t.text, recognized)).filter(Boolean).join(' ');
+/** The same for a word over a column, where short words can be put right as well. */
+export const headWord = (text: string, recognized: boolean) => {
+  const word = plainWord(text, recognized);
+  return recognized && word.length >= 3 && !KNOWN_SET.has(word) ? (HEAD_SHAPES.get(shapeOfWord(word)) ?? word) : word;
+};
+
+export const phraseOf = (tokens: Token[], recognized: boolean, read = plainWord) => tokens.map((t) => read(t.text, recognized)).filter(Boolean).join(' ');
 
 /** A company name without case, punctuation and legal form, for comparing. */
 export const nameKey = (name: string) =>

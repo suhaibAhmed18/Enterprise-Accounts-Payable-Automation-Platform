@@ -1,7 +1,8 @@
 import type { Row } from '../layout/rows.js';
 import type { Token } from '../layout/tokens.js';
 import { parseAmount } from '../values/amount.js';
-import { phraseOf } from './words.js';
+import { amountsIn } from './numbers.js';
+import { headWord, phraseOf } from './words.js';
 
 export type ColumnKind = 'line' | 'item' | 'description' | 'quantity' | 'ordered' | 'unit' | 'price' | 'discount' | 'tax' | 'amount' | 'date' | 'other';
 
@@ -68,7 +69,7 @@ function partsOf(row: Row): Part[] {
 
 /** Reads one part as one column, or as several that stand close together. */
 function columnsOfPart(part: Part, recognized: boolean): Column[] | null {
-  const phrase = phraseOf(part.tokens, recognized);
+  const phrase = phraseOf(part.tokens, recognized, headWord);
   const kind = kindOf(phrase);
   const column = (kind: ColumnKind, phrase: string, tokens: Token[]): Column => {
     const { x, right } = partOf(tokens);
@@ -81,11 +82,11 @@ function columnsOfPart(part: Part, recognized: boolean): Column[] | null {
     let to = Math.min(tokens.length, from + 4);
     let found: ColumnKind | null = null;
     for (; to > from; to--) {
-      found = kindOf(phraseOf(tokens.slice(from, to), recognized));
+      found = kindOf(phraseOf(tokens.slice(from, to), recognized, headWord));
       if (found) break;
     }
     if (!found) return null;
-    columns.push(column(found, phraseOf(tokens.slice(from, to), recognized), tokens.slice(from, to)));
+    columns.push(column(found, phraseOf(tokens.slice(from, to), recognized, headWord), tokens.slice(from, to)));
     from = to;
   }
   return columns;
@@ -141,10 +142,13 @@ export function headAt(rows: Row[], start: number, recognized: boolean): TableHe
       } else {
         // An unusual word still marks a column; what is in it has to tell its meaning.
         odd++;
-        columns.push({ kind: 'other', phrase: phraseOf(part.tokens, recognized), x: part.x, right: part.right, from: part.x, to: part.right });
+        columns.push({ kind: 'other', phrase: phraseOf(part.tokens, recognized, headWord), x: part.x, right: part.right, from: part.x, to: part.right });
       }
     }
-    if (columns.length - odd < 2 || odd > columns.length * 0.45 || (known < words * 0.7 && columns.length - odd < 3 && odd > 1)) continue;
+    // In a scan more words can be misread; then the row below has to look like a first line.
+    const below = rows[start + count];
+    const followed = recognized && !!below && below.page === first.page && amountsIn(below).length > 0;
+    if (columns.length - odd < 2 || odd > columns.length * (followed ? 0.7 : 0.45) || (!followed && known < words * 0.7 && columns.length - odd < 3 && odd > 1)) continue;
     if (isAboutInvoice(columns)) continue;
     const kinds = new Set(columns.map((c) => c.kind));
     const numbers = ['amount', 'price', 'quantity'].filter((k) => kinds.has(k as ColumnKind)).length;

@@ -32,6 +32,12 @@ describe('labels and values', () => {
     expect(fields.number?.value).toBe('CM-77');
   });
 
+  it('reads a dollar sign in front of an invoice number as the S it was, without being sure', () => {
+    const { fields } = find([[400, 50, 'Invoice number'], [500, 50, '$2556662.004']]);
+    expect(fields.number).toMatchObject({ value: 'S2556662.004' });
+    expect(fields.number!.confidence).toBeLessThan(0.8);
+  });
+
   it('is unsure when two numbers have an equal claim', () => {
     const { fields } = find([[400, 50, 'Invoice number'], [500, 50, '5001'], [400, 90, 'Invoice number'], [500, 90, '5002']]);
     expect(fields.number!.confidence).toBeLessThan(0.8);

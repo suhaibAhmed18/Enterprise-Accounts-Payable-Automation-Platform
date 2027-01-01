@@ -238,7 +238,9 @@ export function readTotals(context: Context, goods: Goods): Totals {
     for (const role of ['freight', 'tax'] as const) {
       const used = parts.filter((e) => e.role === role);
       const zero = left.filter((e) => e.role === role && e.units === 0);
-      if (used.length) put(role, used, sum(used), used.length > 1 ? level * 0.97 : level);
+      // An amount without a clear name also counted. In a scan that may well be a second tax with a misread name.
+      const open = context.recognized && extra !== null && extra.role === null;
+      if (used.length) put(role, used, sum(used), (open ? 0.75 : 1) * (used.length > 1 ? level * 0.97 : level));
       else if (zero.length) put(role, [zero[0]!], 0, 0.92);
       else if (named(role).length) put(role, named(role).slice(-1), named(role).at(-1)!.units, 0.55);
     }
@@ -285,8 +287,9 @@ function readRate(context: Context, entries: Entry[], solution: Solution | null,
   const tax = taxes.reduce((total, e) => total + Math.abs(e.units), 0);
   const of = (role: Role) => Math.abs(sum(solution?.parts.filter((e) => e.role === role) ?? []));
   const base = solution ? Math.abs(solution.base) : 0;
-  const fits = [base, base - of('discount'), base - of('discount') + of('freight'), base + of('freight'), base - of('discount') + of('freight') + of('fee'), base - of('discount') + of('fee')].some((b) => b > 0 && Math.abs((b * value) / 100 - tax) <= 200);
+  const open = context.recognized && solution?.extra?.role === null;
+  const fits = !open && [base, base - of('discount'), base - of('discount') + of('freight'), base + of('freight'), base - of('discount') + of('freight') + of('fee'), base - of('discount') + of('fee')].some((b) => b > 0 && Math.abs((b * value) / 100 - tax) <= 200);
   const tokens = rates.flatMap((r) => r.tokens);
   const sure = sureness(tokens);
-  fields.taxRate = valueOf(String(value), fits ? 0.97 : 0.84, tokens, fits ? Math.max(0.93, sure) : sure);
+  fields.taxRate = valueOf(String(value), fits ? 0.97 : open ? 0.7 : 0.84, tokens, fits ? Math.max(0.93, sure) : sure);
 }

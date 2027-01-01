@@ -43,22 +43,26 @@ export const readDate: Reader = (tokens) => {
 export const readCode: Reader = (tokens) => {
   const start = tokens.findIndex((t) => !isMark(t));
   if (start < 0) return null;
-  const used: Token[] = [];
+  const used: { token: Token; text: string }[] = [];
+  let quality = 1;
   for (const token of tokens.slice(start)) {
-    // Scans turn the S of "S2556662" into a dollar sign.
-    const text = token.text.replace(/[,;:.*]+$/, '').replace(/^\$(?=\d{5,}(?:\.\d{3,})?$)/, 'S');
-    const before = used.at(-1);
+    const before = used.at(-1)?.token;
     if (before && (token.x - before.right > token.size * 0.8 || used.length === 3)) break;
-    if (looksLikeCode(text)) used.push(text.startsWith('S') && token.text.startsWith('$') ? { ...token, text, confidence: Math.min(token.confidence, 0.5) } : token);
+    let text = token.text.replace(/[,;:.*]+$/, '');
+    if (/^\$\d{5,}(?:\.\d{3,})?$/.test(text)) {
+      // Scans turn the S of "S2556662" into a dollar sign.
+      text = `S${text.slice(1)}`;
+      quality = 0.5;
+    }
     // "INV 10442": letters belong to the number only in front of it.
-    else if (!used.length && /^[A-Z]{1,4}-?$/.test(text)) used.push(token);
+    if (looksLikeCode(text) || (!used.length && /^[A-Z]{1,4}-?$/.test(text))) used.push({ token, text });
     else break;
   }
-  if (!used.some((t) => /\d/.test(t.text))) return null;
-  const words = used.map((t) => t.text);
-  const value = words.join(' ').replace(/^#\s*/, '').replace(/[,;:.*]+$/, '');
+  if (!used.some(({ text }) => /\d/.test(text))) return null;
+  const words = used.map(({ text }) => text);
+  const value = words.join(' ').replace(/^#\s*/, '');
   if (dateAtStart(words) || dateAtStart(tokens.slice(start).map((t) => t.text))) return null;
-  return { value, tokens: used, quality: (used.length === 1 ? 1 : 0.8) * (value.length < 3 ? 0.7 : 1) };
+  return { value, tokens: used.map(({ token }) => token), quality: quality * (used.length === 1 ? 1 : 0.8) * (value.length < 3 ? 0.7 : 1) };
 };
 
 export const readTaxId: Reader = (tokens) => {
