@@ -8,7 +8,8 @@ import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
 import { sayAge, useTime } from '@/lib/time';
 import { Button, Confirm, Press } from '@/ui';
-import { Accept, AddSupplier, Approve, Ask, Called, ChooseOrder, ChooseSupplier, Give, Reason, SendAgain } from './dialogs';
+import { CallForm } from '../call-form';
+import { Accept, AddSupplier, Approve, Ask, ChooseOrder, ChooseSupplier, Give, Reason, SendAgain } from './dialogs';
 import s from './invoice.module.css';
 import type { Invoice, Problem } from './types';
 
@@ -108,7 +109,7 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
       {open === 'supplier' && <ChooseSupplier v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'add' && <AddSupplier v={v} tone={p.tone} onClose={close} />}
       {open === 'order' && <ChooseOrder v={v} tone={p.tone} onClose={close} />}
-      {open === 'called' && <Called v={v} tone={p.tone} onClose={close} />}
+      {open === 'called' && change && <CallForm name={v.supplierName ?? 'the supplier'} phone={v.supplierPhone} change={change} onClose={close} />}
       {open === 'send' && <SendAgain v={v} problem={p} tone={p.tone} onClose={close} />}
     </section>
   );

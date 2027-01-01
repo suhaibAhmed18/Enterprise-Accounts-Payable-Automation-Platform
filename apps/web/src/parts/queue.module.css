@@ -110,7 +110,8 @@
   text-underline-offset: 4px;
 }
 
-.nothing {
+.nothing,
+.title {
   display: none;
 }
 
@@ -153,6 +154,22 @@
 }
 
 @media (max-width: 999px) {
+  /* The list and its title are gone while an invoice is open. */
+  .title {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Nothing is open yet, so nothing is marked. */
+  .desk[data-open='false'] .item[aria-current] {
+    background: var(--white);
+    color: inherit;
+  }
+
   .desk[data-open='true'] > .list,
   .desk[data-open='false'] > .right {
     display: none;

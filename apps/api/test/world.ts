@@ -72,10 +72,10 @@ export class Client {
     if (r.status >= 300) throw new Error(`${method} ${url} answered ${r.status}: ${JSON.stringify(r.body)}`);
     return r.body;
   }
-  async upload(companyId: string, ...files: { name?: string; content: object | string | Buffer }[]): Promise<{ name: string; id?: string; error?: string }[]> {
+  async upload(companyId: string | { companyId: string; byPage: true }, ...files: { name?: string; content: object | string | Buffer }[]): Promise<{ name: string; id?: string; error?: string }[]> {
     const b = '----apex';
     const body = Buffer.concat([
-      Buffer.from(`--${b}\r\ncontent-disposition: form-data; name="companyId"\r\n\r\n${companyId}\r\n`),
+      Buffer.from(`--${b}\r\ncontent-disposition: form-data; name="companyId"\r\n\r\n${typeof companyId === 'string' ? companyId : companyId.companyId}\r\n${typeof companyId === 'string' ? '' : `--${b}\r\ncontent-disposition: form-data; name="byPage"\r\n\r\ntrue\r\n`}`),
       ...files.flatMap((f, i) => [Buffer.from(`--${b}\r\ncontent-disposition: form-data; name="file"; filename="${f.name ?? `invoice-${i}.pdf`}"\r\ncontent-type: application/pdf\r\n\r\n`), f.content instanceof Buffer ? f.content : page(f.content), Buffer.from('\r\n')]),
       Buffer.from(`--${b}--\r\n`),
     ]);

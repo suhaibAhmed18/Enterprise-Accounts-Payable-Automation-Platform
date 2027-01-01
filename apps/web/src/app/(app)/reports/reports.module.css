@@ -1,0 +1,166 @@
+/* ------------------------------------------------ the four numbers, as blocks */
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 3px;
+}
+
+.numbers > div {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 20px;
+  background: var(--pale);
+}
+
+.numbers > .first {
+  background: var(--sun);
+}
+
+.numbers dt {
+  order: 1;
+  font-weight: 700;
+}
+
+.numbers dd {
+  font: 900 clamp(30px, 3.1vw, 42px)/1.06 var(--head);
+  letter-spacing: -0.025em;
+}
+
+.numbers dt + dd + dd {
+  order: 2;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* ------------------------------------------------ bars */
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 0 48px;
+}
+
+.bars {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bars th,
+.bars td {
+  padding: 7px 0 8px;
+  text-align: left;
+  vertical-align: middle;
+  border-top: 1px solid #d4daf0;
+}
+
+.bars th {
+  width: 48%;
+  padding-right: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.bars small {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.bars td {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: calc(var(--part) * 0.66);
+  min-width: 2px;
+  height: 20px;
+  margin-right: 10px;
+  background: var(--cobalt);
+}
+
+.columns {
+  display: flex;
+  align-items: end;
+  overflow-x: auto;
+  padding-bottom: 32px;
+}
+
+.columns > li {
+  position: relative;
+  flex: 1 1 54px;
+  max-width: 120px;
+  min-width: 54px;
+  text-align: center;
+}
+
+.columns > li > span {
+  position: absolute;
+  inset: auto 0 -27px;
+  font-size: 15px;
+}
+
+.column {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 5px;
+  width: 100%;
+  height: 228px;
+  border-bottom: 3px solid var(--ink);
+}
+
+.column b {
+  font-size: 15px;
+}
+
+.column > i {
+  width: 34px;
+  height: calc(190px * var(--part));
+  min-height: 2px;
+  background: var(--cobalt);
+}
+
+.column:hover > i {
+  background: var(--ink);
+}
+
+.measure label,
+.measure > * {
+  margin: 0;
+}
+
+.lead {
+  max-width: 78ch;
+  margin-bottom: 12px;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.files a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control);
+  padding: 8px 18px;
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.files a:hover {
+  background: var(--pale);
+}
+
+@media (max-width: 560px) {
+  .bar {
+    width: calc(var(--part) * 0.42);
+  }
+}

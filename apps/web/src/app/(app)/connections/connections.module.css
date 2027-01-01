@@ -1,0 +1,53 @@
+.tabs [role='tabpanel'] {
+  padding-top: 0;
+}
+
+.cards > li {
+  background: var(--paler);
+  padding-block: 13px 14px;
+}
+
+.cards > li > :first-child {
+  flex-basis: 260px;
+}
+
+.problem,
+.cards .problem {
+  color: var(--red);
+  font-weight: 500;
+}
+
+.note {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+  white-space: normal;
+}
+
+.lead {
+  max-width: 78ch;
+  margin-bottom: 14px;
+}
+
+.scopes {
+  display: grid;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.scopes legend {
+  font-weight: 700;
+  padding: 0 0 6px;
+}
+
+.key {
+  display: block;
+  padding: 14px 16px;
+  background: var(--sun);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

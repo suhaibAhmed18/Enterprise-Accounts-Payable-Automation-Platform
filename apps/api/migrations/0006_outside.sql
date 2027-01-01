@@ -25,6 +25,9 @@ create table app.api_answers (
 );
 create index api_answers_old on app.api_answers (created_at);
 
+-- False when the page itself decides which of our companies is meant.
+alter table app.invoices add column company_given boolean not null default true;
+
 -- For reports over a period.
 create index invoices_by_date on app.invoices (invoice_date);
 create index problems_ended on app.problems (ended_at) where state <> 'open';

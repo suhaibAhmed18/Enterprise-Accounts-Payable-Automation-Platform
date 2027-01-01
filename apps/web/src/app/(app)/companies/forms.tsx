@@ -1,11 +1,12 @@
 'use client';
 import { showMoney } from '@apex/shared';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useSave } from '@/lib/save';
 import { withChosen, useColleagues } from '@/parts/colleagues';
-import { Button, Dialog, MoneyField, SearchSelect, Select, Slider, TextField } from '@/ui';
+import { FormDialog } from '@/parts/form';
+import { MoneyField, SearchSelect, Select, Slider, TextField } from '@/ui';
 import s from './companies.module.css';
 import { type Branch, type Company, type Department, readRate } from './org';
 import { STATES } from './states';
@@ -18,51 +19,6 @@ const CURRENCIES = [
   { value: 'EUR', label: 'Euro' },
   { value: 'GBP', label: 'British pound' },
 ];
-
-interface FormProps {
-  title: string;
-  save: string;
-  busy: boolean;
-  /** What the server found wrong, by field. */
-  fields: Record<string, string>;
-  onSave: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}
-
-function Form({ title, save, busy, fields, onSave, onClose, children }: FormProps) {
-  const form = useRef<HTMLFormElement>(null);
-  // The button stands at the end of a long form, and what is wrong may be far above it.
-  useEffect(() => {
-    if (Object.keys(fields).length) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [fields]);
-  return (
-    <Dialog
-      open
-      onOpenChange={(next) => !next && onClose()}
-      title={title}
-      actions={
-        <>
-          <Button look="main" type="submit" form="org" busy={busy}>{save}</Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </>
-      }
-    >
-      <form
-        id="org"
-        ref={form}
-        noValidate
-        className="stack"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          onSave();
-        }}
-      >
-        {children}
-      </form>
-    </Dialog>
-  );
-}
 
 export function CompanyForm({ company, onClose }: { company?: Company; onClose: () => void }) {
   const router = useRouter();
@@ -104,7 +60,7 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
     },
   );
   return (
-    <Form title={company ? `Edit ${company.name}` : 'Add a company'} save={company ? 'Save' : 'Add company'} busy={busy} fields={fields} onSave={() => void save()} onClose={onClose}>
+    <FormDialog title={company ? `Edit ${company.name}` : 'Add a company'} main={company ? 'Save' : 'Add company'} busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
       <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" />
       <TextField label="Legal name" optional value={legalName} onChange={setLegalName} error={fields.legalName} autoComplete="off" hint="The full name on contracts and invoices, if it is different." />
       <div className={s.pair}>
@@ -136,7 +92,7 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
         </p>
       </div>
       <MoneyField label="Order number needed above" optional value={orderAbove} onChange={setOrderAbove} error={fields.orderNeededAbove} hint="A larger invoice without an order number is stopped. Enter 0 to need one on every invoice. Empty means never." />
-    </Form>
+    </FormDialog>
   );
 }
 
@@ -153,7 +109,7 @@ export function BranchForm({ company, branch, onClose }: { company: Company; bra
     { done: branch ? `${name} saved` : `${name} added to ${company.name}`, then: onClose, refresh: ['org'] },
   );
   return (
-    <Form title={branch ? `Edit ${branch.name}` : `Add a branch to ${company.name}`} save={branch ? 'Save' : 'Add branch'} busy={busy} fields={fields} onSave={() => void save()} onClose={onClose}>
+    <FormDialog title={branch ? `Edit ${branch.name}` : `Add a branch to ${company.name}`} main={branch ? 'Save' : 'Add branch'} busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
       <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" hint="A plant, a warehouse or an office where goods arrive." />
       <TextField label="City" optional value={city} onChange={setCity} error={fields.city} autoComplete="off" />
       <SearchSelect label="State" optional value={state} onChange={setState} error={fields.state} options={STATES} nothing="No state with this name." />
@@ -167,7 +123,7 @@ export function BranchForm({ company, branch, onClose }: { company: Company; bra
         autoComplete="off"
         hint={`Counts for goods that arrive here. Empty means the rate of the company${company.taxRate ? `, ${Number(company.taxRate)}%` : ''}.`}
       />
-    </Form>
+    </FormDialog>
   );
 }
 
@@ -187,7 +143,7 @@ export function DepartmentForm({ company, branches, department, onClose }: { com
   );
   const usable = branches.filter((b) => b.active || b.id === department?.branchId);
   return (
-    <Form title={department ? `Edit ${department.name}` : `Add a department to ${company.name}`} save={department ? 'Save' : 'Add department'} busy={busy} fields={fields} onSave={() => void save()} onClose={onClose}>
+    <FormDialog title={department ? `Edit ${department.name}` : `Add a department to ${company.name}`} main={department ? 'Save' : 'Add department'} busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
       <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" />
       <TextField label="Code" optional value={code} onChange={setCode} error={fields.code} autoComplete="off" hint="Its number or short name in your accounting system." />
       {usable.length > 0 && (
@@ -203,6 +159,6 @@ export function DepartmentForm({ company, branches, department, onClose }: { com
         nothing={colleagues.isPending ? 'Loading people' : 'Nobody with this name works in this company.'}
         hint="Who answers for what this department spends."
       />
-    </Form>
+    </FormDialog>
   );
 }

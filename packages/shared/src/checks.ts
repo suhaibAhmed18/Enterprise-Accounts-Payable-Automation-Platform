@@ -34,9 +34,9 @@ export const ACCEPTABLE: readonly ProblemKind[] = ['price', 'quantity', 'not_ord
 /** What purchasing can answer, besides the people in accounts payable. */
 export const FOR_PURCHASING: readonly ProblemKind[] = ['price', 'quantity', 'not_ordered', 'order_missing', 'order_unknown', 'currency'];
 
-export type InvoiceField = 'supplier' | 'number' | 'date' | 'dueDate' | 'orderNumber' | 'currency' | 'subtotal' | 'freight' | 'tax' | 'total' | 'bank' | 'lines';
+export type InvoiceField = 'company' | 'supplier' | 'number' | 'date' | 'dueDate' | 'orderNumber' | 'currency' | 'subtotal' | 'freight' | 'tax' | 'total' | 'bank' | 'lines';
 export const FIELD_NAMES: Record<InvoiceField, string> = {
-  supplier: 'supplier', number: 'invoice number', date: 'invoice date', dueDate: 'due date', orderNumber: 'order number', currency: 'currency', subtotal: 'subtotal', freight: 'freight', tax: 'sales tax', total: 'total', bank: 'bank details', lines: 'lines',
+  company: 'company', supplier: 'supplier', number: 'invoice number', date: 'invoice date', dueDate: 'due date', orderNumber: 'order number', currency: 'currency', subtotal: 'subtotal', freight: 'freight', tax: 'sales tax', total: 'total', bank: 'bank details', lines: 'lines',
 };
 
 export interface CheckLine {

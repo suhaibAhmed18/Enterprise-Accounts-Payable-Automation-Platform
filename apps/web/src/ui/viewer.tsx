@@ -77,9 +77,9 @@ export function Viewer({ src, name, height = 620, mark }: ViewerProps) {
         <Tool label="Next page" icon={<ChevronRight size={22} />} disabled={page >= pages} onClick={() => setPage(page + 1)} />
         <i className={p.gap} />
         <Tool label="Smaller" icon={<ZoomOut size={20} />} disabled={!doc || at === 0} onClick={() => setZoom(ZOOMS[at - 1])} />
-        <span className={p.count}>{Math.round(zoom * 100)}%</span>
+        <span className={`${p.count} ${p.spare}`}>{Math.round(zoom * 100)}%</span>
         <Tool label="Larger" icon={<ZoomIn size={20} />} disabled={!doc || at === ZOOMS.length - 1} onClick={() => setZoom(ZOOMS[at + 1])} />
-        <Tool label="Fit to width" icon={<MoveHorizontal size={20} />} disabled={!doc || zoom === 1} onClick={() => setZoom(1)} />
+        <Tool spare label="Fit to width" icon={<MoveHorizontal size={20} />} disabled={!doc || zoom === 1} onClick={() => setZoom(1)} />
         <Tool label="Turn" icon={<RotateCw size={20} />} disabled={!doc} onClick={() => setTurn((turn + 90) % 360)} />
         <Tip text="Download">
           <a className={p.tool} href={src} download aria-label={`Download ${name}`}>
@@ -107,9 +107,9 @@ export function Viewer({ src, name, height = 620, mark }: ViewerProps) {
   );
 }
 
-const Tool = ({ label, icon, disabled, onClick }: { label: string; icon: React.ReactNode; disabled?: boolean; onClick: () => void }) => (
+const Tool = ({ label, icon, disabled, onClick, spare }: { /** Leaves first when there is little room. */ spare?: boolean; label: string; icon: React.ReactNode; disabled?: boolean; onClick: () => void }) => (
   <Tip text={label}>
-    <button type="button" className={p.tool} aria-label={label} aria-disabled={disabled || undefined} onClick={() => !disabled && onClick()}>
+    <button type="button" className={spare ? `${p.tool} ${p.spare}` : p.tool} aria-label={label} aria-disabled={disabled || undefined} onClick={() => !disabled && onClick()}>
       {icon}
     </button>
   </Tip>
@@ -122,10 +122,14 @@ function Page({ doc, number, zoom, turn, mark }: { doc: PDFDocumentProxy; number
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
+    // The window we scroll in, because everything inside of it grows with the page.
     const el = frame.current;
-    if (!el) return;
-    const watch = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    watch.observe(el);
+    const around = el?.closest<HTMLElement>('[role="region"]');
+    if (!el || !around) return;
+    const style = getComputedStyle(el);
+    const space = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    const watch = new ResizeObserver(() => setWidth(Math.max(200, Math.floor(around.clientWidth - space))));
+    watch.observe(around);
     return () => watch.disconnect();
   }, []);
 
@@ -165,8 +169,7 @@ function Page({ doc, number, zoom, turn, mark }: { doc: PDFDocumentProxy; number
   }, [doc, number, zoom, turn, width]);
 
   return (
-    <div className={p.desk}>
-      <div ref={frame} />
+    <div ref={frame} className={p.desk}>
       <div className={p.page}>
         <canvas ref={canvas} aria-hidden="true" />
         {mark && <span className={p.mark} style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%`, width: `${mark.w * 100}%`, height: `${mark.h * 100}%` }} />}

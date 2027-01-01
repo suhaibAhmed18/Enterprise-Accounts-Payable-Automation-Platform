@@ -65,15 +65,15 @@ export default function Invoices() {
           rows={list.data.rows}
           idOf={(r) => r.id}
           open={{ id: open, onChange: setOpen, content: (r) => <InvoiceWork id={r.id} inside /> }}
-          small={(r) => r.number ?? r.fileName}
+          small={(r) => <>{r.number ?? r.fileName}<br />{where(r)}</>}
           total={{ label: `${list.data.total} ${list.data.total === 1 ? 'invoice' : 'invoices'}`, value: Object.entries(list.data.totals).filter(([, t]) => t !== null).map(([c, t]) => showMoney(t, c)).join(' and ') }}
           paging={{ page, size: list.data.size, total: list.data.total, onChange: (p) => { setPage(p); setOpen(null); } }}
           columns={[
             { key: 'supplier', label: 'Supplier', cell: (r) => r.supplierName ?? 'Not read yet' },
-            { key: 'number', label: 'Invoice', cell: (r) => r.number ?? r.fileName ?? '', leave: 2 },
+            { key: 'number', label: 'Invoice', cell: (r) => r.number ?? r.fileName ?? '', leave: 2, whole: true },
             { key: 'company', label: 'Company', cell: (r) => r.companyName, leave: 3 },
             { key: 'date', label: sort === 'due' ? 'Due' : 'Arrived', cell: (r) => (sort === 'due' ? (r.dueDate ? sayDay(r.dueDate) : 'No date') : sayTime(r.receivedAt, 'day')), leave: 3 },
-            { key: 'where', label: 'Where it is', cell: where },
+            { key: 'where', label: 'Where it is', cell: where, leave: 2 },
             { key: 'who', label: 'With', cell: who, leave: 2 },
             { key: 'total', label: 'Total', cell: (r) => (r.total ? showMoney(r.total, r.currency) : ''), end: true },
           ]}

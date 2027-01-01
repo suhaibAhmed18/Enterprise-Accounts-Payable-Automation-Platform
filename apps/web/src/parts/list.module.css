@@ -1,0 +1,182 @@
+/* What the pages with a list share: the filters above it, and what opens inside a row. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.filters > * {
+  flex: 1 1 200px;
+  max-width: 330px;
+}
+
+.filters > :first-child {
+  flex: 1 1 280px;
+  max-width: 460px;
+}
+
+.panel {
+  display: grid;
+  gap: 22px;
+  padding: 24px 22px 28px;
+  background: var(--pale);
+  min-width: 0;
+}
+
+.notice {
+  padding: 12px 15px;
+  background: var(--sun);
+}
+
+.alarm {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px 20px;
+  background: var(--coral);
+}
+
+.alarm h2 {
+  font-size: 24px;
+}
+
+.alarm button:not(:first-child) {
+  background-color: transparent;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 26px 24px;
+  align-items: start;
+}
+
+.parts > section {
+  min-width: 0;
+}
+
+.panel section > h2 {
+  font-size: 21px;
+  margin-bottom: 8px;
+}
+
+.panel section > h3 {
+  font-size: 17px;
+  margin: 18px 0 6px;
+}
+
+.entries,
+.nothing {
+  border-top: 4px solid var(--ink);
+  background: var(--white);
+}
+
+.nothing {
+  padding: 15px 16px;
+  color: var(--soft);
+}
+
+.entries > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px 11px 16px;
+}
+
+.entries > li + li {
+  border-top: 2px solid var(--pale);
+}
+
+.entries > li > :first-child {
+  flex: 1 1 170px;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entries > li > :first-child > span {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 12px;
+  align-items: start;
+}
+
+/* A table inside of an opened row. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--white);
+}
+
+.table th,
+.table td {
+  padding: 10px 14px;
+  text-align: right;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.table th:first-child,
+.table .text {
+  text-align: left;
+}
+
+.table thead th {
+  font-size: 14.5px;
+  color: var(--soft);
+  border-top: 4px solid var(--ink);
+  border-bottom: 2px solid var(--pale);
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table tbody tr + tr > * {
+  border-top: 2px solid var(--pale);
+}
+
+.table small {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.table tfoot > tr > * {
+  border-top: 3px solid var(--ink);
+  font: 900 18px/1.25 var(--head);
+}
+
+@media (max-width: 560px) {
+  .filters > *,
+  .filters > :first-child {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .panel {
+    padding-inline: 14px;
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 8px;
+  }
+
+  .table .leave {
+    display: none;
+  }
+}

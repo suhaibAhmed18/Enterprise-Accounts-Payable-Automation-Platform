@@ -102,8 +102,9 @@ export class ReadingService {
       // ------------------------------------------ which of our companies is meant
       const billTo = r?.fields.billTo;
       const ours = billTo && billTo.confidence >= SURE ? (findByName(billTo.value, companies.map((c) => ({ id: c.id, name: c.name })), 0.9).exact ?? findByName(billTo.value, companies.filter((c) => c.legalName).map((c) => ({ id: c.id, name: c.legalName! })), 0.9).exact) : null;
-      // A person who chose the company when uploading knows better than the page.
-      const companyId = v.source === 'upload' ? v.companyId : (ours?.id ?? v.companyId);
+      const companyId = v.companyGiven ? v.companyId : (ours?.id ?? v.companyId);
+      // Somebody chose a company and the page names another one, or nobody chose and the page does not say.
+      if (companies.length > 1 && v.source === 'upload' && (v.companyGiven ? ours && ours.id !== v.companyId : !ours)) unsure.unshift('company');
 
       const routing = get('routingNumber');
       const account = get('accountNumber')?.replace(/[\s-]/g, '') ?? null;

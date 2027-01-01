@@ -189,6 +189,7 @@
 
 /* ------------------------------------------------ invoice viewer */
 .viewer {
+  container-type: inline-size;
   background: var(--pale);
   min-width: 0;
 }
@@ -248,6 +249,23 @@
 
 .gap {
   flex: 1;
+}
+
+@container (max-width: 490px) {
+  .tool {
+    width: 38px;
+  }
+
+  .count {
+    min-width: 44px;
+    font-size: 15px;
+  }
+}
+
+@container (max-width: 410px) {
+  .spare {
+    display: none;
+  }
 }
 
 .desk {

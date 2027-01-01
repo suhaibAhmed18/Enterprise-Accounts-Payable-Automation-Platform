@@ -2,6 +2,7 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Select as Base } from '@base-ui/react/select';
 import { Check, ChevronDown, X } from 'lucide-react';
+import { useState } from 'react';
 import s from './controls.module.css';
 import { type FieldProps, Frame } from './field';
 import o from './overlays.module.css';
@@ -107,11 +108,23 @@ interface SearchProps extends FieldProps {
   placeholder?: string;
   /** What the open list says when nothing matches. */
   nothing?: string;
+  /** For lists that are too long to send whole: the page looks them up while somebody types, and hands in what fits. */
+  onSearch?: (text: string) => void;
+  /** Names of chosen values that are not among the options right now. */
+  known?: Option[];
 }
 
 const same = (a: Option, b: Option) => a.value === b.value;
 // Base UI empties a closed field on Escape. People press Escape to get out of something, not to lose what they chose, so both
 // fields below leave that change out.
+
+/** Remembers the names of what was chosen, because a list that is looked up changes while somebody types. */
+function useNames(options: Option[], known: Option[] | undefined) {
+  const [chosen, setChosen] = useState<Option[]>([]);
+  return { find: (value: string) => [...options, ...chosen, ...(known ?? [])].find((x) => x.value === value), keep: (list: Option[]) => setChosen((now) => [...now, ...list].filter((x, i, all) => all.findIndex((y) => y.value === x.value) === i)) };
+}
+const lookUp = (onSearch: ((text: string) => void) | undefined) =>
+  onSearch ? { filter: null, onInputValueChange: (text: string, { reason }: { reason: string }) => { if (reason === 'input-change' || reason === 'input-clear') onSearch(text); else if (reason !== 'input-press') onSearch(''); } } : {};
 
 /** One of many, found by typing. */
 export function SearchSelect({
@@ -120,14 +133,22 @@ export function SearchSelect({
   onChange,
   placeholder = 'Type to search',
   nothing = 'Nothing matches. Check the spelling.',
+  onSearch,
+  known,
   ...frame
 }: SearchProps & { value: string | null; onChange: (value: string | null) => void }) {
+  const names = useNames(options, known);
   return (
     <Frame {...frame}>
       <Combobox.Root
         items={options}
-        value={options.find((x) => x.value === value) ?? null}
-        onValueChange={(v: Option | null, { reason }) => reason !== 'escape-key' && onChange(v?.value ?? null)}
+        value={(value && names.find(value)) || null}
+        onValueChange={(v: Option | null, { reason }) => {
+          if (reason === 'escape-key') return;
+          if (v) names.keep([v]);
+          onChange(v?.value ?? null);
+        }}
+        {...lookUp(onSearch)}
         isItemEqualToValue={same}
         autoHighlight
       >
@@ -153,15 +174,23 @@ export function MultiSelect({
   onChange,
   placeholder = 'Type to search',
   nothing = 'Nothing matches. Check the spelling.',
+  onSearch,
+  known,
   ...frame
 }: SearchProps & { value: string[]; onChange: (value: string[]) => void }) {
+  const names = useNames(options, known);
   return (
     <Frame {...frame}>
       <Combobox.Root
         multiple
         items={options}
-        value={options.filter((x) => value.includes(x.value))}
-        onValueChange={(v: Option[], { reason }) => reason !== 'escape-key' && onChange(v.map((x) => x.value))}
+        value={value.flatMap((x) => names.find(x) ?? [])}
+        onValueChange={(v: Option[], { reason }) => {
+          if (reason === 'escape-key') return;
+          names.keep(v);
+          onChange(v.map((x) => x.value));
+        }}
+        {...lookUp(onSearch)}
         isItemEqualToValue={same}
         autoHighlight
       >

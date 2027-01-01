@@ -215,3 +215,23 @@ describe('who sees and does what', () => {
     await s.amy.post(`invoices/${id}/ask-supplier`, { to: 'billing@cascaderackshelving.test', subject: 'Order number for CR-9', text: 'Which order is this?' });
   });
 });
+
+describe('which company is meant', () => {
+  const page = (number: string, billTo?: string) => ({ ...s.good, number, orderNumber: null, subtotal: '100.00', tax: '6.00', total: '106.00', lines: [['Small thing', '1', '100.00']], ...(billTo ? { billTo } : {}) });
+  it('can be left to the page by somebody who works for all of them', async () => {
+    const [f] = await s.amy.upload({ companyId: s.mfg, byPage: true }, { content: page('WC-1', 'Northfield Logistics') });
+    const [g] = await s.amy.upload({ companyId: s.mfg, byPage: true }, { content: page('WC-2') });
+    await s.w.drain();
+    expect(await s.see(f!.id!)).toMatchObject({ companyId: s.log, problems: [] });
+    expect((await s.see(g!.id!)).problems[0]).toMatchObject({ kind: 'unsure', facts: { fields: ['company'] } });
+    const one = await s.w.person('One Company', [{ role: 'clerk', companyId: s.mfg }]);
+    await expect(one.upload({ companyId: s.mfg, byPage: true }, { content: page('WC-3') })).rejects.toThrow('422');
+  });
+  it('is asked about when the page names another one than the person chose', async () => {
+    const id = await s.add({ ...page('WC-4', 'Northfield Logistics'), subtotal: '200.00', tax: '12.00', total: '212.00', lines: [['Larger thing', '1', '200.00']] });
+    const v = await s.see(id);
+    expect(v).toMatchObject({ companyId: s.mfg, problems: [{ kind: 'unsure', facts: { fields: ['company'] } }] });
+    await s.amy.put(`invoices/${id}`, await s.form(id, { companyId: s.log, confirmed: true }));
+    expect(await s.see(id)).toMatchObject({ companyId: s.log, problems: [] });
+  });
+});

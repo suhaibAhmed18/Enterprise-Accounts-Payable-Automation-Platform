@@ -102,7 +102,11 @@
   padding: 9px 0 9px 12px;
   text-align: right;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.compare td {
+  max-width: 190px;
 }
 
 .compare thead th {
@@ -336,9 +340,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr 1.2fr auto;
   gap: 10px;
-  align-items: end;
+  align-items: start;
   padding: 14px 14px 16px;
   background: var(--paler);
+}
+
+/* Next to the boxes, not to the labels above them. */
+.lines > li > button {
+  margin-top: 30px;
 }
 
 .lineText,

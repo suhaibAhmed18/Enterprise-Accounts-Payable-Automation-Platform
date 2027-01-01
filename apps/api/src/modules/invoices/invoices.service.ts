@@ -35,10 +35,10 @@ export class InvoicesService {
 
   // ------------------------------------------------ arriving
   /** Keeps the page and puts it in the queue for reading. */
-  async add(ctx: Ctx, file: { name: string; bytes: Uint8Array }, from: { companyId: string; source: 'upload' | 'email' | 'api'; messageId?: string; sender?: string | null; departmentId?: string | null; branchId?: string | null }): Promise<{ id: string; name: string }> {
+  async add(ctx: Ctx, file: { name: string; bytes: Uint8Array }, from: { companyId: string; source: 'upload' | 'email' | 'api'; messageId?: string; sender?: string | null; departmentId?: string | null; branchId?: string | null; /** The page decides which of our companies is meant, and `companyId` counts only when it does not say. */ byPage?: boolean }): Promise<{ id: string; name: string }> {
     const by = ctx.actor.kind === 'person' ? ctx.actor.id : null;
     const kept = await this.files.add(ctx.trx, file.name, file.bytes, by);
-    const { id } = await ctx.trx.insertInto('invoices').values({ companyId: from.companyId, source: from.source, messageId: from.messageId ?? null, sender: from.sender ?? null, fileId: kept.id, enteredBy: by, branchId: from.branchId ?? null, departmentId: from.departmentId ?? null }).returning('id').executeTakeFirstOrThrow();
+    const { id } = await ctx.trx.insertInto('invoices').values({ companyId: from.companyId, source: from.source, messageId: from.messageId ?? null, sender: from.sender ?? null, fileId: kept.id, enteredBy: by, branchId: from.branchId ?? null, departmentId: from.departmentId ?? null, companyGiven: !(from.byPage ?? from.source === 'email') }).returning('id').executeTakeFirstOrThrow();
     if (by) await this.touched(ctx.trx, id, by);
     ctx.audit({ action: 'invoice.arrived', entity: 'invoice', entityId: id, companyId: from.companyId, label: file.name, data: { source: from.source, file: file.name, ...(from.sender ? { sender: from.sender } : {}) } });
     ctx.job('read', { invoiceId: id });
@@ -48,12 +48,13 @@ export class InvoicesService {
     await trx.insertInto('invoiceHands').values({ invoiceId, userId }).onConflict((c) => c.doNothing()).execute();
   }
 
-  async upload(who: Actor, companyId: string, files: { name: string; bytes: Uint8Array }[]) {
+  async upload(who: Actor, companyId: string, files: { name: string; bytes: Uint8Array }[], byPage = false) {
     who.see('invoices.edit', companyId, 'This company');
+    if (byPage && who.companies('invoices.edit') !== 'all') throw invalid('Choose the company. You do not work for all of them.', { companyId: 'Choose the company.' });
     const done: { name: string; id?: string; error?: string }[] = [];
     // One transaction each: a bad file must not keep the good ones out.
     for (const f of files) {
-      try { done.push(await this.work.run(who, (ctx) => this.add(ctx, f, { companyId, source: 'upload' }))); } catch (err) { if ((err as { code?: string }).code !== 'file') throw err; done.push({ name: f.name, error: (err as Error).message }); }
+      try { done.push(await this.work.run(who, (ctx) => this.add(ctx, f, { companyId, source: 'upload', byPage }))); } catch (err) { if ((err as { code?: string }).code !== 'file') throw err; done.push({ name: f.name, error: (err as Error).message }); }
     }
     return { files: done };
   }
@@ -61,7 +62,7 @@ export class InvoicesService {
   // ------------------------------------------------ lists
   private base(who: Actor) {
     const mine = who.companies('invoices.view');
-    const q = this.work.read.selectFrom('invoices as i').innerJoin('companies as c', 'c.id', 'i.companyId').leftJoin('suppliers as s', 's.id', 'i.supplierId').leftJoin('files as f', 'f.id', 'i.fileId');
+    const q = this.work.read.selectFrom('invoices as i').innerJoin('companies as c', 'c.id', 'i.companyId').leftJoin('suppliers as s', 's.id', 'i.supplierId').leftJoin('files as f', 'f.id', 'i.fileId').leftJoin('connections as x', 'x.id', 'c.connectionId');
     return mine === 'all' ? q : q.where('i.companyId', 'in', mine.length ? mine : ['00000000-0000-0000-0000-000000000000']);
   }
 
@@ -99,7 +100,7 @@ export class InvoicesService {
     };
     const first = sql<Date>`(select min(p.opened_at) from app.problems p where p.invoice_id = i.id and p.state = 'open')`;
     const [rows, count, groups] = await Promise.all([
-      narrow(this.base(who) as never).select((e: any) => ['i.id', 'i.number', 'i.total', 'i.currency', 'i.state', 'i.companyId', 'c.name as companyName', e.fn.coalesce('s.name', 'i.supplierName').as('supplierName'), 'f.name as fileName', first.as('since')]).orderBy(first).orderBy('i.id').limit(q.size).offset((q.page - 1) * q.size).execute() as unknown as Promise<{ id: string; number: string | null; total: string | null; currency: string; state: string; companyId: string; companyName: string; supplierName: string | null; fileName: string | null; since: Date }[]>,
+      narrow(this.base(who) as never).select((e: any) => ['i.id', 'i.number', 'i.total', 'i.currency', 'i.state', 'i.companyId', 'c.name as companyName', e.fn.coalesce('s.name', 'i.supplierName').as('supplierName'), 'f.name as fileName', 'x.kind as erpKind', first.as('since')]).orderBy(first).orderBy('i.id').limit(q.size).offset((q.page - 1) * q.size).execute() as unknown as Promise<{ id: string; number: string | null; total: string | null; currency: string; state: string; companyId: string; companyName: string; supplierName: string | null; fileName: string | null; erpKind: string | null; since: Date }[]>,
       narrow(this.base(who) as never).select((e: any) => [e.fn.countAll().as('n'), sql`coalesce(sum(i.total) filter (where i.currency = 'USD'), 0)`.as('usd')]).executeTakeFirstOrThrow() as unknown as Promise<{ n: number; usd: string }>,
       Promise.all((Object.keys(GROUPS) as ProblemGroup[]).map(async (g) => [g, Number(((await narrow(this.base(who) as never, g).select((e: any) => e.fn.countAll().as('n')).executeTakeFirstOrThrow()) as { n: number }).n)] as const)),
     ]);
@@ -119,7 +120,7 @@ export class InvoicesService {
     if (!all) q = q.where('p.state', '=', 'open');
     return q.orderBy(sql`array_position(array['unsure','missing','supplier_unknown','supplier_blocked','bank','duplicate','sum','tax'], p.kind) nulls last`).orderBy('p.openedAt').execute();
   }
-  private say(who: Actor, p: Awaited<ReturnType<InvoicesService['problemsOf']>>[number], v: { supplierName: string | null; currency: string; companyId: string }): { id: string; kind: ProblemKind; name: string; group: string; tone: string; field: string | null; state: string; words: Words; facts: unknown; owner: { id: string | null; name: string }; since: Date; canAccept: boolean; canWork: boolean; ended?: object } {
+  private say(who: Actor, p: Awaited<ReturnType<InvoicesService['problemsOf']>>[number], v: { supplierName: string | null; currency: string; companyId: string; erpKind: string | null }): { id: string; kind: ProblemKind; name: string; group: string; tone: string; field: string | null; state: string; words: Words; facts: unknown; owner: { id: string | null; name: string }; since: Date; canAccept: boolean; canWork: boolean; ended?: object } {
     const kind = p.kind as ProblemKind;
     const mine = p.ownerId !== null && p.ownerId === who.id;
     const name = mine ? 'You' : (p.ownerName ?? ROLE_WORDS[p.ownerRole ?? 'clerk'] ?? 'Nobody');
@@ -127,7 +128,7 @@ export class InvoicesService {
     const answer = who.may('invoices.answer', v.companyId) && FOR_PURCHASING.includes(kind);
     return {
       id: p.id, kind, name: PROBLEM_KINDS[kind].name, group: p.grouping, tone: GROUPS[p.grouping as ProblemGroup].tone, field: p.field, state: p.state, facts: p.facts,
-      words: explain(kind, p.facts as Record<string, unknown>, { supplier: v.supplierName ?? 'the supplier', currency: v.currency, owner: mine ? 'You' : (p.ownerName?.split(' ')[0] ?? name), erp: 'Business Central' }),
+      words: explain(kind, p.facts as Record<string, unknown>, { supplier: v.supplierName ?? 'the supplier', currency: v.currency, owner: mine ? 'You' : (p.ownerName?.split(' ')[0] ?? name), erp: v.erpKind === 'business_central' ? 'Business Central' : undefined }),
       owner: { id: p.ownerId, name }, since: p.openedAt,
       canAccept: p.state === 'open' && ACCEPTABLE.includes(kind) && (settle || answer),
       canWork: settle || answer || who.may('invoices.edit', v.companyId),
@@ -153,13 +154,13 @@ export class InvoicesService {
     ]);
     const bankChange = v.bankMac && v.supplierId ? await k.selectFrom('bankChanges as b').leftJoin('users as u', 'u.id', 'b.calledBy').select(['b.id', 'b.state', 'b.last4', 'b.calledBy as calledById', 'u.name as calledBy', 'b.calledAt', 'b.calledNumber', 'b.calledPerson', 'b.enteredBy as enteredById']).where('b.supplierId', '=', v.supplierId).where('b.mac', '=', v.bankMac).orderBy('b.openedAt', 'desc').executeTakeFirst() : undefined;
     const { bankRouting: _, bankAccount: __, bankMac: ___, reading, numberKey: ____, ...rest } = v;
-    const name = { supplierName: v.supplier ?? v.supplierName, currency: v.currency, companyId: v.companyId };
+    const name = { supplierName: v.supplier ?? v.supplierName, currency: v.currency, companyId: v.companyId, erpKind: v.erpKind };
     const task = approval?.state === 'open' ? approval.steps.find((s) => s.state === 'open')?.tasks.find((t) => t.state === 'open' && t.userId === who.id) : undefined;
     return {
       ...rest,
       supplierName: name.supplierName,
       /** Where each field was found on the page, and how sure the reader was. */
-      found: (reading as { fields?: unknown } | null)?.fields ?? {},
+      found: placesOf(reading as Kept | null, lines),
       lines,
       problems: problems.filter((p) => p.state === 'open').map((p) => this.say(who, p, name)),
       solved: problems.filter((p) => p.state !== 'open').map((p) => this.say(who, p, name)),
@@ -341,3 +342,14 @@ export class InvoicesService {
   }
 }
 
+interface Kept { fields?: Record<string, unknown>; lines?: { description: string; box?: unknown }[] }
+/** Lines that somebody added or rewrote have no place on the page any more. */
+const placesOf = (r: Kept | null, lines: { id: string; description: string }[]): Record<string, unknown> => {
+  const left = [...(r?.lines ?? [])];
+  const found: Record<string, unknown> = { ...r?.fields };
+  for (const l of lines) {
+    const i = left.findIndex((x) => x.description.slice(0, 500) === l.description);
+    if (i >= 0) { const [x] = left.splice(i, 1); if (x!.box) found[`line:${l.id}`] = { value: l.description, confidence: 1, box: x!.box }; }
+  }
+  return found;
+};

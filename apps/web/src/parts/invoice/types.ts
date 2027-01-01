@@ -93,6 +93,6 @@ export interface Choices {
 }
 /** Where a problem stands on the page. Our fields and those of the reader have slightly different names. */
 export const placeOf = (v: Invoice, field: string | null): Box | null => {
-  const name = field === 'supplier' ? 'supplierName' : field === 'bank' ? 'accountNumber' : field;
+  const name = field === 'company' ? 'billTo' : field === 'supplier' ? 'supplierName' : field === 'bank' ? 'accountNumber' : field;
   return (name && v.found[name]?.box) || null;
 };

@@ -46,6 +46,9 @@ describe('rules', () => {
     expect(r.invoices).toBeGreaterThan(0);
     expect(r.without).toBe(0);
     expect(r.perRule.reduce((a: number, x: { invoices: number }) => a + x.invoices, 0)).toBe(r.invoices);
+    expect((await s.priya.post('rules/try', { rules: [{ id: 'all', name: 'Everything', when: [], steps: [step('Director', 'one', s.person(s.laura))] }] })).changed.length).toBe(r.invoices);
+    // The same rules change nothing, whatever order the database keeps their parts in.
+    expect((await s.priya.post('rules/try', { rules: s.simple })).changed).toEqual([]);
   });
 });
 

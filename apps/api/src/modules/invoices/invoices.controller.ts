@@ -28,14 +28,16 @@ export class InvoicesController {
     if (!req.isMultipart()) throw invalid('Send the files as a form.');
     const files: { name: string; bytes: Uint8Array }[] = [];
     let companyId: string | undefined;
+    let byPage = false;
     for await (const part of req.parts()) {
       if (part.type === 'file') files.push({ name: part.filename || 'invoice', bytes: await part.toBuffer() });
       else if (part.fieldname === 'companyId') companyId = String(part.value);
+      else if (part.fieldname === 'byPage') byPage = part.value === 'true';
     }
     const company = id.safeParse(companyId);
     if (!company.success) throw invalid('Choose the company.', { companyId: 'Choose the company.' });
     if (!files.length) throw invalid('Choose at least one file.');
-    return this.invoices.upload(who, company.data, files);
+    return this.invoices.upload(who, company.data, files, byPage);
   }
 
   @Get(':id') @Access('invoices.view') one(@Who() who: Actor, @Param('id', { schema: id }) invoice: string) {

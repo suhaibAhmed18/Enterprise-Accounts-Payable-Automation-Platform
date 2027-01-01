@@ -3,14 +3,14 @@
   border-collapse: collapse;
 }
 
-.ledger th,
-.ledger td {
+/* Only its own cells: an opened row can hold another table. */
+.ledger > * > tr > * {
   padding: 0 14px;
   text-align: left;
   font-weight: 400;
 }
 
-.ledger thead th {
+.ledger > thead > tr > th {
   padding-block: 8px;
   font-size: 14.5px;
   color: var(--soft);
@@ -18,8 +18,12 @@
   white-space: nowrap;
 }
 
-.ledger .end {
+.ledger > * > tr > .end {
   text-align: right;
+}
+
+.whole {
+  white-space: nowrap;
 }
 
 .row > * {
@@ -65,7 +69,7 @@
   outline-color: var(--white);
 }
 
-.ledger .inside > td {
+.ledger > tbody > .inside > td {
   padding: 0;
 }
 
@@ -101,22 +105,21 @@
 }
 
 @media (max-width: 1180px) {
-  .ledger .leave3 {
+  .ledger > * > tr > .leave3 {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
-  .ledger .leave2 {
+  .ledger > * > tr > .leave2 {
     display: none;
   }
 
-  .ledger th,
-  .ledger td {
+  .ledger > * > tr > * {
     padding-inline: 9px;
   }
 
-  .ledger .inside > td {
+  .ledger > tbody > .inside > td {
     padding: 0;
   }
 

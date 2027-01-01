@@ -118,7 +118,7 @@ export async function demo(app: INestApplicationContext, say: (line: string) => 
 
   // Three months of ordinary invoices, so that lists and reports have something to show.
   const usual: [DemoInvoice['supplier'] & { bank?: DemoInvoice['bank'] }, string, [string, string, string][], string | undefined][] = [
-    [lakeshore, log, [['Cleaning, offices and hall', '1', '1180.00']], undefined], [summit, log, [['Copy paper, case', '8', '46.90']], '6'], [bluewater, log, [['Truckload, Holland to Columbus', '2', '1575.00']], undefined],
+    [lakeshore, log, [['Cleaning, offices and hall', '1', '1180.00']], undefined], [summit, log, [['Copy paper, case', '8', '46.90']], '6'], [bluewater, log, [['Parcel delivery, week', '2', '610.00']], undefined],
     [tricounty, dis, [['Service call, electrician, hours', '6', '94.00']], '6'], [ironwood, mfg, [['Preventive maintenance, hours', '10', '145.00']], undefined], [meridian, dis, [['Packing tape, case', '20', '61.40']], undefined],
   ];
   let count = 0;

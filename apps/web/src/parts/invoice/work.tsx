@@ -44,7 +44,7 @@ export function InvoiceWork({ id, inside }: { id: string; /** Opened inside a ro
           tabs={[
             { value: 'page', label: 'Page', content: v.fileName ? <div className={s.viewer}><Viewer key={id} src={`/api/invoices/${id}/page`} name={name} height="100%" mark={placeOf(v, field)} /></div> : <p className={s.alone}>This invoice came from another system without a page.</p> },
             { value: 'details', label: 'Details', content: <Details v={v} /> },
-            { value: 'talk', label: 'Comments', count: v.comments.length, content: <Talk v={v} /> },
+            { value: 'talk', label: 'Comments', count: v.comments.length || undefined, content: <Talk v={v} /> },
             { value: 'history', label: 'History', content: <History v={v} /> },
           ]}
         />

@@ -141,7 +141,7 @@ export class ApprovalsService {
     const say = (o: { userId: string; why: string }) => ({ left: 'no longer works here', not_here: 'has no role for approving in this company', limit: 'has a lower limit', hands: 'entered or changed this invoice themselves', away: `is away until ${sayDay(people.get(o.userId)?.away?.until ?? '2000-01-01')} and has no stand-in who can decide` })[o.why as 'left'];
     const head = away ? `Nobody can approve ${v.supplierName} until ${sayDay(people.get(away.userId)!.away!.until)}.` : `Nobody can approve this invoice from ${v.supplierName}.`;
     const why = out.length ? `${out.slice(0, 4).map((o) => `${name(o.userId)} ${say(o)}`).join('. ')}.` : `The step "${step}" has nobody in it.`;
-    return { head, why, next: away ? 'Choose somebody who decides in the meantime.' : 'A finance controller changes the rule, or chooses somebody who may decide.', compare: { left: 'Approval rule', right: 'This invoice', rows: [['Step', step, showMoney(v.total!, v.currency)], ...out.slice(0, 3).map((o) => ['Approver', name(o.userId), say(o)] as [string, string, string])] as [string, string, string][] } };
+    return { head, why, next: away ? 'Choose somebody who decides in the meantime.' : 'A finance controller changes the rule, or chooses somebody who may decide.' };
   }
   private async stuck(ctx: Ctx, v: { id: string; companyId: string; state?: string }, facts: Record<string, unknown>): Promise<void> {
     const f: Finding = { kind: 'approver', key: String(facts.head), field: null, facts };

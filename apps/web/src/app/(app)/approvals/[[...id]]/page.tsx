@@ -56,6 +56,7 @@ export default function Approvals() {
         )}
       </section>
       <div className={q.right}>
+        <h1 className={q.title}>Approval</h1>
         <Link className={q.back} href="/approvals">Back to the list</Link>
         {shown ? <InvoiceWork key={shown} id={shown} /> : <p className={q.nothing}>Invoices that wait for your decision open here.</p>}
       </div>

@@ -14,6 +14,7 @@ export interface About {
   currency: string;
   /** "Dana", or "You" for the reader, or a role when nobody has it yet. */
   owner: string;
+  /** What to call the ERP at the start of a sentence. */
   erp?: string;
 }
 type F = Record<string, any>;
@@ -21,7 +22,7 @@ const list = (words: string[]) => (words.length < 2 ? (words[0] ?? '') : `${word
 const sayDay = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : 'No date');
 const short = (name: string) => name.split(/\s+/)[0] ?? name;
 
-export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner, erp = 'the ERP' }: About): Words {
+export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner, erp = 'Your ERP' }: About): Words {
   const usd = (a: string) => showMoney(a, currency);
   const each = (a: string) => showMoney(a, currency, { price: true });
   const you = owner === 'You';
@@ -80,7 +81,10 @@ export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner
     case 'approver':
       return w(String(facts.head), String(facts.why), String(facts.next), (facts.compare as Compare) ?? null);
     case 'export':
-      return w(`${erp} refused the invoice from ${supplier}.`, String(facts.message), String(facts.next ?? `${does('solve', 'solves')} it there, then ${you ? 'send' : 'sends'} the invoice again. Sending it again never posts it twice.`), (facts.compare as Compare) ?? null);
+      return w(`${erp} refused the invoice from ${supplier}.`, String(facts.message), String(facts.next ?? `${does('solve', 'solves')} it there, then ${you ? 'send' : 'sends'} the invoice again. Sending it again never posts it twice.`), inWords(facts.compare as Compare | undefined));
   }
 }
+/** Dates in facts are written for computers. */
+const inWords = (c: Compare | undefined): Compare | null => (c ? { ...c, rows: c.rows.map(([k, a, b]) => [k, sayDate(a), sayDate(b)] as [string, string, string]) } : null);
+const sayDate = (t: string) => (/^\d{4}-\d{2}-\d{2}$/.test(t) ? sayDay(t) : t);
 const showPercent2 = (v: string) => `${dec(v).toDecimalPlaces(2)}%`;

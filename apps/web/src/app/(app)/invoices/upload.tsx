@@ -13,7 +13,10 @@ export function Upload({ onClose }: { onClose: () => void }) {
   const { me, can } = useSession();
   const client = useQueryClient();
   const companies = me.companies.filter((c) => can('invoices.edit', c.id));
-  const [companyId, setCompanyId] = useState(companies[0]?.id ?? '');
+  // Somebody who works for all companies can leave it to the page.
+  const PAGE = 'page';
+  const mayLeave = companies.length > 1 && can('invoices.edit', null);
+  const [companyId, setCompanyId] = useState(mayLeave ? PAGE : companies.length === 1 ? companies[0]!.id : '');
   const [files, setFiles] = useState<FileRow[]>([]);
   const count = useRef(0);
   const change = (id: string, to: Partial<FileRow>) => setFiles((now) => now.map((f) => (f.id === id ? { ...f, ...to } : f)));
@@ -23,7 +26,8 @@ export function Upload({ onClose }: { onClose: () => void }) {
     for (const { file, id, error } of rows) {
       if (error) continue;
       const form = new FormData();
-      form.set('companyId', companyId);
+      form.set('companyId', companyId === PAGE ? companies[0]!.id : companyId);
+      if (companyId === PAGE) form.set('byPage', 'true');
       form.append('file', file, file.name);
       change(id, { progress: 50 });
       try {
@@ -38,7 +42,7 @@ export function Upload({ onClose }: { onClose: () => void }) {
   const done = files.filter((f) => f.progress === 100).length;
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()} title="Add invoices" actions={<Button look="main" onClick={onClose}>{done ? `Done, ${done} added` : 'Close'}</Button>}>
-      <Select label="For which company" value={companyId} onChange={setCompanyId} options={companies.map((c) => ({ value: c.id, label: c.name }))} />
+      <Select label="For which company" value={companyId || null} onChange={setCompanyId} options={[...(mayLeave ? [{ value: PAGE, label: 'The one that stands on the invoice' }] : []), ...companies.map((c) => ({ value: c.id, label: c.name }))]} />
       <DropArea label="Drop invoices here, or press to choose" {...RULE} endings={['pdf', 'png', 'jpg', 'tiff']} onFiles={(f) => void send(f)} disabled={!companyId} />
       <FileList files={files} onRemove={(id) => setFiles(files.filter((f) => f.id !== id))} />
     </Dialog>

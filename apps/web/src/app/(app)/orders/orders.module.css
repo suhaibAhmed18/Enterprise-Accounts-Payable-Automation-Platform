@@ -1,0 +1,34 @@
+.lines {
+  display: grid;
+  gap: 3px;
+}
+
+.lines > li {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 14px 14px 16px;
+  background: var(--paler);
+}
+
+/* Next to the boxes, not to the labels above them. */
+.lines > li > button {
+  margin-top: 30px;
+}
+
+.text {
+  grid-column: 1 / -1;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.foot p {
+  font: 900 19px/1.2 var(--head);
+}

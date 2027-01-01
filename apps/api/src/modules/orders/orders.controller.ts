@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Injectable, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { cents, dec, id, OrderBody, OrderQuery, sum } from '@apex/shared';
+import { sql } from 'kysely';
 import type { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
@@ -29,7 +30,7 @@ export class OrdersService {
     if (q.search) { const t = `%${q.search.replace(/[%_\\]/g, '\\$&')}%`; base = base.where((e) => e.or([e('o.number', 'ilike', t), e('s.name', 'ilike', t)])); }
     const [rows, count] = await Promise.all([
       base.select((e) => ['o.id', 'o.number', 'o.orderDate', 'o.currency', 'o.total', 'o.state', 'o.companyId', 'c.name as companyName', 'o.supplierId', 's.name as supplierName',
-        e.selectFrom('invoices as i').whereRef('i.orderId', '=', 'o.id').where('i.state', '<>', 'rejected').select((x) => x.fn.coalesce(x.fn.sum<string>('i.total'), x.lit(0)).as('t')).as('invoiced')]).orderBy('o.orderDate', (o) => o.desc().nullsLast()).orderBy('o.id', 'desc').limit(q.size).offset((q.page - 1) * q.size).execute(),
+        e.selectFrom('invoices as i').whereRef('i.orderId', '=', 'o.id').where('i.state', '<>', 'rejected').select(sql<string>`coalesce(sum(coalesce(i.subtotal, i.total - coalesce(i.tax, 0) - coalesce(i.freight, 0))), 0)`.as('t')).as('invoiced')]).orderBy('o.orderDate', (o) => o.desc().nullsLast()).orderBy('o.id', 'desc').limit(q.size).offset((q.page - 1) * q.size).execute(),
       base.select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow(),
     ]);
     return { rows, total: count.n, page: q.page, size: q.size };

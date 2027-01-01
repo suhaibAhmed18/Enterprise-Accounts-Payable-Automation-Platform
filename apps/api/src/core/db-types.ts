@@ -303,6 +303,7 @@ export interface Invoices {
   bankMac: Buffer | null;
   bankRouting: Buffer | null;
   branchId: string | null;
+  companyGiven: Generated<boolean>;
   companyId: string;
   currency: Generated<string>;
   departmentId: string | null;

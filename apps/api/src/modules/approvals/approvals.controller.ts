@@ -35,6 +35,9 @@ export class ApprovalsController {
   @Get('rules') @Access('rules.view') overview() {
     return this.rules.overview();
   }
+  @Get('rules/choices') @Access('rules.view') choices() {
+    return this.rules.choices();
+  }
   @Get('rules/:id') @Access('rules.view') version(@Param('id', { schema: id }) version: string) {
     return this.rules.version(version);
   }

@@ -10,6 +10,7 @@ export default function OneInvoice() {
   return (
     <div className={s.one}>
       <title>{`${data ? `${data.supplierName ?? 'Invoice'} ${data.number ?? ''}` : 'Invoice'}, Apex AP`}</title>
+      <h1 className="hidden-text">{data ? `${data.supplierName ?? 'Invoice'} ${data.number ?? ''}` : 'Invoice'}</h1>
       <div><Link className={s.back} href="/invoices">All invoices</Link></div>
       <InvoiceWork id={id} />
     </div>

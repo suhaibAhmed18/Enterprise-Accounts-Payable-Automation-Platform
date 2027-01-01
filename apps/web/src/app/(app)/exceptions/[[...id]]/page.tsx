@@ -66,6 +66,7 @@ export default function Exceptions() {
         )}
       </section>
       <div className={q.right}>
+        <h1 className={q.title}>Stuck invoice</h1>
         <Link className={q.back} href="/exceptions">Back to the list</Link>
         {shown ? <InvoiceWork key={shown} id={shown} /> : <p className={q.nothing}>Nothing is stuck. New trouble appears here by itself.</p>}
       </div>

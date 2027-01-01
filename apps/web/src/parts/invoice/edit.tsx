@@ -1,28 +1,31 @@
 'use client';
 import { cents, dec, FIELD_NAMES, type InvoiceField, showMoney, sum } from '@apex/shared';
-import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSave } from '@/lib/save';
+import { useSession } from '@/lib/session';
 import { Button, DateField, IconButton, SearchSelect, Select, TextField } from '@/ui';
 import { useChoices } from './dialogs';
 import { formOf } from './form';
+import { plain, price, tidy } from '@/lib/numbers';
+import { useSuppliers } from '../suppliers';
 import s from './invoice.module.css';
 import type { Invoice } from './types';
 
 type Form = ReturnType<typeof formOf>;
 type FormLine = Omit<Form['lines'][number], 'id'> & { id?: string; key: string };
-/** Digits as people type them, "1,250.50", into what the server reads, "1250.50". */
-const plain = (t: string) => t.replace(/[$,\s]/g, '');
-const tidy = (t: string | null) => (t === null ? '' : String(t).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
 
 /** Beside the page: every field, the ones in doubt marked, and the lines with their accounts. */
 export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /** Shows the place of a field on the page. */ onLook: (field: string) => void }) {
-  const choices = useChoices(v.companyId);
-  const suppliers = useQuery({ queryKey: ['suppliers', 'choices'], queryFn: () => api.get<{ rows: { id: string; name: string; city: string | null }[] }>('suppliers?size=200') });
+  const { me, can } = useSession();
+  const suppliers = useSuppliers();
   const [f, setF] = useState<Form>(() => formOf(v));
-  const [lines, setLines] = useState<FormLine[]>(() => formOf(v).lines.map((l) => ({ ...l, key: l.id, quantity: tidy(l.quantity), unitPrice: tidy(l.unitPrice) })));
+  const choices = useChoices(f.companyId);
+  const companies = me.companies.filter((c) => c.id === v.companyId || can('invoices.edit', c.id));
+  const [lines, setLines] = useState<FormLine[]>(() => formOf(v).lines.map((l) => ({ ...l, key: l.id, quantity: tidy(l.quantity), unitPrice: price(l.unitPrice) })));
+  /** Departments, accounts and cost centers belong to one company. */
+  const move = (companyId: string) => { set({ companyId, branchId: null, departmentId: null }); setLines((now) => now.map((l) => ({ ...l, accountId: null, costCenterId: null, orderLineId: null }))); };
   const set = (change: Partial<Form>) => setF((now) => ({ ...now, ...change }));
   const money = (field: 'subtotal' | 'freight' | 'tax' | 'total') => ({ value: f[field] ?? '', onChange: (t: string) => set({ [field]: t || null }), onBlur: () => set({ [field]: f[field] && /^-?[\d,$ ]+(\.\d+)?$/.test(f[field]) ? cents(plain(f[field])) : f[field] }) });
   const line = (key: string, change: Partial<FormLine>) => setLines((now) => now.map((l) => (l.key === key ? { ...l, ...change } : l)));
@@ -54,8 +57,9 @@ export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /*
         {v.readingProblem && <p>{v.readingProblem}</p>}
       </div>
       <div className={s.fields}>
+        {companies.length > 1 && <div className={s.wide} {...look('company')}><Select label="Company" value={f.companyId} onChange={move} options={companies.map((c) => ({ value: c.id, label: c.name }))} error={field('companyId') ?? (v.unsure.includes('company') ? `The page seems to name another company${v.found.billTo ? `: ${v.found.billTo.value}` : ''}.` : undefined)} /></div>}
         <div className={s.wide} {...look('supplier')}>
-          <SearchSelect label="Supplier" value={f.supplierId} onChange={(supplierId) => set({ supplierId })} options={(suppliers.data?.rows ?? []).map((x) => ({ value: x.id, label: x.name, note: x.city ?? undefined }))} hint={f.supplierId ? undefined : `The page says: ${v.supplierName ?? 'nothing that could be read'}`} error={field('supplierId') ?? doubt('supplier')} />
+          <SearchSelect label="Supplier" value={f.supplierId} onChange={(supplierId) => set({ supplierId })} options={suppliers.options} onSearch={suppliers.onSearch} nothing={suppliers.nothing} known={v.supplierId && v.supplierName ? [{ value: v.supplierId, label: v.supplierName }] : undefined} hint={f.supplierId ? undefined : `The page says: ${v.supplierName ?? 'nothing that could be read'}`} error={field('supplierId') ?? doubt('supplier')} />
         </div>
         <div {...look('number')}><TextField label="Invoice number" value={f.number ?? ''} onChange={(number) => set({ number })} error={field('number') ?? doubt('number')} autoComplete="off" /></div>
         <div {...look('orderNumber')}><TextField label="Order number" optional value={f.orderNumber ?? ''} onChange={(orderNumber) => set({ orderNumber })} error={field('orderNumber') ?? doubt('orderNumber')} autoComplete="off" /></div>

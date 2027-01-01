@@ -13,6 +13,8 @@ export interface Column<T> {
   end?: boolean;
   /** When there is less room, columns with a higher number leave first: 3 below a laptop, 2 on a phone. */
   leave?: 2 | 3;
+  /** Numbers and codes stay in one piece. */
+  whole?: boolean;
 }
 
 interface LedgerProps<T> {
@@ -31,7 +33,7 @@ interface LedgerProps<T> {
 
 /** The dense list: banded like a ledger printout, and a row opens where it stands. */
 export function Ledger<T>({ label, columns, rows, idOf, open, small, total, paging }: LedgerProps<T>) {
-  const place = (c: Column<T>) => cx(c.end && s.end, c.leave && s[`leave${c.leave}`]);
+  const place = (c: Column<T>) => cx(c.end && s.end, c.whole && s.whole, c.leave && s[`leave${c.leave}`]);
   const pages = paging ? Math.max(1, Math.ceil(paging.total / paging.size)) : 1;
   return (
     <div>

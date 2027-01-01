@@ -29,6 +29,24 @@ export class RulesService {
     const draft = versions.find((v) => v.state === 'draft');
     return { live: versions.find((v) => v.state === 'live') ?? null, draft: draft ? { ...draft, trouble: await this.trouble(k, draft.rules as unknown as Rule[]) } : null, old: versions.filter((v) => v.state === 'old').map(({ rules: _, ...v }) => v), groups };
   }
+  /** Everything a rule can point to, for the lists in the editor. Suppliers are looked up while somebody types, so only the ones in use are here. */
+  async choices() {
+    const k = this.work.read;
+    const list = (table: 'branches' | 'departments') => k.selectFrom(`${table} as x` as 'branches as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.name').execute();
+    const [companies, branches, departments, costCenters, accounts, people, groups, versions] = await Promise.all([
+      k.selectFrom('companies').select(['id', 'name']).where('active', '=', true).orderBy('name').execute(),
+      list('branches'),
+      list('departments'),
+      k.selectFrom('costCenters as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.code', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.code').execute(),
+      k.selectFrom('accounts as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.number', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.number').execute(),
+      k.selectFrom('users as u').select(['u.id', 'u.name', 'u.title', 'u.active']).where((e) => e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'u.id').where('g.role', 'in', ['approver', 'controller', 'lead', 'purchasing']))).orderBy('u.name').execute(),
+      this.groups(),
+      k.selectFrom('ruleVersions').select('rules').where('state', 'in', ['live', 'draft']).execute(),
+    ]);
+    const used = [...new Set(versions.flatMap((v) => (v.rules as unknown as Rule[]).flatMap((r) => r.when.flatMap((c) => (c.field === 'supplier' ? c.values : [])))))];
+    const suppliers = used.length ? await k.selectFrom('suppliers').select(['id', 'name']).where('id', 'in', used).execute() : [];
+    return { companies, branches, departments, costCenters, accounts, suppliers, people, groups };
+  }
   async version(id: string) {
     const v = await this.work.read.selectFrom('ruleVersions').selectAll().where('id', '=', id).executeTakeFirst();
     if (!v) throw notFound('This version');
@@ -92,7 +110,9 @@ export class RulesService {
   async tryOut(who: Actor, rules: Rule[]) {
     const mine = who.companies('invoices.view');
     const k = this.work.read;
-    const live = (await k.selectFrom('ruleVersions').select('rules').where('state', '=', 'live').executeTakeFirst())?.rules as unknown as Rule[] | undefined;
+    const kept = (await k.selectFrom('ruleVersions').select('rules').where('state', '=', 'live').executeTakeFirst())?.rules;
+    // The database keeps the parts of a rule in an order of its own. Read again, they can be compared.
+    const live = kept ? Rules.parse(kept) : undefined;
     const rows = (await sql<ApprovalFacts & { id: string; number: string; supplierName: string; currency: string }>`
       select i.id, i.number, s.name as supplier_name, i.currency, i.total as amount, i.company_id as company, i.branch_id as branch, i.department_id as department, i.supplier_id as supplier, i.order_id is not null as has_order,
         exists (select 1 from app.problems p where p.invoice_id = i.id and p.state = 'accepted') as accepted,

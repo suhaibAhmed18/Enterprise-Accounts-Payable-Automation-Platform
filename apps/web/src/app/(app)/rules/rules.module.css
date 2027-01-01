@@ -1,0 +1,203 @@
+.rules {
+  display: grid;
+  gap: 3px;
+}
+
+.rules > li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  background: var(--paler);
+}
+
+.number {
+  padding-top: 15px;
+  text-align: center;
+  font: 900 25px/1 var(--head);
+  background: var(--ink);
+  color: var(--white);
+}
+
+.rule {
+  display: grid;
+  gap: 5px;
+  padding: 14px 20px 18px;
+  min-width: 0;
+}
+
+.rule h2,
+.rule h3 {
+  font-size: 21px;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.steps > li {
+  padding: 8px 14px 9px;
+  background: var(--white);
+}
+
+.steps > li + li {
+  /* A step begins after the one before it. */
+  border-left: 6px solid var(--cobalt);
+}
+
+.steps b {
+  display: block;
+}
+
+.count {
+  font-weight: 500;
+  color: var(--cobalt);
+}
+
+.wrong {
+  width: fit-content;
+  padding: 7px 12px;
+  background: var(--red-tint);
+  color: var(--red);
+  font-weight: 500;
+}
+
+.odd {
+  width: fit-content;
+  padding: 7px 12px;
+  background: var(--sun);
+}
+
+.actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 0 20px 16px;
+}
+
+.since {
+  padding-top: 12px;
+  color: var(--soft);
+  max-width: 78ch;
+}
+
+.groups {
+  max-width: 900px;
+}
+
+.groups > li {
+  background: var(--paler);
+}
+
+.draft {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 30px;
+  padding: 22px 24px 26px;
+  background: var(--sun);
+}
+
+.draft > h2 {
+  font-size: 28px;
+}
+
+.draft > p {
+  max-width: 78ch;
+}
+
+.draft button:not(:first-child) {
+  background-color: transparent;
+}
+
+.add {
+  padding-top: 12px;
+}
+
+.try {
+  display: grid;
+  gap: 10px;
+  margin-top: 34px;
+  padding: 22px 24px 26px;
+  background: var(--sky);
+}
+
+.try h2 {
+  font-size: 25px;
+}
+
+.try button {
+  background-color: transparent;
+}
+
+.changed {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.save {
+  display: grid;
+  gap: 18px;
+  max-width: 680px;
+  padding-top: 30px;
+}
+
+.parts {
+  display: grid;
+  gap: 3px;
+}
+
+.parts > li {
+  display: grid;
+  gap: 12px;
+  padding: 14px 14px 16px;
+  background: var(--paler);
+}
+
+.what {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.stepHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+@media (min-width: 1100px) {
+  .rules > li:has(.actions) {
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+  }
+
+  .actions {
+    grid-column: 3;
+    align-self: start;
+    padding: 14px 14px 14px 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .what {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .what > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .rules > li {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .rule,
+  .actions {
+    padding-inline: 14px;
+  }
+}
