@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+.git
+.github
+.local
+**/.env
+**/.env.*
+deploy/backups
+apps/web/public/samples
+packages/reading/accuracy

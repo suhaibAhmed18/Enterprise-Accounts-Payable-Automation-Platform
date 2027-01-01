@@ -1,0 +1,132 @@
+# Everything that Apex AP needs, on one server. Settings are in .env next to this file. Start it with ./apex, which also makes the secrets.
+name: apex-ap
+
+x-program: &program
+  image: apex-ap-api:${APEX_VERSION:-local}
+  build: { context: .., dockerfile: deploy/Dockerfile, target: api }
+  restart: unless-stopped
+  init: false
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "10" } }
+x-settings: &settings
+  APP_URL: https://${APP_HOST:?Run ./apex setup first}
+  DATABASE_URL: postgres://apex_app:${DB_APP_PASSWORD:?}@db:5432/apex
+  MASTER_KEY: ${MASTER_KEY:?}
+  MASTER_KEY_OLD: ${MASTER_KEY_OLD:-}
+  SMTP_URL: ${SMTP_URL:?}
+  MAIL_FROM: ${MAIL_FROM:?}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+  MAX_FILE_MB: ${MAX_FILE_MB:-25}
+  ALLOW_PRIVATE_HOSTS: ${ALLOW_PRIVATE_HOSTS:-false}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+x-owner: &owner
+  DATABASE_OWNER_URL: postgres://apex_owner:${DB_OWNER_PASSWORD:?}@db:5432/apex
+
+services:
+  proxy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    environment: { APP_HOST: "${APP_HOST}", TLS: "${TLS:-auto}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./certs:/certs:ro, proxy:/data]
+    networks: [front]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
+
+  web:
+    image: apex-ap-web:${APEX_VERSION:-local}
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    restart: unless-stopped
+    environment: { API_URL: http://api:4630 }
+    networks: [front]
+    read_only: true
+    tmpfs: [/tmp, /app/apps/web/.next/cache]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    logging: *logging
+    healthcheck: { test: [CMD, node, -e, "fetch('http://127.0.0.1:4620/sign-in').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 5, start_period: 20s }
+
+  api:
+    <<: *program
+    environment: { <<: *settings, ROLE: server, PROXIES: "1" }
+    networks: [front, inside]
+    volumes: [files:/data/files]
+    mem_limit: 1g
+    healthcheck: { test: [CMD, node, -e, "fetch('http://127.0.0.1:4630/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 5, start_period: 20s }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  # Reads pages, sends mails, talks to the ERP. More of them read more pages at the same time: WORKERS in .env.
+  worker:
+    <<: *program
+    environment: { <<: *settings, ROLE: worker }
+    networks: [front, inside]
+    volumes: [files:/data/files]
+    mem_limit: 3g
+    deploy: { replicas: "${WORKERS:-1}" }
+    stop_grace_period: 60s
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  migrate:
+    <<: *program
+    restart: "no"
+    command: [node, dist/cli.js, migrate]
+    environment: { <<: *owner }
+    networks: [inside]
+    depends_on: { db: { condition: service_healthy } }
+
+  backup:
+    <<: *program
+    command: [node, dist/cli.js, backup-every-night]
+    environment: { <<: [*settings, *owner], BACKUP_DIR: /backups, BACKUP_HOURS: "${BACKUP_HOURS:-7}" }
+    networks: [front, inside]
+    volumes: [files:/data/files, "${BACKUP_FOLDER:-./backups}:/backups"]
+    mem_limit: 768m
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  db:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, "effective_cache_size=${DB_CACHE:-1536MB}", -c, work_mem=16MB, -c, maintenance_work_mem=256MB, -c, max_connections=150, -c, log_min_duration_statement=1000, -c, password_encryption=scram-sha-256]
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: --data-checksums --locale=C --encoding=UTF8
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+    volumes: [db:/var/lib/postgresql, ./db/first-start.sh:/docker-entrypoint-initdb.d/first-start.sh:ro]
+    networks: [inside]
+    shm_size: 256m
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    healthcheck: { test: [CMD-SHELL, "pg_isready -U postgres -d apex"], interval: 5s, timeout: 5s, retries: 20, start_period: 10s }
+
+  # Looks for viruses in every file. Switch it on with COMPOSE_PROFILES=clamav and CLAMAV_HOST=clamav in .env. It needs 3 GB of memory.
+  clamav:
+    image: clamav/clamav:1.5
+    profiles: [clamav]
+    restart: unless-stopped
+    networks: [front]
+    volumes: [clamav:/var/lib/clamav]
+    mem_limit: 4g
+    logging: *logging
+
+networks:
+  front: {}
+  # Nothing in here reaches the internet, and nobody outside reaches the database.
+  inside: { internal: true }
+volumes:
+  db: {}
+  files: {}
+  proxy: {}
+  clamav: {}

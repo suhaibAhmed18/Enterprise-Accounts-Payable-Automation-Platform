@@ -64,8 +64,8 @@ export function Erp() {
                   </div>
                   <Flag tone={!to ? 'off' : c.problem ? 'coral' : ready ? 'done' : 'sun'}>{!to ? 'Not connected' : c.problem ? 'Does not work' : !ready ? 'Not finished' : to.kind === 'api' ? 'Connected' : c.syncedAt ? `Fetched ${sayTime(c.syncedAt)}` : 'Fetching'}</Flag>
                   <div className="row">
-                    {ready && to.kind === 'business_central' && <Button busy={sync.busy} aria-label={`Fetch ${c.name} now`} onClick={() => void sync.save(c.id)}>Fetch now</Button>}
-                    {can('erp.edit', c.id) && <Button look="quiet" aria-label={`Change the connection of ${c.name}`} onClick={() => setCompany(c)}>{to ? 'Change' : 'Connect'}</Button>}
+                    {ready && to.kind === 'business_central' && <Button busy={sync.busy} aria-label={`Fetch now: ${c.name}`} onClick={() => void sync.save(c.id)}>Fetch now</Button>}
+                    {can('erp.edit', c.id) && <Button look="quiet" aria-label={`${to ? 'Change' : 'Connect'} ${c.name}`} onClick={() => setCompany(c)}>{to ? 'Change' : 'Connect'}</Button>}
                   </div>
                 </li>
               );

@@ -21,6 +21,9 @@ export const SettingsBody = z.object({
   version: z.number().int().optional(),
 });
 
+/** A backup runs every day. After this many hours one is missing. */
+export const LATE_HOURS = 30;
+
 @Injectable()
 export class OrgService {
   constructor(private readonly work: Work) {}
@@ -82,6 +85,12 @@ export class OrgService {
     }
   }
 
+  /** What the backup last did. Null when no backup was ever made. */
+  async backups() {
+    const last = (kind: 'backup' | 'check', good: boolean | null) => this.work.read.selectFrom('backups').select(['startedAt', 'endedAt', 'good', 'note', 'bytes']).where('kind', '=', kind).$if(good !== null, (q) => q.where('good', '=', good!)).orderBy('startedAt', 'desc').limit(1).executeTakeFirst().then((r) => r ?? null);
+    const [latest, good, check] = await Promise.all([last('backup', null), last('backup', true), last('check', null)]);
+    return { latest, good, check, late: Boolean(latest) && (!good || Date.now() - good.startedAt.getTime() > LATE_HOURS * 3_600_000) };
+  }
   async settings() {
     const { one: _, updatedAt: __, data: ___, ...rest } = await this.work.read.selectFrom('settings').selectAll().executeTakeFirstOrThrow();
     return rest;
@@ -127,6 +136,9 @@ export class OrgController {
   }
   @Get('settings') @Access('settings.edit') settings() {
     return this.org.settings();
+  }
+  @Get('settings/backups') @Access('settings.edit') backups() {
+    return this.org.backups();
   }
   @Put('settings') @Access('settings.edit', { fresh: true }) async saveSettings(@Who() who: Actor, @Body({ schema: SettingsBody }) body: z.output<typeof SettingsBody>) {
     await this.org.saveSettings(who, body);

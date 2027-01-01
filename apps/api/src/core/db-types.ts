@@ -147,6 +147,16 @@ export interface AuditMarks {
   signature: Buffer;
 }
 
+export interface Backups {
+  bytes: Int8 | null;
+  endedAt: Timestamp | null;
+  good: boolean | null;
+  id: Generated<string>;
+  kind: string;
+  note: string | null;
+  startedAt: Generated<Timestamp>;
+}
+
 export interface BankAccounts {
   account: Buffer;
   active: Generated<boolean>;
@@ -548,6 +558,7 @@ export interface DB {
   auditHead: AuditHead;
   auditLog: AuditLog;
   auditMarks: AuditMarks;
+  backups: Backups;
   bankAccounts: BankAccounts;
   bankChanges: BankChanges;
   branches: Branches;

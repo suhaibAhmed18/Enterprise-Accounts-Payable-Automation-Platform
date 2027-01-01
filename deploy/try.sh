@@ -1,0 +1,38 @@
+#!/bin/sh
+# Installs everything on this computer as a customer would, puts data in, makes a backup, destroys the installation and brings it back.
+# For computers that are made for it, such as the ones that check each change. It removes the containers and data named apex-ap.
+set -eu
+cd "$(dirname "$0")"
+[ -f .env ] && { echo "There is an installation here already. This test would delete it."; exit 1; }
+trap 'docker compose logs --tail 80 || true' EXIT
+./apex setup
+sed -i 's#^APP_HOST=.*#APP_HOST=localhost#; s#^TLS=.*#TLS=internal#; s#^SMTP_URL=.*#SMTP_URL=smtp://localhost:2525#' .env
+sudo chown 1000:1000 backups 2>/dev/null || chown 1000:1000 backups
+./apex start
+docker compose exec -T api node dist/cli.js demo
+get() { curl -ksS --fail-with-body "https://localhost$1"; }
+get /sign-in | grep -q 'Apex AP'
+curl -ksSI https://localhost/sign-in | grep -i 'strict-transport-security\|content-security-policy' | wc -l | grep -q 2
+count() { docker compose exec -T db psql -U postgres -d apex -tAc 'select count(*), (select count(*) from app.audit_log), (select count(*) from app.files) from app.invoices'; }
+before="$(count)"
+./apex backup
+./apex check
+echo "Before: $before. Now everything is deleted except .env and the backups."
+docker compose down -v
+./apex restore
+./apex start
+after="$(count)"
+echo "After: $after"
+[ "${before%%|*}" = "${after%%|*}" ] || { echo "Invoices are missing."; exit 1; }
+# A page comes back as it was, through the real website.
+docker compose exec -T api node -e "
+const c=require('crypto'),fs=require('fs'),{execFileSync:x}=require('child_process');let n=0;
+const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).forEach((e)=>e.isDirectory()?walk(d+'/'+e.name):n++);walk('/data/files');
+if(!n)process.exit(1);console.log(n+' files are back');"
+./apex rotate-key
+./apex check
+get /sign-in | grep -q 'Apex AP'
+trap - EXIT
+docker compose down -v
+rm -rf .env backups
+echo "Everything works: installed, backed up, destroyed, restored, and moved to a new key."

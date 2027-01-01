@@ -18,7 +18,7 @@ export const ConnectionBody = z.discriminatedUnion('kind', [
     name: text('a name', 80),
     tenantId: z.string().trim().min(3, 'Enter the directory (tenant) ID.').max(100).regex(/^[\w.-]+$/, 'Enter the directory (tenant) ID from Microsoft Entra.'),
     environment: text('the environment, such as Production', 60),
-    clientId: uuid,
+    clientId: z.uuid('Enter the application (client) ID from Microsoft Entra.'),
     /** Left out when it stays as it is. It is never sent back. */
     clientSecret: z.string().trim().min(8).max(500).optional(),
     apiUrl: z.string().trim().max(300).nullish().transform((v) => v || null),

@@ -1,0 +1,81 @@
+#!/bin/sh
+# Everything an administrator does with an installation.
+set -eu
+cd "$(dirname "$0")"
+
+help() {
+  cat <<'TXT'
+./apex setup            make .env with new secrets, the first time
+./apex start            build and start everything, also after changing .env
+./apex admin EMAIL NAME add an administrator and print the link for choosing a password
+./apex status           show what runs
+./apex logs [SERVICE]   follow the logs
+./apex backup           make a backup now
+./apex check            restore the newest backup into a database of its own and compare it
+./apex restore [NAME]   bring a backup back into a new, empty installation
+./apex rotate-key       move all secrets to a new MASTER_KEY
+./apex update           back up, then build and start the version that is checked out
+./apex stop             stop everything, nothing is deleted
+TXT
+}
+secret() { openssl rand -hex 24; }
+run() { docker compose run --rm --no-deps "$@"; }
+need() { [ -f .env ] || { echo "Run ./apex setup first."; exit 1; }; }
+set_line() { # name value
+  awk -v n="$1" -v v="$2" 'BEGIN{FS="="} $1==n && !d {print n "=" v; d=1; next} {print} END{if(!d) print n "=" v}' .env > .env.new && chmod 600 .env.new && mv .env.new .env
+}
+
+case "${1:-}" in
+  setup)
+    [ -f .env ] && { echo ".env is there already. Edit it, then run ./apex start."; exit 1; }
+    umask 077
+    cp .env.example .env
+    set_line MASTER_KEY "$(openssl rand -base64 32)"
+    for n in DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD; do set_line "$n" "$(secret)"; done
+    mkdir -p certs backups
+    # The program inside the container is user 1000, and it writes the backups.
+    chown 1000:1000 backups 2>/dev/null || echo "Let user 1000 write into the folder for backups: sudo chown 1000:1000 backups"
+    echo "Made .env with new secrets. Now:"
+    echo "  1. Fill in APP_HOST, SMTP_URL and MAIL_FROM in deploy/.env."
+    echo "  2. Keep a copy of MASTER_KEY in your password manager. Without it, no backup can be read."
+    echo "  3. Run ./apex start, and then ./apex admin you@company.com \"Your Name\"."
+    ;;
+  start) need; docker compose up -d --build --wait --remove-orphans ;;
+  stop) need; docker compose down ;;
+  status) need; docker compose ps -a ;;
+  logs) need; shift; docker compose logs -f --tail 200 "$@" ;;
+  admin) need; [ $# -eq 3 ] || { help; exit 1; }; run api node dist/cli.js create-admin --email "$2" --name "$3" ;;
+  backup) need; run backup node dist/cli.js backup ;;
+  check) need; run backup node dist/cli.js backup-check ;;
+  restore)
+    need
+    docker compose up -d --wait db
+    if [ -n "${2:-}" ]; then run backup node dist/cli.js restore --from "$2"; else run backup node dist/cli.js restore; fi
+    echo "Now run ./apex start."
+    ;;
+  rotate-key)
+    need
+    echo "Making a backup with the old key first."
+    run backup node dist/cli.js backup
+    docker compose stop api worker backup web
+    old="$(sed -n 's/^MASTER_KEY=//p' .env)"
+    set_line MASTER_KEY_OLD "$old"
+    set_line MASTER_KEY "$(openssl rand -base64 32)"
+    if run backup node dist/cli.js rotate-key; then
+      docker compose up -d --wait
+      echo "Keep the new MASTER_KEY in your password manager, next to the old one: backups from before today need the old one."
+    else
+      set_line MASTER_KEY "$old"; set_line MASTER_KEY_OLD ""
+      docker compose up -d --wait
+      echo "Nothing was changed. The old key is back in .env."; exit 1
+    fi
+    ;;
+  update)
+    need
+    run backup node dist/cli.js backup
+    docker compose up -d --build --wait --remove-orphans
+    docker image prune -f > /dev/null
+    docker compose ps
+    ;;
+  *) help ;;
+esac

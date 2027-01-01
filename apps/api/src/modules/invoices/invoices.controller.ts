@@ -29,8 +29,15 @@ export class InvoicesController {
     const files: { name: string; bytes: Uint8Array }[] = [];
     let companyId: string | undefined;
     let byPage = false;
+    let size = 0;
     for await (const part of req.parts()) {
-      if (part.type === 'file') files.push({ name: part.filename || 'invoice', bytes: await part.toBuffer() });
+      if (part.type === 'file') {
+        const bytes = await part.toBuffer();
+        size += bytes.length;
+        // All of it is held in memory until it is checked.
+        if (size > 100 * 1024 * 1024) throw invalid('Send at most 100 MB at a time.');
+        files.push({ name: part.filename || 'invoice', bytes });
+      }
       else if (part.fieldname === 'companyId') companyId = String(part.value);
       else if (part.fieldname === 'byPage') byPage = part.value === 'true';
     }
