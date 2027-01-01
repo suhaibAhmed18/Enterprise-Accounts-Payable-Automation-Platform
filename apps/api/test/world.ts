@@ -1,0 +1,145 @@
+import { randomBytes, randomInt } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { Grant, Role } from '@apex/shared';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import pg from 'pg';
+import { pino } from 'pino';
+import { afterAll } from 'vitest';
+import { buildApp } from '../src/app.js';
+import { type Config, readConfig } from '../src/core/config.js';
+import { Database } from '../src/core/db.js';
+import { Jobs, type QueueName } from '../src/core/jobs.js';
+import { codeAt, stepNow } from '../src/modules/auth/codes.js';
+import { hashPassword } from '../src/modules/auth/passwords.js';
+import { Worker } from '../src/worker.js';
+import { urlOf } from './setup.js';
+
+export const PASSWORD = 'green ladder river stone';
+let hashed: Promise<string>;
+
+export interface Answer<T = any> {
+  status: number;
+  body: T;
+  headers: Record<string, unknown>;
+}
+
+/** A browser of one person. Keeps the cookie. */
+export class Client {
+  cookie = '';
+  id = '';
+  name = '';
+  email = '';
+  ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+  constructor(private readonly app: NestFastifyApplication) {}
+
+  async send<T = any>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer<T>> {
+    const isForm = body instanceof Buffer;
+    const res = await this.app.inject({
+      method: method as 'GET',
+      remoteAddress: this.ip,
+      url: url.startsWith('/') ? url : `/api/${url}`,
+      payload: body as object,
+      headers: { 'x-apex': '1', origin: 'http://localhost:4620', ...(this.cookie ? { cookie: this.cookie } : {}), ...(isForm ? {} : {}), ...headers },
+    });
+    const set = res.headers['set-cookie'];
+    for (const c of Array.isArray(set) ? set : set ? [set] : []) this.cookie = c.split(';')[0]!.endsWith('=') ? '' : c.split(';')[0]!;
+    const type = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: (type.includes('json') ? res.json() : res.rawPayload) as T, headers: res.headers };
+  }
+  /** Fails the test when the answer is not a good one. */
+  async ok<T = any>(method: string, url: string, body?: unknown): Promise<T> {
+    const r = await this.send<T>(method, url, body);
+    if (r.status >= 300) throw new Error(`${method} ${url} answered ${r.status}: ${JSON.stringify(r.body)}`);
+    return r.body;
+  }
+  get = <T = any>(url: string) => this.ok<T>('GET', url);
+  post = <T = any>(url: string, body: unknown = {}) => this.ok<T>('POST', url, body);
+  put = <T = any>(url: string, body: unknown = {}) => this.ok<T>('PUT', url, body);
+  delete = <T = any>(url: string) => this.ok<T>('DELETE', url);
+}
+
+export interface World {
+  app: NestFastifyApplication;
+  config: Config;
+  db: Database['k'];
+  /** As the owner of the database, for looking at things the program may not touch. */
+  owner: pg.Client;
+  visitor(): Client;
+  person(name: string, grants: (Role | Grant)[], more?: Record<string, unknown>): Promise<Client>;
+  company(name: string, more?: Record<string, unknown>): Promise<string>;
+  /** Runs everything that waits in the background. */
+  drain(): Promise<void>;
+  mailTo(address: string): Promise<{ subject: string; body: string; link?: string }>;
+  codeFor(secret: string, ahead?: number): string;
+}
+
+export async function startWorld(env: Record<string, string> = {}): Promise<World> {
+  const name = `apex_t_${randomBytes(6).toString('hex')}`;
+  const admin = new pg.Client(urlOf('postgres', 'postgres'));
+  await admin.connect();
+  for (let i = 0; ; i += 1) {
+    // Only one copy of a template can be made at a time.
+    try { await admin.query(`create database ${name} template apex_template owner apex_owner`); break; } catch (err) { if (i > 100) throw err; await new Promise((r) => setTimeout(r, 60 + Math.random() * 100)); }
+  }
+  const config = readConfig({
+    NODE_ENV: 'test', APP_URL: 'http://localhost:4620', DATABASE_URL: urlOf('apex_app', name), DATABASE_POOL: '8', MASTER_KEY: randomBytes(32).toString('base64'),
+    FILES_DIR: mkdtempSync(path.join(tmpdir(), 'apex-')), LOG_LEVEL: 'silent', ...env,
+  });
+  const app = await buildApp(config, pino({ level: process.env.TEST_LOG ?? 'silent' }));
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  await app.get(Jobs).start(false);
+  const owner = new pg.Client(urlOf('apex_owner', name));
+  await owner.connect();
+  const db = app.get(Database).k;
+  let n = 0;
+
+  const world: World = {
+    app, config, db, owner,
+    visitor: () => new Client(app),
+    async person(fullName, grants, more = {}) {
+      hashed ??= hashPassword(PASSWORD);
+      const email = `${fullName.toLowerCase().replace(/\W+/g, '.')}.${(n += 1)}@northfield.test`;
+      const { id } = await db.insertInto('users').values({ name: fullName, email, passwordHash: await hashed, ...more }).returning('id').executeTakeFirstOrThrow();
+      if (grants.length) await db.insertInto('grants').values(grants.map((g) => ({ userId: id, ...(typeof g === 'string' ? { role: g, companyId: null } : g) }))).execute();
+      const c = new Client(app);
+      await c.post('auth/sign-in', { email, password: PASSWORD });
+      return Object.assign(c, { id, name: fullName, email });
+    },
+    async company(companyName, more = {}) {
+      const code = `C${(n += 1)}`;
+      const row = await db.insertInto('companies').values({ name: companyName, code, taxRate: '6', orderNeededAbove: '2500', ...more }).returning('id').executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async drain() {
+      const worker = app.get(Worker);
+      const { boss } = app.get(Jobs);
+      for (let round = 0; round < 50; round += 1) {
+        let did = 0;
+        for (const queue of Object.keys(worker.handlers) as QueueName[]) {
+          for (const job of await boss.fetch<object>(queue, { batchSize: 50, includeMetadata: true, ignoreStartAfter: false } as never)) {
+            did += 1;
+            try { await worker.handle(queue, job as never); await boss.complete(queue, job.id); } catch (err) { await boss.fail(queue, job.id, { message: (err as Error).message }); }
+          }
+        }
+        if (!did) return;
+      }
+      throw new Error('The background work never ends.');
+    },
+    async mailTo(address) {
+      const mail = await db.selectFrom('mails').selectAll().where('toAddress', '=', address).orderBy('createdAt', 'desc').orderBy('id', 'desc').executeTakeFirst();
+      if (!mail) throw new Error(`No mail to ${address}`);
+      return { subject: mail.subject, body: mail.body, link: /https?:\S+/.exec(mail.body)?.[0] };
+    },
+    codeFor: (secret, ahead = 0) => codeAt(secret, stepNow() + ahead),
+  };
+  afterAll(async () => {
+    await app.close();
+    await owner.end();
+    await admin.query(`drop database if exists ${name} with (force)`);
+    await admin.end();
+  });
+  return world;
+}

@@ -1,0 +1,57 @@
+import { parseArgs } from 'node:util';
+import { email } from '@apex/shared';
+import { pino } from 'pino';
+import { buildApp } from './app.js';
+import { SYSTEM } from './core/actor.js';
+import { readConfig } from './core/config.js';
+import { Jobs } from './core/jobs.js';
+import { migrate, undo } from './core/migrate.js';
+import { Work } from './core/work.js';
+import { AuthService } from './modules/auth/auth.service.js';
+
+const HELP = `Commands:
+  migrate                                    bring the database up to date
+  migrate-undo --steps 1 --yes-delete-data   undo the newest change
+  create-admin --email you@company.com --name "Your Name"   add an administrator and print the link`;
+
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { email: { type: 'string' }, name: { type: 'string' }, steps: { type: 'string', default: '1' }, 'yes-delete-data': { type: 'boolean' } } });
+const say = (line: string) => console.log(line);
+const ownerUrl = () => {
+  const url = process.env.DATABASE_OWNER_URL;
+  if (!url) throw new Error('Set DATABASE_OWNER_URL to the login that owns the database.');
+  return url;
+};
+
+async function createAdmin() {
+  const address = email.parse(values.email ?? '');
+  const name = values.name?.trim();
+  if (!name) throw new Error('Add --name "Your Name".');
+  const app = await buildApp(readConfig(), pino({ level: 'warn' }));
+  await app.init();
+  await app.get(Jobs).start(false);
+  const link = await app.get(Work).run(SYSTEM, async (ctx) => {
+    const there = await ctx.trx.selectFrom('users').select(['id', 'passwordHash']).where('email', '=', address).executeTakeFirst();
+    if (there?.passwordHash) throw new Error('Somebody with this address has joined already. Use "Forgot password" on the sign-in page.');
+    const { id } = there ?? (await ctx.trx.insertInto('users').values({ name, email: address }).returning('id').executeTakeFirstOrThrow());
+    await ctx.trx.insertInto('grants').values({ userId: id, role: 'admin', companyId: null }).onConflict((c) => c.doNothing()).execute();
+    ctx.audit({ action: 'person.added', entity: 'person', entityId: id, label: name, data: { grants: ['admin all'], from: 'command line' } });
+    return app.get(AuthService).invite(ctx, { id, email: address, name });
+  });
+  await app.close();
+  say(`\nOpen this link within seven days to choose the password:\n\n  ${link}\n`);
+}
+
+try {
+  switch (positionals[0]) {
+    case 'migrate': say(`${await migrate(ownerUrl(), say)} changes applied, the database is up to date`); break;
+    case 'migrate-undo':
+      if (!values['yes-delete-data']) throw new Error('This deletes the data in the tables that the change added. Make a backup, then add --yes-delete-data.');
+      await undo(ownerUrl(), Number(values.steps), say);
+      break;
+    case 'create-admin': await createAdmin(); break;
+    default: say(HELP); process.exitCode = positionals[0] ? 1 : 0;
+  }
+} catch (err) {
+  console.error((err as Error).message);
+  process.exitCode = 1;
+}
