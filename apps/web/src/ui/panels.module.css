@@ -193,6 +193,20 @@
   min-width: 0;
 }
 
+.full {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+/* Lies under the text and multiplies, so that the print stays as it is. */
+.mark {
+  position: absolute;
+  background: var(--tone, var(--sun));
+  box-shadow: 0 0 0 5px var(--tone, var(--sun));
+  mix-blend-mode: multiply;
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;

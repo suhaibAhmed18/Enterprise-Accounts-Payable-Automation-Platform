@@ -34,7 +34,10 @@ export const ErpCompanyBody = z.object({
   freightAccountId: uuid.nullish().transform((v) => v ?? null),
   exemptGroup: z.string().trim().max(50).nullish().transform((v) => v || null),
 });
+type Vendor = Pick<BcVendor, 'id' | 'number' | 'name' | 'email' | 'phone' | 'addressLine1' | 'addressLine2' | 'city' | 'state' | 'postalCode' | 'taxId' | 'blocked'>;
+type Order = Pick<BcOrder, 'id' | 'number' | 'orderDate' | 'vendorId' | 'currencyCode'> & { state?: 'open' | 'closed' | 'canceled'; lines: Pick<BcOrder['lines'][number], 'type' | 'sequence' | 'number' | 'description' | 'quantity' | 'unitPrice' | 'accountId' | 'invoiced'>[] };
 type Settings = { tenantId: string; environment: string; clientId: string; apiUrl: string | null; loginUrl: string | null };
+const FROM_ERP = 'Blocked in the ERP';
 const said = (err: unknown) => (err instanceof BcError ? err.message : 'Business Central could not be reached.');
 
 @Injectable()
@@ -178,7 +181,8 @@ export class ErpService {
     await flush();
   }
 
-  private async vendor(trx: Trx, companyId: string, v: BcVendor): Promise<void> {
+  /** Also used when another system sends its suppliers. */
+  async vendor(trx: Trx, companyId: string, v: Vendor): Promise<void> {
     const link = await trx.selectFrom('supplierCompanies').select('supplierId').where('companyId', '=', companyId).where('erpId', '=', v.id).executeTakeFirst();
     const taxId = /^\d{2}-?\d{7}$/.test(v.taxId.trim()) ? v.taxId.replace(/\D/g, '').replace(/^(\d{2})/, '$1-') : null;
     const key = nameKey(v.name);
@@ -193,23 +197,22 @@ export class ErpService {
     const values = { name: v.name.trim() || v.number, nameKey: key, email: clean(v.email)?.toLowerCase() ?? null, phone: clean(v.phone), street: clean([v.addressLine1, v.addressLine2].filter(Boolean).join(', ')), city: clean(v.city), state: /^[A-Za-z]{2}$/.test(v.state) ? v.state.toUpperCase() : null, zip: /^\d{5}(-\d{4})?$/.test(v.postalCode) ? v.postalCode : null };
     if (id) {
       const before = await trx.selectFrom('suppliers').select('blockedReason').where('id', '=', id).executeTakeFirstOrThrow();
-      const FROM_ERP = 'Blocked in Business Central';
       // A block that somebody set here stays. One that came from over there leaves with it.
       const blockedReason = v.blocked === 'all' ? (before.blockedReason ?? FROM_ERP) : before.blockedReason === FROM_ERP ? null : before.blockedReason;
       await trx.updateTable('suppliers').set({ ...values, blockedReason, version: sql`version + 1` }).where('id', '=', id).execute();
-    } else id = (await trx.insertInto('suppliers').values({ ...values, blockedReason: v.blocked === 'all' ? 'Blocked in Business Central' : null }).returning('id').executeTakeFirstOrThrow()).id;
+    } else id = (await trx.insertInto('suppliers').values({ ...values, blockedReason: v.blocked === 'all' ? FROM_ERP : null }).returning('id').executeTakeFirstOrThrow()).id;
     if (taxId) await trx.updateTable('suppliers').set({ taxId: this.vault.seal(taxId, `supplier-tax ${id}`), taxIdMac: this.suppliers.taxMac(taxId), taxIdLast4: taxId.slice(-4) }).where('id', '=', id).execute();
     await trx.insertInto('supplierCompanies').values({ supplierId: id, companyId, erpId: v.id, erpNumber: v.number }).onConflict((o) => o.columns(['supplierId', 'companyId']).doUpdateSet({ erpId: v.id, erpNumber: v.number })).execute();
   }
 
-  private async order(trx: Trx, companyId: string, o: BcOrder): Promise<string | null> {
+  async order(trx: Trx, companyId: string, o: Order): Promise<string | null> {
     const supplier = await trx.selectFrom('supplierCompanies').select('supplierId').where('companyId', '=', companyId).where('erpId', '=', o.vendorId).executeTakeFirst();
     const lines = o.lines.filter((l) => l.type !== 'Comment' && !dec(l.quantity).isZero());
     if (!supplier || !lines.length) return null;
     const there = await trx.selectFrom('orders').select('id').where('companyId', '=', companyId).where((e) => e.or([e('erpId', '=', o.id), e(e.fn<string>('upper', ['number']), '=', o.number.toUpperCase())])).executeTakeFirst();
     const accounts = new Map((await trx.selectFrom('accounts').select(['id', 'erpId']).where('companyId', '=', companyId).where('erpId', 'in', [...new Set(lines.flatMap((l) => l.accountId ?? [])), '-']).execute()).map((a) => [a.erpId, a.id]));
     return (await this.orders.write(trx, there?.id ?? null, {
-      companyId, supplierId: supplier.supplierId, number: o.number, orderDate: o.orderDate, currency: o.currencyCode || 'USD', state: 'open', buyerId: null, erpId: o.id,
+      companyId, supplierId: supplier.supplierId, number: o.number, orderDate: o.orderDate, currency: o.currencyCode || 'USD', state: o.state ?? 'open', buyerId: null, erpId: o.id,
       lines: lines.map((l) => ({ lineNo: l.sequence, itemNumber: l.number || null, description: l.description || 'No description', quantity: l.quantity, unitPrice: l.unitPrice, accountId: l.accountId ? (accounts.get(l.accountId) ?? null) : null, erpInvoiced: l.invoiced })),
     })).id;
   }

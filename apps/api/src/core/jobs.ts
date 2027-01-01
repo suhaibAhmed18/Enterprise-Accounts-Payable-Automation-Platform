@@ -13,6 +13,8 @@ export const QUEUES = {
   post: { retryLimit: 12, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
   /** Fetches suppliers, accounts and orders of one company. Without a company: starts it for all of them. */
   sync: { retryLimit: 3, retryDelay: 120, retryBackoff: true, expireInSeconds: 3600 },
+  /** Fetches new mail from the mailboxes for invoices. */
+  collect: { retryLimit: 1, retryDelay: 60, expireInSeconds: 1800 },
   /** Every hour: people come back, leave, and orders arrive. */
   recheck: { retryLimit: 1, retryDelay: 60, expireInSeconds: 900 },
   /** Every morning: one mail for each person who has something waiting. */
@@ -24,6 +26,7 @@ export type QueueName = keyof typeof QUEUES;
 export const SCHEDULES: { queue: QueueName; cron: string }[] = [
   { queue: 'tidy', cron: '17 3 * * *' },
   { queue: 'sync', cron: '*/15 * * * *' },
+  { queue: 'collect', cron: '*/5 * * * *' },
   { queue: 'recheck', cron: '7 * * * *' },
   { queue: 'digest', cron: '30 11 * * 1-5' },
 ];

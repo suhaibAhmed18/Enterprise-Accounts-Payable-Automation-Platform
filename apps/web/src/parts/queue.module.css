@@ -1,0 +1,160 @@
+/* A list on the left, the work on the right. On a small screen they are two pages. */
+.desk {
+  display: grid;
+}
+
+.list {
+  min-width: 0;
+  background: var(--white);
+}
+
+.head {
+  padding: 26px 20px 14px;
+}
+
+.head h1 {
+  font-size: 31px;
+}
+
+.head > p {
+  color: var(--soft);
+}
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  background: var(--pale);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.group:hover {
+  background: #c5d1ff;
+}
+
+.group[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.square {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--tone, var(--white));
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 1px 12px;
+  align-items: baseline;
+  padding: 12px 20px 13px;
+  text-decoration: none;
+}
+
+.item > .square {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.item b {
+  font-weight: 700;
+}
+
+.item small {
+  font-size: 14.5px;
+}
+
+.item > :nth-child(3),
+.item > :nth-child(5) {
+  text-align: right;
+}
+
+.item:hover {
+  background: var(--paler);
+}
+
+.item[aria-current] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.item:focus-visible {
+  outline-offset: -5px;
+}
+
+.item[aria-current]:focus-visible {
+  outline-color: var(--white);
+}
+
+.note {
+  padding: 8px 20px 26px;
+  color: var(--soft);
+}
+
+.back {
+  display: inline-block;
+  padding: 14px 20px;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.nothing {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .desk {
+    grid-template-columns: 340px minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .list,
+  .right {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .right {
+    min-width: 0;
+    background: var(--pale);
+  }
+
+  .back {
+    display: none;
+  }
+
+  .nothing {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    height: 100%;
+    padding: 40px;
+    text-align: center;
+    color: var(--soft);
+  }
+}
+
+@media (min-width: 1100px) {
+  .right {
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 999px) {
+  .desk[data-open='true'] > .list,
+  .desk[data-open='false'] > .right {
+    display: none;
+  }
+}

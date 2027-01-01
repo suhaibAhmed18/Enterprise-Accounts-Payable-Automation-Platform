@@ -7,6 +7,7 @@ import { Actor } from './actor.js';
 import type { Config } from './config.js';
 import { sha256 } from './crypto.js';
 import { Database } from './db.js';
+import { KeyActor, type Scope } from './key-actor.js';
 import { forbidden, Problem, signInFirst } from './problem.js';
 import { CONFIG } from './tokens.js';
 
@@ -29,6 +30,11 @@ export class AccessGuard implements CanActivate {
     const rule = this.reflector.getAllAndOverride<AccessRule | undefined>(ACCESS, [context.getHandler(), context.getClass()]);
     if (!rule) throw new Error(`No access rule on ${context.getClass().name}.${context.getHandler().name}`);
     const req = context.switchToHttp().getRequest<Req>();
+    // No cookie is looked at here, so no other website can use one.
+    if (rule.need === 'key') {
+      req.actor = await this.key(req, rule.scope);
+      return true;
+    }
 
     // Other websites can make a browser send our cookie, but not this header, and not our origin.
     if (!SAFE.has(req.method)) {
@@ -50,6 +56,15 @@ export class AccessGuard implements CanActivate {
     if (rule.fresh && Date.now() - found.actor.session!.confirmedAt.getTime() > FRESH_MINUTES * 60_000)
       throw new Problem(403, 'confirm', 'Confirm that it is you to continue.');
     return true;
+  }
+
+  private async key(req: Req, scope: Scope | undefined): Promise<KeyActor> {
+    const token = /^Bearer (apex_[\w-]{20,100})$/.exec(req.headers.authorization ?? '')?.[1];
+    const row = token && (await this.db.k.selectFrom('apiKeys').selectAll().where('keyHash', '=', sha256(token)).executeTakeFirst());
+    if (!row || row.revokedAt || (row.expiresAt && row.expiresAt < new Date())) throw new Problem(401, 'key', 'Send a valid key, as "Authorization: Bearer apex_...". A key can be expired or withdrawn.');
+    if (!scope || !row.scopes.includes(scope)) throw new Problem(403, 'scope', `This key may not do this. It needs "${scope}".`);
+    if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) await this.db.k.updateTable('apiKeys').set({ lastUsedAt: new Date() }).where('id', '=', row.id).execute();
+    return new KeyActor(row.id, row.name, row.scopes as Scope[], row.companyIds, req.ip);
   }
 
   private async session(req: Req): Promise<{ actor: Actor; mustSetUpCodes: boolean } | null> {

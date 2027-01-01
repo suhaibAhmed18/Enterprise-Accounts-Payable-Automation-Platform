@@ -37,6 +37,11 @@ import { OrdersController, OrdersService } from './modules/orders/orders.control
 import { ChoicesController } from './modules/org/choices.controller.js';
 import { SuppliersController } from './modules/suppliers/suppliers.controller.js';
 import { SuppliersService } from './modules/suppliers/suppliers.service.js';
+import { MailboxesController, MailboxesService } from './modules/mailboxes/mailboxes.js';
+import { MailSource } from './modules/mailboxes/source.js';
+import { KeysController, KeysService } from './modules/public/keys.js';
+import { PublicApi, PublicController } from './modules/public/v1.js';
+import { ReportsController, ReportsService } from './modules/reports/reports.js';
 import { Worker } from './worker.js';
 
 const CORE = [Database, Jobs, Work, Mailer, { provide: Vault, useFactory: (c: Config) => new Vault(c), inject: [CONFIG] }];
@@ -44,6 +49,7 @@ const CORE = [Database, Jobs, Work, Mailer, { provide: Vault, useFactory: (c: Co
 /** What tests and other installations put in place of ours. */
 export interface Parts {
   reader?: Reader;
+  mail?: Pick<MailSource, 'test' | 'read'>;
 }
 
 @Global()
@@ -52,7 +58,7 @@ export class AppModule {
   static with(config: Config, log: Log, parts: Parts = {}): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController, ErpController],
+      controllers: [HealthController, AuthController, OrgController, ChoicesController, PeopleController, AuditController, SuppliersController, OrdersController, InvoicesController, ApprovalsController, ErpController, MailboxesController, ReportsController, KeysController, PublicController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOG, useValue: log },
@@ -76,6 +82,11 @@ export class AppModule {
         Reach,
         ErpService,
         PostingService,
+        parts.mail ? { provide: MailSource, useValue: parts.mail } : MailSource,
+        MailboxesService,
+        ReportsService,
+        KeysService,
+        PublicApi,
         { provide: READER, useValue: parts.reader ?? localReader },
         Worker,
         { provide: APP_GUARD, useClass: AccessGuard },

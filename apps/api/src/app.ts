@@ -10,9 +10,10 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, type Parts } from './app.module.js';
-import { ACCESS } from './core/access.js';
+import { ACCESS, type AccessRule } from './core/access.js';
 import type { Config } from './core/config.js';
 import type { Log } from './core/tokens.js';
+import { PublicApi } from './modules/public/v1.js';
 
 /** Addresses where somebody could try out passwords, codes or links. They have a counter of their own. */
 const GUESSABLE = /^\/api\/auth\/(sign-in|code|forgot-password|new-password|link|confirm)\b(?!s)/;
@@ -49,27 +50,36 @@ export async function buildApp(config: Config, log: Log, parts: Parts = {}): Pro
   });
 
   mustHaveRules(app);
+  app.get(PublicApi).description = describe(app);
   app.enableShutdownHooks();
   return app;
 }
 
+export interface Route { method: string; path: string; rule?: AccessRule; name: string }
+/** Every address, and who may call it. */
+export function routesOf(app: NestFastifyApplication): Route[] {
+  const reflector = app.get(Reflector);
+  return controllersOf(app).flatMap(({ metatype }) =>
+    Object.getOwnPropertyNames(metatype.prototype).flatMap((name) => {
+      const fn = metatype.prototype[name];
+      if (typeof fn !== 'function' || Reflect.getMetadata(METHOD_METADATA, fn) === undefined) return [];
+      const path = [Reflect.getMetadata(PATH_METADATA, metatype), Reflect.getMetadata(PATH_METADATA, fn)].filter((p) => p && p !== '/').join('/');
+      return [{ method: RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn)]!, path, rule: reflector.getAllAndOverride<AccessRule | undefined>(ACCESS, [fn, metatype]), name: `${metatype.name}.${name}` }];
+    }),
+  );
+}
 /** An address that somebody forgot to protect stops the server instead of staying open. */
 function mustHaveRules(app: NestFastifyApplication): void {
-  const reflector = app.get(Reflector);
-  const open: string[] = [];
-  for (const { metatype } of controllersOf(app)) {
-    for (const name of Object.getOwnPropertyNames(metatype.prototype)) {
-      const fn = metatype.prototype[name];
-      if (typeof fn !== 'function' || Reflect.getMetadata(METHOD_METADATA, fn) === undefined) continue;
-      if (!reflector.getAllAndOverride(ACCESS, [fn, metatype])) open.push(`${metatype.name}.${name} (${Reflect.getMetadata(PATH_METADATA, fn)})`);
-    }
-  }
-  if (open.length) throw new Error(`These addresses do not say who may call them: ${open.join(', ')}`);
+  const open = routesOf(app).filter((r) => !r.rule);
+  if (open.length) throw new Error(`These addresses do not say who may call them: ${open.map((r) => `${r.name} (${r.path})`).join(', ')}`);
 }
 const controllersOf = (app: NestFastifyApplication): { metatype: any }[] => [...(app.get(ModulesContainer) as ModulesContainer).values()].flatMap((m) => [...m.controllers.values()]);
 
-export const describe = (app: NestFastifyApplication): OpenAPIObject =>
-  SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Apex AP').setVersion('1').build());
+/** The description of the public API, for the people who connect other systems. The addresses of the website stay out of it. */
+export function describe(app: NestFastifyApplication): OpenAPIObject {
+  const all = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Apex AP').setVersion('1').setDescription('Connects Apex AP with other systems. Make a key under Connections, and send it as "Authorization: Bearer apex_...".').addBearerAuth().build());
+  return { ...all, paths: Object.fromEntries(Object.entries(all.paths).filter(([path]) => path.startsWith('/api/v1/'))) };
+}
 
 /** Nest's own messages go the same way as ours. */
 const nestLog = (log: Log): LoggerService => {

@@ -20,11 +20,14 @@ interface ViewerProps {
   src: string;
   /** What the document is, for the download and for screen readers. */
   name: string;
-  height?: number;
+  /** Pixels, or '100%' to fill the panel around it. */
+  height?: number | string;
+  /** The place that matters, as parts of the page. It is marked, and its page opens first. */
+  mark?: { page: number; x: number; y: number; w: number; h: number } | null;
 }
 
 /** Shows a PDF with our own buttons instead of the viewer of the browser. */
-export function Viewer({ src, name, height = 620 }: ViewerProps) {
+export function Viewer({ src, name, height = 620, mark }: ViewerProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy>();
   const [failed, setFailed] = useState<string>();
   const [page, setPage] = useState(1);
@@ -46,19 +49,26 @@ export function Viewer({ src, name, height = 620 }: ViewerProps) {
         if (gone) return;
         setFailed(undefined);
         setDoc(loaded);
-        setPage(1);
+        setPage(Math.min(mark?.page ?? 1, loaded.numPages));
       })
       .catch(() => !gone && setFailed(src));
     return () => {
       gone = true;
       close?.();
     };
+    // Another place on the same document must not load it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, attempt]);
+  const [marked, setMarked] = useState(mark);
+  if (mark !== marked) {
+    setMarked(mark);
+    if (mark && doc) setPage(Math.min(mark.page, doc.numPages));
+  }
 
   const at = ZOOMS.indexOf(zoom);
   const pages = doc?.numPages ?? 0;
   return (
-    <section className={p.viewer} aria-label={name}>
+    <section className={height === '100%' ? `${p.viewer} ${p.full}` : p.viewer} aria-label={name}>
       <div className={p.tools} role="toolbar" aria-label="Document">
         <Tool label="Page before" icon={<ChevronLeft size={22} />} disabled={page <= 1} onClick={() => setPage(page - 1)} />
         <span className={p.count} role="status">
@@ -86,7 +96,7 @@ export function Viewer({ src, name, height = 620 }: ViewerProps) {
             </Button>
           </div>
         ) : doc ? (
-          <Page key={`${page} ${turn}`} doc={doc} number={page} zoom={zoom} turn={turn} />
+          <Page key={`${page} ${turn}`} doc={doc} number={page} zoom={zoom} turn={turn} mark={mark && mark.page === page && turn === 0 ? mark : null} />
         ) : (
           <p className={p.viewerNote} role="status">
             Opening the document
@@ -105,7 +115,7 @@ const Tool = ({ label, icon, disabled, onClick }: { label: string; icon: React.R
   </Tip>
 );
 
-function Page({ doc, number, zoom, turn }: { doc: PDFDocumentProxy; number: number; zoom: number; turn: number }) {
+function Page({ doc, number, zoom, turn, mark }: { doc: PDFDocumentProxy; number: number; zoom: number; turn: number; mark: ViewerProps['mark'] }) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const words = useRef<HTMLDivElement>(null);
@@ -159,6 +169,7 @@ function Page({ doc, number, zoom, turn }: { doc: PDFDocumentProxy; number: numb
       <div ref={frame} />
       <div className={p.page}>
         <canvas ref={canvas} aria-hidden="true" />
+        {mark && <span className={p.mark} style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%`, width: `${mark.w * 100}%`, height: `${mark.h * 100}%` }} />}
         <div ref={words} className={p.words} />
       </div>
     </div>

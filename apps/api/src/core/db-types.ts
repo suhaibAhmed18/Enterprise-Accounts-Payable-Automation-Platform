@@ -45,6 +45,28 @@ export interface Accounts {
   number: string;
 }
 
+export interface ApiAnswers {
+  answer: Json;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string;
+  keyId: string;
+  requestHash: Buffer;
+}
+
+export interface ApiKeys {
+  companyIds: string[] | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  expiresAt: Timestamp | null;
+  id: Generated<string>;
+  keyHash: Buffer;
+  lastUsedAt: Timestamp | null;
+  name: string;
+  prefix: string;
+  revokedAt: Timestamp | null;
+  scopes: string[];
+}
+
 export interface Approvals {
   endedAt: Timestamp | null;
   fingerprint: string;
@@ -514,6 +536,8 @@ export interface Users {
 export interface DB {
   absences: Absences;
   accounts: Accounts;
+  apiAnswers: ApiAnswers;
+  apiKeys: ApiKeys;
   approvals: Approvals;
   approvalSteps: ApprovalSteps;
   approvalTasks: ApprovalTasks;

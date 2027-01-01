@@ -2,6 +2,7 @@ import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestj
 import type { Permission } from '@apex/shared';
 import type { FastifyRequest } from 'fastify';
 import type { Actor } from './actor.js';
+import type { Scope } from './key-actor.js';
 
 export type Need =
   /** No sign-in needed. */
@@ -10,6 +11,8 @@ export type Need =
   | 'half'
   /** Any person who is signed in. */
   | 'person'
+  /** Another system with a key. People and their browsers cannot use these addresses. */
+  | 'key'
   | Permission;
 export interface AccessRule {
   need: Need;
@@ -17,6 +20,8 @@ export interface AccessRule {
   fresh?: boolean;
   /** Stays open while somebody still has to set up their codes. */
   beforeCodes?: boolean;
+  /** What the key has to allow. */
+  scope?: Scope;
 }
 export const ACCESS = Symbol('access');
 

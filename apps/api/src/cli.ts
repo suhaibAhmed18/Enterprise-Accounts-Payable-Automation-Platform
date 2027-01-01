@@ -7,11 +7,13 @@ import { readConfig } from './core/config.js';
 import { Jobs } from './core/jobs.js';
 import { migrate, undo } from './core/migrate.js';
 import { Work } from './core/work.js';
+import { demo } from './demo/demo.js';
 import { AuthService } from './modules/auth/auth.service.js';
 
 const HELP = `Commands:
   migrate                                    bring the database up to date
   migrate-undo --steps 1 --yes-delete-data   undo the newest change
+  demo                                       fill an empty installation with invented data to show the product
   create-admin --email you@company.com --name "Your Name"   add an administrator and print the link`;
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { email: { type: 'string' }, name: { type: 'string' }, steps: { type: 'string', default: '1' }, 'yes-delete-data': { type: 'boolean' } } });
@@ -49,6 +51,13 @@ try {
       await undo(ownerUrl(), Number(values.steps), say);
       break;
     case 'create-admin': await createAdmin(); break;
+    case 'demo': {
+      const app = await buildApp(readConfig(), pino({ level: 'warn' }));
+      await app.init();
+      await app.get(Jobs).start(false);
+      await demo(app, say).finally(() => app.close());
+      break;
+    }
     default: say(HELP); process.exitCode = positionals[0] ? 1 : 0;
   }
 } catch (err) {

@@ -6,7 +6,8 @@ import type { Actor } from '../../core/actor.js';
 import type { Config } from '../../core/config.js';
 import { Vault } from '../../core/crypto.js';
 import type { Trx } from '../../core/db.js';
-import { FileStore } from '../../core/files.js';
+import { FileStore, type FileType } from '../../core/files.js';
+import { asPdf } from '../../core/page.js';
 import { changedMeanwhile, conflict, forbidden, invalid, notFound, wrong } from '../../core/problem.js';
 import { CONFIG } from '../../core/tokens.js';
 import { changes, type Ctx, Work } from '../../core/work.js';
@@ -182,6 +183,11 @@ export class InvoicesService {
     if (!row) throw notFound('This file');
     who.see('invoices.view', row.companyId, 'This file');
     return { ...row, body: await this.files.stream(row.place) };
+  }
+  async page(who: Actor, id: string): Promise<Uint8Array> {
+    const { place, type, body } = await this.file(who, id);
+    if ('destroy' in body) body.destroy();
+    return asPdf(await this.files.get(place), type as FileType);
   }
 
   // ------------------------------------------------ changing
