@@ -1,4 +1,4 @@
-import { rowsOf, type PageRows, type Row } from '../layout/rows.js';
+import { overlap, rowsOf, type PageRows, type Row } from '../layout/rows.js';
 import type { PageTokens, Token } from '../layout/tokens.js';
 import type { Role } from './roles.js';
 import { labelsIn, stackedLabels, type Label } from './labels.js';
@@ -40,18 +40,18 @@ export function contextOf(tokens: PageTokens[], recognized: boolean, ourNames: s
         found.push(label);
       }
     }
-    labelsOf.set(row, found.filter((label) => !insideValue(label, found)));
+    const above = before ? labelsOf.get(before)! : [];
+    labelsOf.set(row, found.filter((label) => !insideValue(label, [...found, ...above])));
   });
   const sizes = rows.flatMap((row) => row.tokens.map((t) => t.size)).sort((a, b) => a - b);
   return { pages, rows, labels: [...labelsOf.values()].flat(), labelsOf, recognized, ourNames, size: sizes[sizes.length >> 1] ?? 10, taught: new Map() };
 }
 
-/** "Cust order no   JOB 2687": a word like a label that belongs to the value of another one. */
-function insideValue(label: Label, all: Label[]): boolean {
+/** "Cust order no   JOB 2687": a word like a label that belongs to the value of the label beside or above it. */
+function insideValue(label: Label, around: Label[]): boolean {
   const { tokens, row, index } = label.cell;
-  if (label.from !== 0 || tokens.length !== 2 || !/^[A-Z]{2,5}$/.test(tokens[0]!.text) || !/\d/.test(tokens[1]!.text)) return false;
-  const before = row.cells[index - 1];
-  return all.some((other) => other.cell === before && (other.kind === 'orderNumber' || other.kind === 'number') && other.strength >= 0.9 && other.to === before.tokens.length);
+  if (label.from !== 0 || tokens.length < 2 || tokens.length > 4 || !/^[A-Z]{2,5}$/.test(tokens[0]!.text) || !tokens.slice(1).every((t) => /\d/.test(t.text))) return false;
+  return around.some((other) => (other.kind === 'orderNumber' || other.kind === 'number') && other.strength >= 0.9 && other.to === other.cell.tokens.length && (other.cell.row === row ? other.cell.index === index - 1 : overlap(other.cell, label.cell) > 0.5));
 }
 
 /** The least sure word decides how sure a value is. */

@@ -20,7 +20,8 @@ const NUMBER = /^(\d{1,3}(?:,\d{3})+|\d+)?(?:\.(\d{1,6}))?$/;
  * Gives null for anything that is not clearly a number.
  */
 export function parseAmount(source: string): Amount | null {
-  let text = source.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, ' ');
+  // A star behind an amount points to a note.
+  let text = source.trim().replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, ' ').replace(/(?<=\d)\*+$/, '');
   let negative = false;
   let money = false;
   const take = (pattern: RegExp) => {

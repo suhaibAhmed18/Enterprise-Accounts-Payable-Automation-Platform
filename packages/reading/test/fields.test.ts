@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findFields, type FindOptions } from '../src/fields/find.js';
-import { lengthOf, type PageTokens, type Token } from '../src/layout/tokens.js';
+import { page, type Text } from './page.js';
 
-type Text = [x: number, y: number, text: string, size?: number];
-
-/** A page from pieces of text at some places, in points. */
-function page(texts: Text[], number = 1): PageTokens {
-  const tokens: Token[] = texts.flatMap(([x, y, text, size = 9]) => {
-    let at = x;
-    return text.split(' ').map((word) => {
-      const wide = lengthOf(word) * size;
-      const token: Token = { text: word, page: number, x: at, right: at + wide, base: y, size, confidence: 1, box: { page: number, x: at / 612, y: (y - size * 0.8) / 792, w: wide / 612, h: size / 792 } };
-      at += wide + size * 0.28;
-      return token;
-    });
-  });
-  return { page: number, width: 612, height: 792, tokens };
-}
 const find = (texts: Text[], options: Partial<FindOptions> = {}) => findFields([page(texts)], { recognized: false, ...options });
 
 const HEAD: Text[] = [[40, 50, 'Acme Supply Co.', 15], [40, 64, '12 Mill Street'], [40, 76, 'Dayton, OH 45402']];

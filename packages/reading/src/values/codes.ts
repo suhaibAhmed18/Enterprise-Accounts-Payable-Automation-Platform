@@ -1,3 +1,5 @@
+import { parseDate } from './date.js';
+
 /** The checksum every US bank routing number carries. */
 export function isRoutingNumber(digits: string): boolean {
   if (!/^\d{9}$/.test(digits) || digits === '000000000') return false;
@@ -36,11 +38,13 @@ export function siteName(text: string): string | null {
 
 /** Invoice and order numbers: short, with at least one digit, and not a date, an amount or a phone number. */
 export function looksLikeCode(text: string): boolean {
-  if (!/^[#A-Za-z0-9][A-Za-z0-9#/_.\\-]{0,29}$/.test(text) || !/\d/.test(text)) return false;
-  if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(text)) return false;
+  if (!/^[#A-Za-z0-9][A-Za-z0-9#/_.&\\-]{0,29}$/.test(text) || !/\d/.test(text)) return false;
+  if (parseDate(text)) return false;
   if (/^\d+\.\d{2}$/.test(text)) return false;
-  return !/^\(?\d{3}\)?[.-]\d{3}[.-]\d{4}$/.test(text);
+  return !isPhoneLike(text);
 }
+
+export const isPhoneLike = (text: string) => /^\(?\d{3}\)?[.-]\d{3}[.-]\d{4}$/.test(text);
 
 /** AB-10442 becomes AA-99999, so the next number of the same supplier can be told from other numbers. */
 export const shapeOf = (text: string) => text.replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/\d/g, '9');

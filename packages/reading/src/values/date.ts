@@ -26,6 +26,8 @@ export function parseDate(source: string): FoundDate | null {
   let m = /^(\d{1,2}) ?([/.-]) ?(\d{1,2}) ?\2 ?(\d{4}|\d{2})$/.exec(text);
   if (m) {
     const [first, second, year] = [Number(m[1]), Number(m[3]), Number(m[4])];
+    // 10-24-0017 is a number and no date.
+    if (m[4]!.length === 4 && year < 1900) return null;
     return first > 12 && second <= 12 ? build(year, second, first, false) : build(year, first, second);
   }
   m = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(text);

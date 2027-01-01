@@ -2,7 +2,7 @@ import type { Cell, Row } from '../layout/rows.js';
 import { unite, type Token } from '../layout/tokens.js';
 import type { FieldHint, FieldName, Found } from '../types.js';
 import { dateAtStart } from '../values/date.js';
-import { looksLikeCode, parseTaxId } from '../values/codes.js';
+import { isPhoneLike, looksLikeCode, parseTaxId } from '../values/codes.js';
 import { sureness, type Context } from './context.js';
 import type { Kind, Label } from './labels.js';
 
@@ -46,7 +46,7 @@ export const readCode: Reader = (tokens) => {
   const used: Token[] = [];
   for (const token of tokens.slice(start)) {
     // Scans turn the S of "S2556662" into a dollar sign.
-    const text = token.text.replace(/[,;:.]+$/, '').replace(/^\$(?=\d{5,}(?:\.\d{3,})?$)/, 'S');
+    const text = token.text.replace(/[,;:.*]+$/, '').replace(/^\$(?=\d{5,}(?:\.\d{3,})?$)/, 'S');
     const before = used.at(-1);
     if (before && (token.x - before.right > token.size * 0.8 || used.length === 3)) break;
     if (looksLikeCode(text)) used.push(text.startsWith('S') && token.text.startsWith('$') ? { ...token, text, confidence: Math.min(token.confidence, 0.5) } : token);
@@ -56,7 +56,7 @@ export const readCode: Reader = (tokens) => {
   }
   if (!used.some((t) => /\d/.test(t.text))) return null;
   const words = used.map((t) => t.text);
-  const value = words.join(' ').replace(/^#\s*/, '').replace(/[,;:.]+$/, '');
+  const value = words.join(' ').replace(/^#\s*/, '').replace(/[,;:.*]+$/, '');
   if (dateAtStart(words) || dateAtStart(tokens.slice(start).map((t) => t.text))) return null;
   return { value, tokens: used, quality: (used.length === 1 ? 1 : 0.8) * (value.length < 3 ? 0.7 : 1) };
 };
@@ -131,7 +131,9 @@ export function candidatesFor(context: Context, kind: Kind, read: Reader, skip: 
   for (const label of context.labels) {
     if (label.kind !== kind) continue;
     for (const spot of spotsOf(context, label)) {
-      const value = read(spot.tokens);
+      const first = spot.tokens[0]!;
+      // Right behind "Invoice number" even 100-234-5678 is no phone number.
+      const value = read(spot.tokens) ?? (read === readCode && label.strength > 0.95 && isPhoneLike(first.text) ? { value: first.text, tokens: [first], quality: 0.88 } : null);
       if (!value) continue;
       let score = label.strength * spot.factor * value.quality;
       if (spot.side === 'below' && ownedByAnother(context, label, value.tokens[0]!)) score *= 0.35;

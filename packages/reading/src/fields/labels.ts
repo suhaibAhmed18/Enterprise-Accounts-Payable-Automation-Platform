@@ -35,7 +35,7 @@ export interface Label {
   right: number;
 }
 
-const N = '(?: ?(?:number|numbers|num|nbr|no|#|id|code))';
+const N = '(?: ?(?:number|numbers|num|nbr|nr|no|#|id|code))';
 
 const PATTERNS: [Kind, number, string][] = [
   // Numbers that look like invoice numbers and are not.
@@ -45,25 +45,25 @@ const PATTERNS: [Kind, number, string][] = [
   ['other', 1, 'date (?:ordered|shipped|delivered|received|printed|paid|required|entered|completed|of service|of order|of delivery|of shipment|of supply|requested)'],
   ['other', 1, `(?:payment )?terms|payment method|payment type|ship via|shipped via|via|carrier|fob|f o b|salesperson|sales person|sales rep|salesman|slsmn|slsm|rep|representative|account manager|ordered by|order by|entered by|taken by|clerk|buyer|requested by|technician|tech|prepared by|approved by|contact|attention|attn|job|job name|project|project name|matter|re|regarding|subject|period|billing period|service period|service dates?|dates? of service|page|pages|pg|page${N}|time|weight|pieces|pallets|cartons|class|department|dept|driver|truck|trailer|route|zone|warehouse|whse|branch|notes?|comments?|memo|remarks|special instructions|instructions|freight terms|incoterms|customer reference|customer ref|your reference|your ref|your ref${N}|reference|ref|reference${N}|ref${N}|our reference|our ref|website|web|url|hours|office hours|po box|p o box|box|previous invoice|late fee|finance charge|swift|swift code|bic|iban|check|lockbox|attn${N}|dept${N}|pin|security code|access code|auth${N}|invoices|work order|wo|ticket|sales order|tracking|bol|quote|quotation|estimate|contract|packing slip|delivery ticket|serial|model|make|year|vin|license|lic${N}?|duns|meter|usage|multiplier|tax exempt${N}?|exempt${N}?|resale${N}?|tax exemption${N}?|sales tax license${N}?|sales tax permit${N}?|state tax id|state id`],
 
-  ['number', 0.98, `(?:tax |sales |freight |our |this |commercial |service |progress |rental )?(?:invoice|inv|bill|freight bill|credit memo|credit note|credit|debit memo|cr memo|memo|billing|credit invoice)(?: ref| reference| doc| document)?${N}`],
+  ['number', 0.98, `(?:tax |sales |freight |our |this |commercial |service |progress |rental )?(?:invoice|inv|bill|freight bill|credit memo|credit note|credit|debit memo|cr memo|memo|billing|credit invoice|invoice ?/ ?bill|invoice (?:&|and|/) (?:ref|reference|order))(?: ref| reference| doc| document)?${N}|(?:invoice|inv|bill) (?:ref|reference)`],
   ['number', 0.85, `(?:document|doc|receipt|statement)${N}`],
   ['number', 0.6, 'number|num|nbr|no|#'],
   ['title', 0.7, '(?:tax |sales |freight |commercial |service |original |final |progress |rental |customer |proforma )?invoice|inv|bill|billing invoice|invoice/bill'],
   ['creditTitle', 0.7, 'credit memo|credit note|credit memorandum|credit invoice|cr memo|credit'],
 
-  ['date', 0.98, '(?:invoice|inv|bill|billing|issue|issued|document|doc|credit|credit memo|credit note|memo|tax)(?: issue)? (?:date|dated|dt)|date of (?:issue|invoice|bill)|date (?:issued|invoiced|billed)|(?:invoice )?(?:issued|dated)(?: on)?|invoice issued'],
+  ['date', 0.98, '(?:invoice|inv|bill|billing|issue|issued|document|doc|credit|credit memo|credit note|memo|tax)(?: issue)? (?:date|dated|dt)|date of (?:issue|invoice|bill)|date (?:issued|invoiced|billed)|(?:invoice )?(?:issued|dated)(?: on)?|invoice issued|invoiced(?: on)?|billed on'],
   ['date', 0.88, 'date'],
   ['date', 0.82, 'statement date'],
-  ['dueDate', 0.98, '(?:payment |net |invoice |bill |balance |total |amount )?due (?:date|by|on|on or before|before)|date due|payment due(?: date| by| on| upon)?|(?:please )?(?:pay|payable|remit) (?:by|before|on or before)|payment is due(?: by| on)?|(?:payment|payable|invoice|balance) (?:is )?due (?:by|on|no later than)|pay this amount by|due and payable by'],
+  ['dueDate', 0.98, '(?:payment |pmt |net |invoice |bill |balance |total |amount )?due (?:date|by|on|on or before|before)|date due|payment due(?: date| by| on| upon)?|(?:please )?(?:pay|payable|remit) (?:by|before|on or before)|payment is due(?: by| on)?|(?:payment|payable|invoice|balance) (?:is )?due (?:by|on|no later than)|pay this amount by|due and payable by|(?:payment |pmt |invoice )?due no later than|pmt due|invoice due'],
   ['dueDate', 0.92, 'due|net due|is due'],
 
-  ['orderNumber', 0.98, `(?:customer |cust |your |client |buyer |buyers |customers |blanket )?(?:purchase order|po|p o|purch order|purchase ord|p/o)(?: ref| reference)?${N}?`],
+  ['orderNumber', 0.98, `(?:customer |cust |your |client |buyer |buyers |customers |blanket )?(?:purchase order|po|p o|purch order|purchase ord|purch ord|p/o)(?: ref| reference|/ref)?${N}?(?: ?/ ?(?:release|rel|ref|job|contract)${N}?)?`],
   ['other', 1, 'return authorization|rma|ra|original invoice date'],
   ['orderNumber', 0.9, `(?:customer|cust|your|client|buyers?|customers) (?:order|ord)(?: ref)?${N}?`],
   ['orderNumber', 0.55, `(?:order|ord)${N}`],
 
   ['supplierTaxId', 0.97, `(?:our )?(?:federal|fed|us|irs)?(?: ?(?:tax|employer|taxpayer|tax payer))?(?: ?(?:id|i d|identification|ident))(?: ?(?:number|no|#|num))*`],
-  ['supplierTaxId', 0.97, `(?:fein|ein|tin|fed id|federal id|tax id|taxpayer id)(?:/(?:fein|ein|tin|ssn))?${N}?|f e i n|e i n`],
+  ['supplierTaxId', 0.97, `(?:irs|federal ein|fed ein|fein|ein|tin|fed id|federal id|tax id|taxpayer id)(?:/(?:fein|ein|tin|ssn))?${N}?|f e i n|e i n`],
 
   ['routingNumber', 0.97, `(?:ach |wire |bank |domestic |aba |ach/wire |wire/ach )?(?:routing|aba|rtn|aba/routing|routing/aba|aba routing|routing transit|transit routing|routing and transit|transit|aba/rtn|rt|rtng|ach aba|wire aba)(?: ?(?:number|no|#|num|code))*(?: ?(?:aba|ach|wire))?`],
   ['bankAccount', 0.97, `(?:bank|checking|check|deposit|ach|wire|beneficiary|savings|dda|credit to|receiving|our bank)(?: ?(?:account|acct|a/c))${N}?|dda${N}?`],
@@ -82,7 +82,8 @@ const PATTERNS: [Kind, number, string][] = [
 
 const COMPILED = PATTERNS.map(([kind, strength, source]) => ({ kind, strength, pattern: new RegExp(`^(?:${source})$`) }));
 // A phrase can only be a label if each of its words occurs somewhere in the patterns.
-const VOCABULARY = new Set(PATTERNS.flatMap(([, , source]) => source.match(/[a-z]+(?:\/[a-z]+)*|#/g) ?? []));
+const VOCABULARY = new Set(PATTERNS.flatMap(([, , source]) => source.match(/[a-z]+|#|&/g) ?? []));
+const isLabelWord = (word: string) => word.split(/[ /]+/).every((part) => !part || VOCABULARY.has(part));
 
 const MOST_WORDS = 6;
 
@@ -98,7 +99,7 @@ function kindOf(phrase: string): { kind: Kind; strength: number } | null {
 export function stackedLabels(upper: Row, lower: Row, recognized: boolean): Label[] {
   if (upper.page !== lower.page || lower.base - upper.base > 1.7 * lower.size) return [];
   const labels: Label[] = [];
-  const isLabel = (cell: Cell) => cell.tokens.length <= 3 && cell.tokens.every((t) => plainWord(t.text, recognized).split(' ').every((part) => VOCABULARY.has(part)));
+  const isLabel = (cell: Cell) => cell.tokens.length <= 3 && cell.tokens.every((t) => isLabelWord(plainWord(t.text, recognized)));
   for (const cell of lower.cells) {
     const above = upper.cells.filter((other) => overlap(cell, other) > 0.3);
     if (above.length !== 1 || !isLabel(cell) || !isLabel(above[0]!)) continue;
@@ -120,7 +121,7 @@ export function labelsIn(row: Row, recognized: boolean): Label[] {
       let phrase = '';
       for (let to = from + 1; to <= Math.min(words.length, from + MOST_WORDS); to++) {
         const word = words[to - 1]!;
-        if (word && !word.split(' ').every((part) => VOCABULARY.has(part))) break;
+        if (!isLabelWord(word)) break;
         phrase = `${phrase} ${word}`.trim();
         const match = phrase && kindOf(phrase);
         if (match) found = { ...match, to, phrase };
@@ -128,6 +129,9 @@ export function labelsIn(row: Row, recognized: boolean): Label[] {
         if (/[:]$/.test(cell.tokens[to - 1]!.text)) break;
       }
       const first = cell.tokens[from]!;
+      const before = labels.at(-1);
+      // "Invoice no: INV 2026 0012": here INV begins the value.
+      if (found && before?.cell === cell && before.to === from && ['number', 'title', 'orderNumber'].includes(before.kind) && /^[A-Z]{2,4}$/.test(first.text) && /\d/.test(cell.tokens[from + 1]?.text ?? '')) found = null;
       if (!found) {
         free = /[\d:|]/.test(first.text) || /^[|,;·•-]$/.test(first.text);
         from++;

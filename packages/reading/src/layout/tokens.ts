@@ -109,15 +109,22 @@ function glue(tokens: Token[]): Token[] {
   const sorted = [...tokens].sort((a, b) => a.base - b.base || a.x - b.x);
   const out: Token[] = [];
   for (const token of sorted) {
-    const before = out.findLast((t) => Math.abs(t.base - token.base) < 0.5 && Math.abs(t.size - token.size) < 0.5 && t.right <= token.x + t.size * 0.15 && token.x - t.right < t.size * 0.09);
-    if (before && out.length - out.indexOf(before) < 40) {
+    let before: Token | undefined;
+    let twin = false;
+    // Sorted from top to bottom, so only the last few words can stand on the same line.
+    for (let i = out.length - 1; i >= 0 && token.base - out[i]!.base < 1 && out.length - i < 200; i--) {
+      const other = out[i]!;
+      const gap = token.x - other.right;
+      if (!before && Math.abs(other.base - token.base) < 0.5 && Math.abs(other.size - token.size) < 0.5 && gap < token.size * 0.09 && gap > -token.size * 0.15) before = other;
+      // The same word twice in one place is bold text drawn by hand.
+      if (other.text === token.text && Math.abs(other.x - token.x) < 1) twin = true;
+    }
+    if (twin) continue;
+    if (before) {
       before.text += token.text;
       before.right = token.right;
       before.box = unite([before.box, token.box])!;
-    } else if (!out.slice(-60).some((t) => t.text === token.text && Math.abs(t.base - token.base) < 1 && Math.abs(t.x - token.x) < 1)) {
-      // The same word twice in one place is bold text drawn by hand.
-      out.push({ ...token });
-    }
+    } else out.push({ ...token });
   }
   return out;
 }

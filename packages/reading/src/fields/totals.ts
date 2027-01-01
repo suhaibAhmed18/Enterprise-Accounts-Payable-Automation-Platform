@@ -177,6 +177,8 @@ function solve(entries: Entry[], goods: number | null): Solution | null {
     for (const entry of unknown) if (Math.abs(entry.units - goods) <= NEAR && !subtotals.length && entry.row.index < last) bases.push({ entry: { ...entry, role: 'subtotal' }, units: sign * goods, worth: 2.5 });
     bases.push({ entry: null, units: sign * goods, worth: 1.4 });
   }
+  // Where everything is taxed, "Taxable amount" can be the only sum in front of the tax.
+  if (!subtotals.length) for (const entry of entries) if (entry.role === 'ignore' && /^taxable/.test(entry.phrase)) bases.push({ entry, units: sign * entry.units, worth: 1.5 });
   // Some call the sum of the lines "Total charges" and add the tax to it.
   for (const entry of distinct(totals)) bases.push({ entry, units: sign * entry.units, worth: 1 + (goods !== null && Math.abs(entry.units - goods) <= NEAR ? 1 : 0) });
   for (const base of bases) {

@@ -22,7 +22,7 @@ export function readLooseGoods(context: Context): Goods {
     }
     if (!last || last.amount.decimals !== 2 || last.token !== row.tokens.at(-1) || role) continue;
     const front = row.tokens.filter((t) => !numbers.some((n) => n.token === t));
-    let text = front.map((t) => t.text).join(' ').replace(/(?:^| )[@xX=$](?= |$)/g, ' ').trim();
+    let text = front.map((t) => t.text).join(' ').replace(/(?:^| )(?:[@xX=$]|USD)(?= |$)/g, ' ').trim();
     // On a receipt the name stands over its numbers.
     const named = !/[a-z]{3}/i.test(text) && numbers.length >= 2 && title && title.page === row.page && row.base - title.base < 2 * row.size && !amountsIn(title).length && !rows.has(title);
     if (named) text = title.tokens.map((t) => t.text).join(' ');
