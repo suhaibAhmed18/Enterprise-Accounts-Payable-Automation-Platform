@@ -1,4 +1,4 @@
-export { Button, IconButton } from './button';
+export { Button, IconButton, Press } from './button';
 export { Checkbox, Radios, Segments, Switch } from './choice';
 export { Calendar, DateField, DateRangeField, type Days } from './date';
 export { Confirm, Dialog, type Tone } from './dialog';

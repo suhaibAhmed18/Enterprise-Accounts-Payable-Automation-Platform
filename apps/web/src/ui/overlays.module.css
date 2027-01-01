@@ -2,7 +2,8 @@
 
 /* ------------------------------------------------ the sheet under a dropdown or menu */
 .layer {
-  z-index: 60;
+  /* Above dialogs, because dropdowns also open inside them. */
+  z-index: 75;
   outline: 0;
 }
 

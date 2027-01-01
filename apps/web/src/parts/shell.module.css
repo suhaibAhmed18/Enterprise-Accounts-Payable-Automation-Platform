@@ -1,0 +1,120 @@
+.app {
+  min-height: 100dvh;
+}
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -80px;
+  z-index: 90;
+  padding: 13px 18px;
+  background: var(--white);
+  font-weight: 700;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+.rail {
+  background: var(--cobalt);
+  color: var(--white);
+}
+
+.rail :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -3px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 10px 20px;
+}
+
+.home {
+  padding: 6px 0;
+  text-decoration: none;
+}
+
+.menu {
+  display: none;
+  padding: 4px 8px 16px;
+}
+
+.open {
+  display: block;
+}
+
+.menu h2 {
+  padding: 22px 12px 5px;
+  font: 400 14px/1.3 var(--body);
+  letter-spacing: 0;
+  color: #cdd6ff;
+}
+
+.menu a,
+.me button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.menu a:hover,
+.me button:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+
+.menu a[aria-current] {
+  background: var(--white);
+  color: var(--cobalt);
+  font-weight: 700;
+}
+
+.me {
+  margin-top: 22px;
+  padding-top: 8px;
+  border-top: 2px solid rgb(255 255 255 / 0.28);
+}
+
+.main {
+  min-width: 0;
+  outline: none;
+}
+
+@media (min-width: 1000px) {
+  .app {
+    display: grid;
+    grid-template-columns: 178px minmax(0, 1fr);
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .bar {
+    padding: 20px 14px 14px 20px;
+  }
+
+  .toggle {
+    display: none;
+  }
+
+  .menu {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .me {
+    margin-top: auto;
+  }
+}

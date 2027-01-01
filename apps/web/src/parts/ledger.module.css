@@ -1,0 +1,134 @@
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ledger th,
+.ledger td {
+  padding: 0 14px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.ledger thead th {
+  padding-block: 8px;
+  font-size: 14.5px;
+  color: var(--soft);
+  border-bottom: 4px solid var(--ink);
+  white-space: nowrap;
+}
+
+.ledger .end {
+  text-align: right;
+}
+
+.row > * {
+  height: 48px;
+}
+
+.row > th {
+  font-weight: 700;
+}
+
+.band {
+  background: var(--paler);
+}
+
+.opens {
+  cursor: pointer;
+}
+
+.opens:hover {
+  background: var(--pale);
+}
+
+.isOpen,
+.isOpen:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.isOpen a {
+  color: inherit;
+}
+
+.opener {
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.opener:focus-visible {
+  outline-offset: -2px;
+}
+
+.isOpen .opener:focus-visible {
+  outline-color: var(--white);
+}
+
+.inside > td {
+  padding: 0;
+}
+
+.small {
+  display: none;
+  font-weight: 400;
+  font-size: 14.5px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  border-top: 4px solid var(--ink);
+  padding-top: 14px;
+}
+
+.total {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 14px;
+  font: 900 20px/1.2 var(--head);
+}
+
+.paging {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 1180px) {
+  .ledger .leave3 {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .ledger .leave2 {
+    display: none;
+  }
+
+  .ledger th,
+  .ledger td {
+    padding-inline: 9px;
+  }
+
+  .row > * {
+    height: 60px;
+  }
+
+  .row > th {
+    padding-block: 9px;
+  }
+
+  .opener {
+    min-height: 26px;
+  }
+
+  .small {
+    display: block;
+  }
+}

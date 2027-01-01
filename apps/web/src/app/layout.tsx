@@ -1,17 +1,20 @@
 import '@fontsource-variable/red-hat-display';
 import '@fontsource-variable/red-hat-text';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
-import { Messages } from '@/ui';
 import './globals.css';
+import { Providers } from './providers';
 
-export const metadata: Metadata = { title: { default: 'Apex AP', template: '%s, Apex AP' } };
+export const metadata: Metadata = { title: { default: 'Apex AP', template: '%s, Apex AP' }, robots: { index: false, follow: false } };
+export const viewport: Viewport = { themeColor: '#1c36c9' };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="en">
       <body>
-        <Messages>{children}</Messages>
+        <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );

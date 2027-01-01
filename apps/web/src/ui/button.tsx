@@ -52,3 +52,8 @@ export function IconButton({ label, icon, look = 'plain', ...rest }: IconButtonP
     </Tip>
   );
 }
+
+/** A button that is part of something larger, such as a row of a list, and takes its look from there. The caller must style hover and focus. */
+export function Press({ className, ...rest }: ComponentProps<typeof Base>) {
+  return <Base type="button" {...rest} className={className} />;
+}

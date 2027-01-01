@@ -28,6 +28,7 @@ export class Sessions {
         agent: who.agent?.slice(0, 300) ?? null,
       })
       .execute();
+    if (who.complete) await trx.updateTable('users').set({ lastSeenAt: new Date() }).where('id', '=', who.userId).execute();
     return token;
   }
 
