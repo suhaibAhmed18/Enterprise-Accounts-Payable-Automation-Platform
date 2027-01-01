@@ -22,7 +22,7 @@ You are. Apex AP runs on your server, and you decide what goes in, who sees it, 
 | Tax IDs and bank accounts of suppliers | The last four digits are shown | Yes, with AES-256-GCM | Until you change them. Old accounts stay, switched off |
 | Calls about bank accounts | Number, person, note, who called | No | No end |
 | Invoices | Everything that was read, lines, amounts, decisions, comments | Bank accounts yes, the rest no | No end. They can be rejected and not deleted |
-| Pages of invoices | The files as they arrived, mostly with a bank account on them | **No**, only in backups | No end |
+| Pages of invoices | The files as they arrived, mostly with a bank account on them | Yes, each with a key of its own. Pages that an older version stored are not | No end |
 | Audit trail | Who did what, when, from which network address, with old and new values, also of names and email addresses | No, but sealed against changes | No end |
 | Backups | All of this | Yes, as a whole | Database up to about a year, pages without an end |
 | Logs of the containers | One line for each request without names, and errors | No | Overwritten at 200 MB for each container |
@@ -31,14 +31,15 @@ You are. Apex AP runs on your server, and you decide what goes in, who sees it, 
 
 ## Before you start
 
-1. **Encrypt the disk** of the server, and the place where pages of invoices are kept if you use a storage service. Apex AP does not encrypt the pages.
-2. **Keep `MASTER_KEY` apart.** It stands in `deploy/.env` on the server, because the program needs it. A copy belongs into your password manager. Whoever has the server has the key too.
-3. **Enter the address for privacy questions** under Settings, and make sure that somebody reads that mailbox.
-4. **Read `/privacy`, `/terms` and `/cookies`** on your installation. They speak in your name. Add what you do around the program to your own notices.
-5. **Tell your employees** before they start. In California, a company that falls under the privacy law has to tell employees and business contacts what it collects at the moment when it does. In New York, employers who monitor email or the use of the internet have to say so in writing when they hire somebody, and have it confirmed. Ask whether the audit trail and the reports about approvers fall under this. In the European Union and the United Kingdom, more applies, see below.
-6. **Write down how you protect the data.** New York asks for a program of safeguards, and Massachusetts for a written one, from everybody who keeps certain data about their residents. The tax ID of a person who works alone can be their Social Security number, and their bank account counts as well.
-7. **Ask your bank about the rules of Nacha.** Companies that send two million or more ACH entries a year have to make account numbers unreadable where they are stored electronically. Accounts in the records of Apex AP are. The pages of invoices are not, unless the disk or the storage does it, and we could not confirm whether that is enough for a page.
-8. **Decide how long you keep invoices.** For federal taxes, the Internal Revenue Service names three years in the normal case, and up to seven in others. Your state, your auditors and your contracts can ask for more.
+1. **Encrypt the disk** of the server. Apex AP encrypts bank accounts, tax IDs, pages and backups, but names, amounts and comments in the database are readable, and the key lies on the same server.
+2. **Keep `MASTER_KEY` apart.** It stands in `deploy/.env` on the server, because the program needs it. A copy belongs into your password manager, and never next to the backups. Whoever has the server has the key too.
+3. **Let administrators in only from your own network**, with `ADMIN_NETWORKS` in the settings of the server, and ask for codes or the company account from everybody.
+4. **Enter the address for privacy questions** under Settings, and make sure that somebody reads that mailbox.
+5. **Read `/privacy`, `/terms` and `/cookies`** on your installation. They speak in your name. Add what you do around the program to your own notices.
+6. **Tell your employees** before they start. In California, a company that falls under the privacy law has to tell employees and business contacts what it collects at the moment when it does. In New York, employers who monitor email or the use of the internet have to say so in writing when they hire somebody, and have it confirmed. Ask whether the audit trail and the reports about approvers fall under this. In the European Union and the United Kingdom, more applies, see below.
+7. **Write down how you protect the data.** New York asks for a program of safeguards, and Massachusetts for a written one, from everybody who keeps certain data about their residents. The tax ID of a person who works alone can be their Social Security number, and their bank account counts as well.
+8. **Ask your bank about the rules of Nacha.** Companies that send two million or more ACH entries a year have to make account numbers unreadable where they are stored electronically. Apex AP keeps them encrypted, in the records and on the pages. Check the other places where you keep invoices, such as the mailbox and the accounting system.
+9. **Decide how long you keep invoices.** For federal taxes, the Internal Revenue Service names three years in the normal case, and up to seven in others. Your state, your auditors and your contracts can ask for more.
 
 ## When somebody asks about their data
 
@@ -86,10 +87,10 @@ Prepare this before you need it: who decides, which lawyer and which insurance y
 
 | What somebody reached | What that means |
 | :--- | :--- |
-| The database, without the key | Names, addresses, comments and decisions are readable. Bank accounts, tax IDs and passwords are not |
+| The database, without the key | Names, addresses, amounts, comments and decisions are readable. Bank accounts, tax IDs and passwords are not |
 | The server, or the database and `MASTER_KEY` | Treat everything as readable. Encryption does not help you with the law any more |
-| The folder or the storage with pages | The bank accounts on them are readable, unless the disk was encrypted and the thief has only the disk |
-| Backups, without the key | Encrypted as a whole |
+| The folder or the storage with pages, without the key | Nothing is readable, except pages from before they were encrypted |
+| Backups, without the key | Nothing is readable |
 | One account of a person | What this person may see, with the pages. The audit trail shows when they signed in and what they changed, and not what they only looked at |
 
 **Who has to hear of it**

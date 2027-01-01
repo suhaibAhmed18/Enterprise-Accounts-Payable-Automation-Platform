@@ -9,7 +9,7 @@ Every risk that was found in Apex AP, the most serious first. "The product" says
 | 1 | The name is close to registered trademarks of a company in the same business | Owner, before anything is shown in public |
 | 2 | Selling without a company, a checked contract and insurance | Owner and lawyer, before the first sale |
 | 3 | Promising that the connection to Business Central works, before it ran against a real one | Owner, before the first sale |
-| 4 | Bank accounts on invoice pages are not encrypted, and the key lies on the same server | Customer, and a decision for the owner |
+| 4 | Bank accounts and tax IDs of suppliers, and the key that lies beside them | Customer |
 | 5 | It is not clear how far the source code is protected by copyright | Owner and lawyer |
 | 6 | Nothing can be deleted | Owner for a later version, customer until then |
 | 7 | Taxes on the sale | Owner and tax adviser |
@@ -55,13 +55,13 @@ Every risk that was found in Apex AP, the most serious first. "The product" says
 
 **Left.** Work through the eleven points in a sandbox, and write down the result. Until then, say in every offer that this is open. Owner.
 
-## 4. Bank accounts on pages, and the key beside them
+## 4. Bank accounts and tax IDs, and the key beside them
 
-**What could happen.** Somebody gets into the server or takes its disk. Most invoices show the bank account of the supplier, and some suppliers are people who work alone, whose tax ID can be their Social Security number. Then state laws ask for notices to these people and to authorities within a short time, and a company that did not protect the data reasonably can be fined, and sued in California. Most of these laws make an exception for encrypted data, but not when the key was taken too.
+**What could happen.** Somebody gets into the server. Most invoices show the bank account of the supplier, and some suppliers are people who work alone, whose tax ID can be their Social Security number. Then state laws ask for notices to these people and to authorities within a short time, and a company that did not protect the data reasonably can be fined, and sued in California. Most of these laws make an exception for encrypted data, but not when the key was taken too.
 
-**The product.** Bank accounts and tax IDs in the records are encrypted with AES-256-GCM, and backups as a whole. Passwords are fingerprints. The pages of invoices are ordinary files, and the key `MASTER_KEY` lies on the same server, because the program needs it. The installation guide asks for an encrypted disk and says all this. [The notes for customers](data-protection.md) have a plan for the day when data got out.
+**The product.** Bank accounts and tax IDs in the records, the pages of invoices and the backups are encrypted with AES-256-GCM. Passwords are fingerprints. Somebody who gets only the database, only the pages or only a backup cannot read the accounts. But the key `MASTER_KEY` lies on the same server, because the program needs it. Whoever takes over the server or its disk has both, and then the exception for encrypted data is gone. The installation guide says so and asks for an encrypted disk. [The notes for customers](data-protection.md) have a plan for the day when data got out.
 
-**Left.** Encrypt the disk, keep the key apart from backups, write a security program, and ask the bank whether the rules of Nacha apply. Customer. Decide whether a next version encrypts the pages as well. That would help when somebody gets only the files. Owner.
+**Left.** Encrypt the disk, keep a copy of the key apart from backups, let administrators in only from the own network, write a security program, and ask the bank whether the rules of Nacha apply. Customer. Consider fetching the key from a service for keys in a later version. Owner.
 
 **Sources.** New York: [General Business Law 899-aa](https://www.nysenate.gov/legislation/laws/GBS/899-AA), 30 days, account number also alone if it opens the account, and [899-bb](https://www.nysenate.gov/legislation/laws/GBS/899-BB), safeguards and disposal. Massachusetts: [201 CMR 17.02](https://www.law.cornell.edu/regulations/massachusetts/201-CMR-17-02) and, as quoted by a search of [mass.gov](https://www.mass.gov/regulations/201-CMR-1700-standards-for-the-protection-of-personal-information-of-ma-residents), a written program and encryption on public networks and portable devices. California: [Civil Code 1798.82](https://california.public.law/codes/civil_code_section_1798.82), private copy of the text, 30 calendar days since 2026, and [1798.150](https://cppa.ca.gov/regulations/pdf/ccpa_statute.pdf), $114 to $855 for each person and incident [since January 1, 2027](https://www.cppa.ca.gov/regulations/cpi_adjustment.html). Nacha: [phase two of the rule](https://www.nacha.org/news/phase-two-supplementing-data-security-rule-takes-effect-june-30), two million entries a year.
 
@@ -143,9 +143,9 @@ Twenty-three states have such a law, or 24 with Florida. Most of the others leav
 
 **What could happen.** Nearly every open source license asks to pass its text along. Who does not can lose the right to use the part.
 
-**The product.** 276 packages, all under licenses that allow selling. Their texts are now in `docs/third-party-licenses.txt` and in the container of the website, which had lost them. The statement that they were all in the containers was wrong and is corrected. Four fonts under the GPL that come with PDF.js stay out of the container. The fonts Red Hat Display and Red Hat Text are under the Open Font License and come from the own server. All icons are from Lucide (ISC). All pictures are drawn in the source code, and there are no photos.
+**The product.** 291 packages on the day of this list, all under licenses that allow selling. Their texts are now in `docs/third-party-licenses.txt` and in the container of the website, which had lost them. The statement that they were all in the containers was wrong and is corrected. Four fonts under the GPL that come with PDF.js stay out of the container. The fonts Red Hat Display and Red Hat Text are under the Open Font License and come from the own server. All icons are from Lucide (ISC). All pictures are drawn in the source code, and there are no photos.
 
-**Left.** Run `node scripts/licenses.mjs` at each release, and again after the package for reading was merged, which brings Tesseract and its data. If you ever deliver finished containers instead of source code, you pass on Debian, Node.js, PostgreSQL and libvips (LGPL) yourself and have to offer what their licenses ask for. Owner.
+**Left.** Run `node scripts/licenses.mjs` at each release. If you ever deliver finished containers instead of source code, you pass on Debian, Node.js, PostgreSQL and libvips (LGPL) yourself and have to offer what their licenses ask for. Owner.
 
 ## 13. Listed companies and their controls
 
@@ -229,7 +229,6 @@ Twenty-three states have such a law, or 24 with Florida. Most of the others leav
 - The full text of these laws: California SB 690, the page of the attorney general about the California law, Massachusetts 201 CMR 17.03 and 17.04, Rev. Proc. 97-22, and the British Schedule A1 about cookies. Their websites did not answer. They were read in quotes or in summaries of others.
 - The laws about breaches and privacy of all other states. Only New York, California and Massachusetts were read for breaches, and California, Virginia, Texas and Colorado for privacy.
 - Sales tax on software outside of New York.
-- Whether the rules of Nacha count pages of invoices as stored account numbers.
 - Whether Apex AP is controlled for export. This needs a classification.
 - The terms of Microsoft for its interfaces, and the terms of the tools that helped to write the code.
 - Anything about a real customer, because there is none yet.

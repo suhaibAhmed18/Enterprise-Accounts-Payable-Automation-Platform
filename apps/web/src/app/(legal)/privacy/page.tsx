@@ -144,8 +144,8 @@ export default async function Privacy() {
           title: 'How it is protected',
           text: (
             <ul>
-              <li>Bank accounts and tax IDs in the records are encrypted, and only their last four digits are shown. Backups are encrypted as a whole.</li>
-              <li>The pages of invoices are files on the server or in the storage of the organization. Apex AP shows them only to people who may see the invoice. Who can reach the storage itself is up to the organization.</li>
+              <li>Bank accounts and tax IDs in the records are kept encrypted, and only their last four digits are shown. The pages of invoices and the backups are kept encrypted too.</li>
+              <li>A page is shown only to people who may see the invoice, and then with everything that stands on it, such as the bank account of the supplier.</li>
               <li>People see only what their roles allow. A new bank account needs two people.</li>
               <li>The connection between your browser and the server is encrypted.</li>
             </ul>

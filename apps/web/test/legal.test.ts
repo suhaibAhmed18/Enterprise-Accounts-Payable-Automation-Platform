@@ -17,18 +17,20 @@ describe('the page about cookies', () => {
     expect(using(/setCookie\(|document\.cookie\s*=/)).toEqual(['apps/api/src/modules/auth/sessions.ts', 'apps/api/src/modules/sso/sign-in.service.ts', 'apps/web/src/lib/look.ts']);
     for (const name of ["'__Host-apex'", "'__Host-apex-go-'", "'look'"]) expect(page('cookies')).toContain(name);
   });
-  it('names everything else that stays in the browser', () => expect(using(/localStorage|sessionStorage|indexedDB|caches\.open|serviceWorker/)).toEqual(['apps/web/src/lib/draft.ts']));
+  it('names everything else that stays in the browser', () => expect(using(/localStorage|sessionStorage|indexedDB|caches\.open|serviceWorker/)).toEqual(['apps/web/src/lib/draft.ts', 'apps/web/src/lib/recent.ts']));
   it('is right that nothing comes from another server', () => {
     const outside = files.filter((f) => f.name.startsWith('apps/web')).flatMap((f) => [...f.text.matchAll(/(?:src|href|action)=["'{`]+https?:[^"'`]+|url\(["']?https?:[^)]+|@import[^;]+https?:[^;]+|fetch\(["'`]https?:[^"'`]+/g)].map((m) => `${f.name}: ${m[0]}`));
     expect(outside).toEqual([]);
   });
 });
 
-it('the page about privacy says how long things are kept as the worker does it', () => {
+it('the page about privacy says what the code does', () => {
   const tidy = files.find((f) => f.name === 'apps/api/src/worker.ts')!.text;
   const sessions = files.find((f) => f.name === 'apps/api/src/modules/auth/sessions.ts')!.text;
   for (const line of ["deleteFrom('mails').where('createdAt', '<', sql<Date>`now() - interval '90 days'`)", "deleteFrom('attempts').where('lastAt', '<', sql<Date>`now() - interval '2 days'`)", "set({ sender: null, subject: null }).where('receivedAt', '<', sql<Date>`now() - interval '90 days'`)", "deleteFrom('absences')"]) expect(tidy).toContain(line);
   expect(sessions).toContain('const DAYS = 7;');
+  // What it says about encryption: accounts and tax IDs, pages, and backups.
+  for (const [file, seal] of [['modules/suppliers/suppliers.service.ts', /taxId: this\.vault\.seal\(/], ['core/files.ts', /lockFile\(/], ['ops/backup.ts', /seal\(dump\.stdout/]] as const) expect(files.find((f) => f.name === `apps/api/src/${file}`)!.text).toMatch(seal);
   for (const words of ['after 12 hours without use, and after seven days at the latest', 'Address and subject for 90 days', 'Erased in the night after they are over']) expect(page('privacy')).toContain(words);
 });
 

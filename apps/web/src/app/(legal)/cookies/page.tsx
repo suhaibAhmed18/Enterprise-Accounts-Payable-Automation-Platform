@@ -50,11 +50,11 @@ export default function Cookies() {
         },
         {
           id: 'drafts',
-          title: 'Drafts',
+          title: 'Drafts, and what you opened last',
           text: (
             <>
-              <p>While you write a comment, correct an invoice or edit approval rules, your browser keeps a draft, so that nothing is lost when the page reloads. It stays in this tab of your browser and is not sent anywhere until you save.</p>
-              <p>A draft is gone when you save it or start again, when you sign out in this tab, or when you close the tab.</p>
+              <p>While you write a comment, correct an invoice or edit approval rules, your browser keeps a draft, so that nothing is lost when the page reloads. For finding them again, it also remembers the last five invoices that you opened. All of this stays in this tab of your browser, and a draft is not sent anywhere until you save.</p>
+              <p>A draft is gone when you save it or start again. Everything is gone when you sign out in this tab or close it.</p>
             </>
           ),
         },
