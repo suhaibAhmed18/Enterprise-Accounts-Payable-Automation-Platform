@@ -71,7 +71,12 @@ export default function Audit() {
     <Page
       title="Audit trail"
       intro="Everything that was changed, by whom and when. Nobody can edit or delete an entry."
-      actions={<Button busy={check.busy} onClick={() => void check.save()}>Prove that nothing was changed</Button>}
+      actions={
+        <>
+          <Button busy={check.busy} onClick={() => void check.save()}>Prove that nothing was changed</Button>
+          <a className={s.download} href={`/api/audit/export${query({ entity, companyId, from: days?.from, to: days?.to })}`} download>Download as a table</a>
+        </>
+      }
     >
       <div role="status">{proof?.good && <Result proof={proof} />}</div>
       <div role="alert">{proof && !proof.good && <Result proof={proof} />}</div>

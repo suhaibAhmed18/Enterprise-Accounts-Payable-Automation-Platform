@@ -196,4 +196,12 @@ describe('reports', () => {
     expect((await s.amy.send('GET', `reports/export?what=invoices&${range}`)).status).toBe(403);
     expect(JSON.stringify(await s.priya.get('audit?size=10'))).toContain('report.exported');
   });
+  it('gives out the audit trail with its seals, and writes that down', async () => {
+    const r = await s.priya.send('GET', 'audit/export?entity=invoice');
+    const lines = (r.body as Buffer).toString().trim().split('\r\n');
+    expect(lines.length - 1).toBe((await s.priya.get('audit?entity=invoice')).total);
+    expect(lines[1]).toMatch(/,[0-9a-f]{64}$/);
+    expect((await s.marcus.send('GET', 'audit/export')).status).toBe(403);
+    expect((await s.priya.get('audit?entity=report')).rows[0]).toMatchObject({ action: 'report.exported', label: 'audit trail' });
+  });
 });

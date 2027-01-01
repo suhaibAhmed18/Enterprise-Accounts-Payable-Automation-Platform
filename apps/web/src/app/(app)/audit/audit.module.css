@@ -180,3 +180,17 @@
     padding: 16px;
   }
 }
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  padding: 8px 18px;
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.download:hover {
+  background: var(--pale);
+}
