@@ -235,7 +235,7 @@ export class ApprovalsService {
   }
   async decidedBy(who: Actor) {
     return this.work.read.selectFrom('approvalTasks as t').innerJoin('approvalSteps as s', 's.id', 't.stepId').innerJoin('approvals as a', 'a.id', 's.approvalId').innerJoin('invoices as i', 'i.id', 'a.invoiceId').innerJoin('suppliers as p', 'p.id', 'i.supplierId').innerJoin('companies as c', 'c.id', 'i.companyId')
-      .select(['i.id', 'i.number', 'i.total', 'i.currency', 'i.state as invoiceState', 'p.name as supplierName', 'c.name as companyName', 't.state', 't.decidedAt', 't.comment']).where('t.userId', '=', who.person).where('t.state', 'in', ['approved', 'rejected']).orderBy('t.decidedAt', 'desc').limit(50).execute();
+      .select(['i.id', 'i.number', 'i.total', 'i.currency', 'i.state as invoiceState', 'p.name as supplierName', 'c.name as companyName', 't.state', 't.decidedAt', 't.comment']).where('t.userId', '=', who.person).where(sql<boolean>`t.state in ('approved', 'rejected')`).orderBy('t.decidedAt', 'desc').limit(50).execute();
   }
 
   async stepsOf(k: Work['read'] | Trx, invoiceId: string) {

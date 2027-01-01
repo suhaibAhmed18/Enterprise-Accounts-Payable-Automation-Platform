@@ -138,6 +138,13 @@ async function pageFrom(config: Config, dir: string, place: string, sha: Buffer)
   return content;
 }
 
+/** PostgreSQL may just be tidying the database. A moment later it lets go of it. */
+async function drop(db: pg.Client, name: string): Promise<void> {
+  for (let i = 1; ; i += 1) {
+    try { await db.query(`drop database if exists ${pg.escapeIdentifier(name)}`); return; } catch (err) { if (i >= 10) throw err; await new Promise((r) => setTimeout(r, 1000)); }
+  }
+}
+
 /** Really restores the newest backup, into a database that is thrown away afterwards. A backup that nobody ever restored is a hope. */
 export async function check(config: Config, ownerUrl: string, dir: string, say: Say = () => {}): Promise<void> {
   const db = await client(ownerUrl);
@@ -147,6 +154,8 @@ export async function check(config: Config, ownerUrl: string, dir: string, say: 
     const [name] = await backupsIn(dir);
     if (!name) throw new Error('There is no backup yet.');
     const about = await aboutOf(config, dir, name);
+    // What an interrupted check left behind.
+    for (const { datname } of (await db.query<{ datname: string }>("select datname from pg_database where datname like 'apex\\_check\\_%'")).rows) await drop(db, datname);
     await db.query(`create database ${temp}`);
     await load(config, withDatabase(ownerUrl, temp), dir, name);
     const copy = await client(withDatabase(ownerUrl, temp));
@@ -164,7 +173,7 @@ export async function check(config: Config, ownerUrl: string, dir: string, say: 
     await db.query('update app.backups set ended_at = now(), good = false, note = $2 where id = $1', [row.id, (err as Error).message.slice(0, 1000)]).catch(() => {});
     throw err;
   } finally {
-    await db.query(`drop database if exists ${temp} with (force)`).catch(() => {});
+    await drop(db, temp).catch((err: Error) => say(`${temp} could not be removed: ${err.message}`));
     await db.end();
   }
 }

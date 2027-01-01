@@ -36,7 +36,7 @@ export async function buildApp(config: Config, log: Log, parts: Parts = {}): Pro
     global: true,
     timeWindow: 60_000,
     // A whole office can share one address, so these are generous. Guessing passwords is slowed down by Attempts.
-    max: (req) => (GUESSABLE.test(req.url) ? 60 : 3000),
+    max: (req) => (GUESSABLE.test(req.url) ? 60 : 6000),
     keyGenerator: (req) => `${req.ip} ${GUESSABLE.test(req.url) ? 'sign-in' : 'rest'}`,
     enableDraftSpec: true,
   });

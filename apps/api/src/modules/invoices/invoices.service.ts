@@ -18,6 +18,7 @@ import { Flow } from './flow.js';
 type Body = z.output<typeof InvoiceBody>;
 const like = (t: string) => `%${t.replace(/[%_\\]/g, '\\$&')}%`;
 const ROLE_WORDS: Record<string, string> = { clerk: 'The AP team', lead: 'The AP lead', purchasing: 'Purchasing', controller: 'Finance' };
+const OPEN = sql<boolean>`i.state not in ('posted', 'rejected')`;
 /** States in which the numbers may still change. */
 const EDITABLE = ['checks', 'approval'];
 
@@ -66,28 +67,37 @@ export class InvoicesService {
     return mine === 'all' ? q : q.where('i.companyId', 'in', mine.length ? mine : ['00000000-0000-0000-0000-000000000000']);
   }
 
+  /** First only which ones, then everything about those. A far page would otherwise work out every row before it. */
   async list(who: Actor, q: z.output<typeof InvoiceQuery>) {
     if (q.companyId) who.see('invoices.view', q.companyId, 'This company');
-    let base = this.base(who);
+    const k = this.work.read;
+    const mine = who.companies('invoices.view');
+    let base = k.selectFrom('invoices as i');
+    if (mine !== 'all') base = base.where('i.companyId', 'in', mine.length ? mine : ['00000000-0000-0000-0000-000000000000']);
     if (q.companyId) base = base.where('i.companyId', '=', q.companyId);
     if (q.supplierId) base = base.where('i.supplierId', '=', q.supplierId);
-    if (q.state === 'open') base = base.where('i.state', 'not in', ['posted', 'rejected']);
+    // Written out, because an index that holds only the open ones is used only for exactly these words.
+    if (q.state === 'open') base = base.where(OPEN);
     else if (q.state) base = base.where('i.state', '=', q.state);
     if (q.from) base = base.where('i.invoiceDate', '>=', q.from);
     if (q.to) base = base.where('i.invoiceDate', '<=', q.to);
     if (q.search) {
+      const t = like(q.search);
       const money = /^\$?[\d,]+(\.\d{1,2})?$/.test(q.search) ? q.search.replace(/[$,]/g, '') : null;
-      base = base.where((e) => e.or([e('i.number', 'ilike', like(q.search!)), e('s.name', 'ilike', like(q.search!)), e('i.supplierName', 'ilike', like(q.search!)), e('i.orderNumber', 'ilike', like(q.search!)), ...(money ? [e('i.total', '=', money)] : [])]));
+      const suppliers = (await k.selectFrom('suppliers').select('id').where('name', 'ilike', t).limit(1000).execute()).map((s) => s.id);
+      base = base.where((e) => e.or([e('i.number', 'ilike', t), e('i.supplierName', 'ilike', t), e('i.orderNumber', 'ilike', t), ...(suppliers.length ? [e('i.supplierId', 'in', suppliers)] : []), ...(money ? [e('i.total', '=', money)] : [])]));
     }
     const sorted = q.sort === 'due' ? base.orderBy('i.dueDate', (o) => o.asc().nullsLast()) : q.sort === 'total' ? base.orderBy('i.total', (o) => o.desc().nullsLast()) : base.orderBy('i.receivedAt', 'desc');
-    const [rows, count] = await Promise.all([
-      sorted.orderBy('i.id', 'desc').select((e) => ['i.id', 'i.number', 'i.invoiceDate', 'i.dueDate', 'i.receivedAt', 'i.total', 'i.currency', 'i.state', 'i.companyId', 'c.name as companyName', e.fn.coalesce('s.name', 'i.supplierName').as('supplierName'), 'f.name as fileName',
-        sql<{ kind: ProblemKind; ownerId: string | null; owner: string | null; ownerRole: string | null }[]>`(select jsonb_agg(jsonb_build_object('kind', p.kind, 'ownerId', p.owner_id, 'owner', u.name, 'ownerRole', p.owner_role) order by p.opened_at) from app.problems p left join app.users u on u.id = p.owner_id where p.invoice_id = i.id and p.state = 'open')`.as('problems'),
-        sql<{ id: string; name: string }[]>`(select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name) order by u.name) from app.approval_tasks t join app.approval_steps x on x.id = t.step_id and x.state = 'open' join app.approvals a on a.id = x.approval_id and a.state = 'open' join app.users u on u.id = t.user_id where a.invoice_id = i.id and t.state = 'open')`.as('approvers')])
-        .limit(q.size).offset((q.page - 1) * q.size).execute(),
-      base.select((e) => [e.fn.countAll<number>().as('n'), sql<Record<string, string>>`(select jsonb_object_agg(currency, t) from (select i2.currency, sum(i2.total) as t from app.invoices i2 where i2.id in (${base.clearSelect().select('i.id')}) group by 1) x)`.as('totals')]).executeTakeFirstOrThrow(),
+    const [ids, sums] = await Promise.all([
+      sorted.orderBy('i.id', 'desc').select('i.id').limit(q.size).offset((q.page - 1) * q.size).execute().then((r) => r.map((x) => x.id)),
+      base.select((e) => ['i.currency', e.fn.countAll<number>().as('n'), e.fn.sum<string | null>('i.total').as('t')]).groupBy('i.currency').execute(),
     ]);
-    return { rows: rows.map((r) => ({ ...r, problems: r.problems ?? [], approvers: r.approvers ?? [] })), total: count.n, page: q.page, size: q.size, totals: count.totals ?? {} };
+    const rows = ids.length ? await k.selectFrom('invoices as i').innerJoin('companies as c', 'c.id', 'i.companyId').leftJoin('suppliers as s', 's.id', 'i.supplierId').leftJoin('files as f', 'f.id', 'i.fileId').where('i.id', 'in', ids)
+      .select((e) => ['i.id', 'i.number', 'i.invoiceDate', 'i.dueDate', 'i.receivedAt', 'i.total', 'i.currency', 'i.state', 'i.companyId', 'c.name as companyName', e.fn.coalesce('s.name', 'i.supplierName').as('supplierName'), 'f.name as fileName',
+        sql<{ kind: ProblemKind; ownerId: string | null; owner: string | null; ownerRole: string | null }[]>`(select jsonb_agg(jsonb_build_object('kind', p.kind, 'ownerId', p.owner_id, 'owner', u.name, 'ownerRole', p.owner_role) order by p.opened_at) from app.problems p left join app.users u on u.id = p.owner_id where p.invoice_id = i.id and p.state = 'open')`.as('problems'),
+        sql<{ id: string; name: string }[]>`(select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name) order by u.name) from app.approval_tasks t join app.approval_steps x on x.id = t.step_id and x.state = 'open' join app.approvals a on a.id = x.approval_id and a.state = 'open' join app.users u on u.id = t.user_id where a.invoice_id = i.id and t.state = 'open')`.as('approvers')]).execute() : [];
+    const byId = new Map(rows.map((r) => [r.id, { ...r, problems: r.problems ?? [], approvers: r.approvers ?? [] }]));
+    return { rows: ids.flatMap((id) => byId.get(id) ?? []), total: sums.reduce((n, s) => n + s.n, 0), page: q.page, size: q.size, totals: Object.fromEntries(sums.filter((s) => s.t !== null).map((s) => [s.currency, s.t!])) as Record<string, string> };
   }
 
   /** The invoices that are stuck, the longest wait first. One row for each invoice, with its most important problem. */

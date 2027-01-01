@@ -28,11 +28,13 @@ export class AuditService {
     if (q.companyId) base = base.where('a.companyId', '=', q.companyId);
     if (q.from) base = base.where(sql<boolean>`a.at >= (${q.from}::date)::timestamp at time zone (select time_zone from app.settings)`);
     if (q.to) base = base.where(sql<boolean>`a.at < (${q.to}::date + 1)::timestamp at time zone (select time_zone from app.settings)`);
+    const whole = mine === 'all' && !q.entity && !q.entityId && !q.actorId && !q.companyId && !q.from && !q.to;
     const [rows, count] = await Promise.all([
       base.select(['a.seq', 'a.at', 'a.actorKind', 'a.actorId', 'a.actorName', 'a.action', 'a.entity', 'a.entityId', 'a.companyId', 'c.name as companyName', 'a.label', 'a.data', 'a.ip']).orderBy('a.seq', 'desc').limit(q.size).offset((q.page - 1) * q.size).execute(),
-      base.select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow(),
+      // Counting millions of entries for every look would take longer than the look itself. Numbers have no gaps, so the whole trail needs no counting.
+      whole ? this.work.read.selectFrom('auditLog').select((e) => e.fn.max('seq').as('n')).executeTakeFirstOrThrow() : base.select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow(),
     ]);
-    return { rows, total: count.n, page: q.page, size: q.size };
+    return { rows, total: Number(count.n ?? 0), page: q.page, size: q.size };
   }
 
   /** Walks the whole chain and compares it with the daily marks, which the database alone cannot make. */
