@@ -1,11 +1,12 @@
 'use client';
 import { PROBLEM_KINDS, type ProblemKind, showMoney, showQuantity } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { sayAction } from '@/app/(app)/audit/words';
 import { ApiError, api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { useDraft } from '@/lib/draft';
+import { remember } from '@/lib/recent';
 import { useSave } from '@/lib/save';
 import { useTime } from '@/lib/time';
 import { Failed } from '@/parts/page';
@@ -30,11 +31,13 @@ export function InvoiceWork({ id, inside }: { id: string; /** Opened inside a ro
   const [look, setLook] = useState<string | null>(null);
   const [tab, setTab] = useState('page');
   const v = invoice.data;
+  const name = v && `${v.supplierName ?? 'Invoice'} ${v.number ?? v.fileName ?? ''}`.trim();
+  const note = v?.total ? showMoney(v.total, v.currency) : undefined;
+  useEffect(() => { if (name) remember({ id, label: name, note }); }, [id, name, note]);
   if (invoice.isError) return <div className={s.alone}><Failed error={invoice.error} again={invoice.error instanceof ApiError && invoice.error.status === 404 ? undefined : () => void invoice.refetch()} /></div>;
-  if (!v) return <div className={`${s.work} ${inside ? s.inside : ''}`} role="status"><span className="hidden-text">Loading the invoice</span><div className={s.ghostPage}><i /></div><div className={s.ghostPanel}><i /><i /><i /></div></div>;
+  if (!v || !name) return <div className={`${s.work} ${inside ? s.inside : ''}`} role="status"><span className="hidden-text">Loading the invoice</span><div className={s.ghostPage}><i /></div><div className={s.ghostPanel}><i /><i /><i /></div></div>;
   const top = v.problems[0];
   const field = editing ? look : (top?.field ?? null);
-  const name = `${v.supplierName ?? 'Invoice'} ${v.number ?? v.fileName ?? ''}`.trim();
   return (
     <div className={`${s.work} ${inside ? s.inside : ''} ${editing ? s.editing : ''}`} style={top ? ({ '--tone': `var(--${top.tone})` } as React.CSSProperties) : undefined}>
       <div className={s.middle}>

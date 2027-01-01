@@ -182,10 +182,19 @@
   padding-top: 8px;
 }
 
-/* Together at the end of the panel, also when there is nothing above them. */
+/* At the end of the panel. Solve it, hand it on, change or end it: what belongs together stands together. */
 .acts {
   display: grid;
   gap: 6px;
+}
+
+.more {
+  display: grid;
+  gap: 6px;
+}
+
+.more + .more {
+  margin-top: 6px;
 }
 
 .calm .acts {
@@ -526,4 +535,26 @@
   gap: 16px;
   padding: 9px 0;
   border-top: 1px solid var(--hair);
+}
+
+/* A laptop: the last action has to be there without scrolling. */
+@media (min-width: 1000px) and (max-height: 940px) {
+  .panel {
+    gap: 11px;
+    padding: 18px 24px 18px;
+  }
+
+  .panel h2 {
+    font-size: 26px;
+  }
+
+  .acts,
+  .acts .more,
+  .lead {
+    gap: 4px;
+  }
+
+  .acts .lead > button:first-child {
+    min-height: 50px;
+  }
 }

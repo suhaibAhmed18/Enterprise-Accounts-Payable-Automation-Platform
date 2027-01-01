@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, query } from '@/lib/api';
 import { isDark, setLook, useLook } from '@/lib/look';
+import { opened } from '@/lib/recent';
 import { useSession } from '@/lib/session';
 import s from './palette.module.css';
 
@@ -54,7 +55,9 @@ function Inside({ places, close }: { places: { href: string; label: string }[]; 
     { id: 'look', kind: 'Do', label: isDark(look) ? 'Use light colors' : 'Use dark colors', go: () => { close(); setLook(isDark(look) ? 'light' : 'dark'); } },
     { id: 'away', kind: 'Do', label: 'Say when I am away', go: to('/account') },
   ];
+  const [before] = useState(opened);
   const entries: Entry[] = [
+    ...(words ? [] : before.map((o) => ({ id: o.id, kind: 'Opened', label: o.label, note: o.note, go: to(`/invoices/${o.id}`) }))),
     ...(wide ? (invoices.data ?? []).map((i) => ({ id: i.id, kind: 'Invoice', label: `${i.supplierName ?? 'Unknown supplier'} ${i.number ?? ''}`.trim(), note: i.total ? showMoney(i.total, i.currency) : undefined, go: to(`/invoices/${i.id}`) })) : []),
     ...(wide ? (suppliers.data ?? []).map((x) => ({ id: x.id, kind: 'Supplier', label: x.name, note: x.city ?? undefined, go: to(`/suppliers${query({ search: x.name })}`) })) : []),
     ...(wide ? (orders.data ?? []).map((o) => ({ id: o.id, kind: 'Order', label: o.number, note: o.supplierName, go: to(`/orders${query({ search: o.number, state: 'all' })}`) })) : []),

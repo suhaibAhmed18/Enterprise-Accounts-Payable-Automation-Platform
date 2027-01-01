@@ -86,7 +86,7 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
         <h3>{mine ? 'You have' : `${p.owner.name} ${p.owner.id ? 'has' : 'should have'}`} had it for {sayAge(p.since)}</h3>
         <p>{p.words.next}</p>
       </div>
-      <Acts items={[
+      <Acts items={[[
         second && (
           <Confirm key="confirm" tone="coral" trigger={<Button look="main" busy={confirm.busy}>Confirm the new account</Button>} title={`Confirm the account ending ${change.last4}?`} confirm="Confirm the new account" onConfirm={() => void confirm.save()}>
             <p>From now on, invoices of {v.supplierName} with this account pass. You are the second person, so your name stands behind it.</p>
@@ -98,11 +98,13 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
             <p>{v.supplierName} keeps the account on file. This invoice stays on hold until you reject it.</p>
           </Confirm>
         ),
+      ], [
         !mine && p.owner.id && p.canWork && <Button key="remind" busy={remind.busy} onClick={() => void remind.save()}>Remind {p.owner.name.split(' ')[0]}</Button>,
         p.canWork && !['approver', 'export'].includes(p.kind) && <Button key="give" onClick={() => setOpen('give')}>Pass to someone else</Button>,
+      ], [
         edit && !['unsure', 'missing', 'coding', 'sum'].includes(p.kind) && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
         v.can.reject && !['duplicate', 'supplier_blocked'].includes(p.kind) && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
-      ]} />
+      ]]} />
       {open === 'accept' && <Accept v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'ask' && <Ask v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'give' && <Give v={v} problem={p} tone={p.tone} onClose={close} />}
@@ -117,14 +119,18 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
   );
 }
 
-/** Everything that can be done. On a phone the most useful step stands at the thumb and stays there, the others stand below the story. */
-function Acts({ items, first = 1 }: { items: ReactNode[]; /** How many stay at the thumb. */ first?: number }) {
-  const all = items.filter(Boolean);
-  if (!all.length) return null;
+/**
+ * Everything that can be done, in up to three small groups: solve it, hand it on, change or end it. On a phone the most useful step stands
+ * at the thumb and stays there, the others stand below the story.
+ */
+function Acts({ items, first = 1 }: { items: ReactNode[][]; /** How many of the first group stay at the thumb. */ first?: number }) {
+  const [solve = [], ...others] = items.map((g) => g.filter(Boolean)).filter((g) => g.length);
+  if (!solve.length) return null;
   return (
     <div className={s.acts}>
-      {first > 0 && <div className={s.lead}>{all.slice(0, first)}</div>}
-      {all.slice(first)}
+      {first > 0 && <div className={s.lead}>{solve.slice(0, first)}</div>}
+      {solve.length > first && <div className={s.more}>{solve.slice(first)}</div>}
+      {others.map((g, i) => <div key={i} className={s.more}>{g}</div>)}
     </div>
   );
 }
@@ -180,14 +186,16 @@ function Calm({ v, onEdit }: { v: Invoice; onEdit: () => void }) {
       )}
       <Acts
         first={v.can.decide ? 2 : 0}
-        items={[
+        items={[[
           v.can.decide && <Button key="approve" look="main" onClick={() => setOpen('approve')}>Approve {amount}</Button>,
           v.can.decide && <Button key="refuse" onClick={() => setOpen('refuse')}>Reject invoice</Button>,
+        ], [
           v.state === 'approval' && v.can.pass && <Button key="pass" onClick={() => setOpen('pass')}>Pass to someone else</Button>,
+        ], [
           v.can.edit && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
           v.can.reject && !v.can.decide && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
           v.can.reopen && <Button key="reopen" onClick={() => setOpen('reopen')}>Open again</Button>,
-        ]}
+        ]]}
       />
       {open === 'approve' && <Approve v={v} onClose={close} />}
       {open === 'refuse' && <Reason v={v} what="refuse" onClose={close} />}

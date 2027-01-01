@@ -12,7 +12,7 @@ import { sayAge } from '@/lib/time';
 import { GiveMany } from '@/parts/invoice/many';
 import type { Problem } from '@/parts/invoice/types';
 import { InvoiceWork } from '@/parts/invoice/work';
-import { Art } from '@/parts/art';
+import { Art, Finished } from '@/parts/art';
 import { Mini } from '@/parts/mini';
 import { Roll } from '@/parts/roll';
 import { Failed, Loading } from '@/parts/page';
@@ -60,6 +60,9 @@ export default function Exceptions() {
   // On a wide screen the longest wait is open already. Once settled, an invoice stays on the screen until another is chosen.
   const shown = open ?? rows[0]?.id ?? null;
   const all = Object.values(list.data?.groups ?? {}).reduce((a, b) => a + b, 0);
+  // Somebody worked on this list until it was empty. That deserves more than an empty list.
+  const [had, setHad] = useState(false);
+  if (rows.length > 0 && !had) setHad(true);
   const tone = (g: ProblemGroup) => ({ '--tone': `var(--${GROUPS[g].tone})` }) as CSSProperties;
   return (
     <div className={q.desk} data-open={Boolean(open)}>
@@ -80,7 +83,7 @@ export default function Exceptions() {
           <div className={q.line}><Switch label="Only what I have" checked={mine} onChange={setMine} />{rows.length > 1 && mayPass && <PickButton picks={picks} />}</div>
         </div>
         {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.wait}><Loading what="invoices" rows={8} /></div> : rows.length === 0 ? (
-          <div className={q.note}><Art scene="clear" /><p>{mine ? 'Nothing is waiting for you.' : group ? 'Nothing of this kind is stuck.' : all === 0 ? 'Nothing is stuck. Every invoice is on its way.' : ''}</p></div>
+          had && !group ? <Finished title={mine ? 'You are done.' : 'Nothing is stuck.'}>{mine ? 'Nothing waits for you any more. You get an email when something new does.' : 'Every invoice is on its way.'}</Finished> : <div className={q.note}><Art scene="clear" /><p>{mine ? 'Nothing is waiting for you.' : group ? 'Nothing of this kind is stuck.' : all === 0 ? 'Nothing is stuck. Every invoice is on its way.' : ''}</p></div>
         ) : (
           <ol ref={glide}>
             {rows.map((r) => (
