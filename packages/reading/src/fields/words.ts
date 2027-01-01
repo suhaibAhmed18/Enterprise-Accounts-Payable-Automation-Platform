@@ -5,7 +5,7 @@ const KNOWN = (
   'invoice number date due total subtotal amount balance purchase order customer account terms freight shipping handling delivery ' +
   'sales tax quantity description price extended extension unit units rate hours credit memo note discount payment please remit ' +
   'bill billed sold ship shipped ordered routing federal identification phone email item part product service services charge charges ' +
-  'original reference statement surcharge merchandise deposit previous current county state'
+  'original reference statement surcharge merchandise deposit previous current county state count rated terms notes'
 ).split(' ');
 const KNOWN_SET = new Set(KNOWN);
 
@@ -35,7 +35,8 @@ export function plainWord(text: string, recognized: boolean): string {
   const swapped = word.replace(/1/g, 'l').replace(/0/g, 'o').replace(/^l(?=n)/, 'i');
   if (KNOWN_SET.has(swapped)) return swapped;
   if (word.length < 5 || /\d{2}/.test(word)) return word;
-  return KNOWN.find((known) => known.length >= 5 && nearlySame(known, swapped)) ?? word;
+  // A lost or added letter is only trusted in longer words: "count" is not "county".
+  return KNOWN.find((known) => known.length >= 5 && (known.length === swapped.length || swapped.length > 6) && nearlySame(known, swapped)) ?? word;
 }
 
 export const phraseOf = (tokens: Token[], recognized: boolean) => tokens.map((t) => plainWord(t.text, recognized)).filter(Boolean).join(' ');

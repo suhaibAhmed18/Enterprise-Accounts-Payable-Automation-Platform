@@ -25,8 +25,8 @@ export function otherReadings(tokens: Token[]): Number[] {
     const thousands = /^\d{1,3}\.\d{3}$/.test(token.text) ? parseAmount(token.text.replace('.', ',')) : null;
     if (thousands) found.push({ ...thousands, token: [token] });
     // Letters that look like digits.
-    const text = token.text.replace(/(?<=[\dlIO])(?:ea|cs|bx|pk|pc|lb|gal|hr|yd|ft|c|m)$/i, '').replace(/[lI|!]/g, '1').replace(/[oOQ]/g, '0').replace(/[sS](?=[\d.]|$)/g, '5').replace(/B/g, '8').replace(/[zZ]/g, '2');
-    const amount = text !== token.text && /\d/.test(token.text) ? parseAmount(text) : null;
+    const text = token.text.replace(/(?<=[\dlIOSB])(?:ea|cs|bx|pk|pc|lb|gal|hr|yd|ft|c|m|\u00a2)$/i, '').replace(/[lI|!]/g, '1').replace(/[oOQ]/g, '0').replace(/[sS](?=[\d.]|$)/g, '5').replace(/B/g, '8').replace(/[zZ]/g, '2');
+    const amount = text !== token.text && token.text.length < 12 ? parseAmount(text) : null;
     if (amount) found.push({ ...amount, token: [token] });
   }
   return found;
