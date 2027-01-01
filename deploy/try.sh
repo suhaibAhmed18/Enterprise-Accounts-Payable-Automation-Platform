@@ -8,6 +8,7 @@ trap 'docker compose logs --tail 80 || true' EXIT
 ./apex setup
 sed -i 's#^APP_HOST=.*#APP_HOST=localhost#; s#^TLS=.*#TLS=internal#; s#^SMTP_URL=.*#SMTP_URL=smtp://localhost:2525#' .env
 sudo chown 1000:1000 backups 2>/dev/null || chown 1000:1000 backups
+for tls in auto internal files; do docker compose run --rm --no-deps -e TLS=$tls proxy caddy adapt --config /etc/caddy/Caddyfile > /dev/null; done
 ./apex start
 docker compose exec -T api node dist/cli.js demo
 get() { curl -ksS --fail-with-body "https://localhost$1"; }

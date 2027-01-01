@@ -1,0 +1,53 @@
+# How Apex AP is built, and why
+
+For developers, and for people who check whether it is safe.
+
+## The parts
+
+```
+browser ── proxy (Caddy, TLS) ──┬── website (Next.js)
+other systems ──────────────────┴── API (NestJS) ─────── PostgreSQL ── pages in a folder or S3
+                                    worker, the same program ──┘
+                                    └── mail, mailbox, Business Central
+```
+
+One program, not many services. The API and the worker are the same code with another `ROLE`, and more workers can run side by side. Jobs wait in PostgreSQL and not in a queue of their own, so a change and the work that follows from it are saved together or not at all. The price is that the database does a little more. At 50,000 invoices a month that is far from a limit.
+
+## The way of an invoice
+
+`reading` → `checks` → `approval` → `posting` → `posted`, or `rejected` at any point before posting.
+
+Every check looks at the whole invoice again after every change (`packages/shared/src/checks.ts`), so the order in which things are corrected does not matter. What is wrong becomes a problem with an owner and a reason. Somebody can accept a difference, and then exactly this difference is accepted: if it grows, it is a new one. When anything that was approved changes, the approval starts again.
+
+## Rules that the program cannot break
+
+| Rule | Where it is kept |
+| :--- | :--- |
+| Nobody approves an invoice they entered or changed | `invoice_hands`, checked when people are asked and again when they decide |
+| A new bank account needs two people | A constraint in the database, besides the program |
+| Nobody publishes approval rules they wrote | `rules.service.ts`, while there is a second controller |
+| An invoice is posted once | The ERP's own guard, our reference on the draft, and one running attempt for each invoice in the database |
+| The audit trail cannot be changed | Each entry is sealed with the one before it by the database. The program's login cannot change it, and once a day the newest entry is signed with a key that the database does not have |
+| Being an administrator gives no right over invoices | The roles in `packages/shared/src/people.ts` |
+
+## Safety
+
+- **Every address says who may call it**, or the server does not start. Permissions count for one company. `test/walls.test.ts` tries every address as every role, as a visitor, with a key, and from another website.
+- **Secrets** (bank accounts, tax IDs, passwords of connections, codes) are encrypted with AES-256-GCM, each bound to its row. They are never sent back to a browser.
+- **Passwords** are kept with Argon2id, and wrong ones slow down further attempts. Codes from an app can be required. Before the most sensitive steps, people confirm again that it is them.
+- **Sessions** are random numbers in a cookie that scripts cannot read. The database holds only their fingerprint.
+- **Files from strangers** are judged by what is in them, can be scanned for viruses, and are opened in a thread with limits for time and memory. They are never shown as a page.
+- **The website** runs only its own scripts. A strict content security policy with a new random word for each page stops everything else.
+- **Addresses that administrators enter** may not point into the private network, unless the installation allows it.
+- **Two logins for the database**: the owner changes tables, the program only fills them.
+- **Errors** tell people what they can do. Everything else goes into the log, under a number.
+
+## Reading without a cloud
+
+Pages are read on the server itself. A PDF has its text inside, and a scan goes through text recognition (Tesseract). Each value comes with a confidence. Below 80 percent a person compares it with the page, and the place is marked. What people correct is remembered for that supplier.
+
+## Limits
+
+- No payments, no goods receipts, no credit memos to Business Central, no electronic invoices, no supplier portal. These were left out of the first version on purpose.
+- Backups are made once or twice a day. For less loss, use a PostgreSQL with point-in-time recovery.
+- One server. If it fails, a new one takes the newest backup.

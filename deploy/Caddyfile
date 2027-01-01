@@ -1,19 +1,21 @@
 # TLS in .env chooses one of these three.
 (auto) {
 	# A certificate from Let's Encrypt. The server has to be reachable from the internet under its name.
+	encode zstd gzip
 }
 (internal) {
 	# A certificate of our own. Browsers trust it only after its root was installed on them.
 	tls internal
+	encode zstd gzip
 }
 (files) {
 	# A certificate of your company, as certs/cert.pem and certs/key.pem.
 	tls /certs/cert.pem /certs/key.pem
+	encode zstd gzip
 }
 
 {$APP_HOST} {
 	import {$TLS}
-	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains"
 		-Server
