@@ -217,6 +217,18 @@ describe('a draft of ours that was left behind', () => {
     expectBookedOnce(mock);
   });
 
+  it('is the oldest one when crashes left several, and the others are removed', async () => {
+    const { mock, company, draft } = await leftBehind();
+    const marker = draft.lines[0]!.description;
+    for (let count = 0; count < 5; count++) {
+      company.create({ vendorId: draft.vendorId, vendorInvoiceNumber: 'LP-2201', postingDate: draft.postingDate, purchaseInvoiceLines: [{ lineType: 'Comment', description: marker }] });
+    }
+    // Business Central promises no order, so every server has to find the same one by itself.
+    company.invoices.reverse();
+    expect(await connect(mock).post(COMPANY, approved())).toMatchObject({ id: draft.id });
+    expectBookedOnce(mock);
+  });
+
   it('is replaced when the invoice was approved with other content meanwhile', async () => {
     const { mock, draft } = await leftBehind();
     const lines = approved().lines.map((line, index) => (index === 2 ? { ...line, unitPrice: '45', amount: '45' } : line));
