@@ -17,7 +17,7 @@ export async function tell(k: Work['read'], p: ProviderRow, who: Proven, started
   const say = (good: boolean, text: string) => findings.push({ good, text });
   say(true, `${p.name} signed you in, and the answer is genuine.`);
   // Some providers can send nothing else, so this is a warning and no more.
-  if (p.kind === 'saml' && who.subject.includes('@')) say(false, 'The name ID is an email address. If it moves on to somebody else, that person gets this account. Choose a value that stays the same, if the provider has one.');
+  if (p.kind === 'saml' && /^\S+@\S+$/.test(who.subject)) say(false, 'The name ID is an email address. If it moves on to somebody else, that person gets this account. Choose a value that stays the same, if the provider has one.');
   const allowed = who.address !== null && isAllowed(who.address, p.domains);
   if (!who.address) say(false, REASONS[who.doubt ?? 'unvouched']);
   else if (!allowed) say(false, `The email address is ${who.address}. ${REASONS.domain}`);

@@ -9,6 +9,7 @@ describe('what happened, in words', () => {
     ['person.switched_off', 'Person switched off'],
     ['company.added', 'Company added'],
     ['settings.changed', 'Settings changed'],
+    ['sign_in_provider.refused', 'Sign-in with a company account refused'],
     // From modules that do not exist yet.
     ['purchase_order.line_added', 'Purchase order line added'],
     ['approvalRule.changed', 'Approval rule changed'],

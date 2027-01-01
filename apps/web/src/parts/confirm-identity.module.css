@@ -1,0 +1,10 @@
+/* What is going on in the small window. Always there, so that a screen reader notices when it starts to say something. */
+.said:not(:empty) {
+  padding-top: 14px;
+}
+
+.problem {
+  padding-top: 14px;
+  color: var(--red);
+  font-weight: 500;
+}

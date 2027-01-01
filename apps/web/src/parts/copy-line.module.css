@@ -1,0 +1,19 @@
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  background: var(--white);
+}
+
+.line span {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+
+.line code {
+  font: 500 15px/1.4 var(--body);
+  overflow-wrap: anywhere;
+}

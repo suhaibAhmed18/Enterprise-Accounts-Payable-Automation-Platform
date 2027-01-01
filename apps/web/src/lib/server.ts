@@ -5,6 +5,17 @@ import { redirect } from 'next/navigation';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:4630';
 
+export interface Ways {
+  providers: { id: string; name: string }[];
+  /** False when only administrators may still use one. */
+  passwords: boolean;
+}
+/** How people can sign in here. When the API does not answer, the form is shown, and says so when it is sent. */
+export const waysToSignIn = async (): Promise<Ways> =>
+  fetch(`${API}/api/auth/sso/ways`, { cache: 'no-store', headers: { 'x-forwarded-for': (await headers()).get('x-forwarded-for') ?? '' } })
+    .then((res) => (res.ok ? (res.json() as Promise<Ways>) : Promise.reject(new Error(String(res.status)))))
+    .catch(() => ({ providers: [], passwords: true }));
+
 /** Asks the API who this is, before any page is shown. The API decides, this only saves a flash of an empty page. */
 export async function whoIsIt(): Promise<Me> {
   const [jar, head] = await Promise.all([cookies(), headers()]);

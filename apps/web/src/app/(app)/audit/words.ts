@@ -12,6 +12,7 @@ export const RECORDS: Record<string, string> = {
   department: 'Departments',
   person: 'People',
   settings: 'Settings',
+  sign_in_provider: 'Company accounts',
 };
 
 const ACTIONS: Record<string, string> = {
@@ -19,6 +20,9 @@ const ACTIONS: Record<string, string> = {
   'person.asked_for_new_password': 'Asked for a new password',
   'person.away': 'Absence entered',
   'person.back': 'Absence ended',
+  'person.confirmed': 'Confirmed who they are',
+  'person.connected': 'Company account connected',
+  'person.disconnected': 'Company account disconnected',
   'person.codes_off': 'Codes turned off',
   'person.codes_on': 'Codes turned on',
   'person.invited_again': 'Invitation sent again',
@@ -26,6 +30,13 @@ const ACTIONS: Record<string, string> = {
   'person.new_password': 'Password changed',
   'person.signed_in': 'Signed in',
   'person.used_recovery_code': 'Recovery code used',
+  'sign_in_provider.added': 'Company account added',
+  'sign_in_provider.changed': 'Company account changed',
+  'sign_in_provider.refused': 'Sign-in with a company account refused',
+  'sign_in_provider.removed': 'Company account removed',
+  'sign_in_provider.switched_off': 'Company account switched off',
+  'sign_in_provider.switched_on': 'Company account switched on',
+  'sign_in_provider.tested': 'Company account tested',
 };
 
 /** Decides how a value is shown. `company`, `branch` and `person` are ids, and the page looks up the name. */
@@ -33,24 +44,39 @@ export type Kind = 'money' | 'percent' | 'zone' | 'inUse' | 'roles' | 'company' 
 /** By the name of the field, or as "person.from" when it means something else there. */
 const FIELDS: Record<string, string | [label: string, kind: Kind]> = {
   active: ['State', 'inUse'],
+  addCompanyId: ['New people get it in', 'company'],
+  addPeople: 'New people are added by themselves',
+  addRole: 'Role of new people',
   approvalLimit: ['May approve up to', 'money'],
   branchId: ['Branch', 'branch'],
+  clientId: 'Client ID',
   codesRequired: 'Codes required for everybody',
   companyId: ['Company', 'company'],
   conflictReason: 'Why these roles together',
   grants: ['Roles', 'roles'],
+  domains: 'Email domains',
   email: 'Email address',
+  emailFrom: 'Attribute with the email address',
+  entityId: 'Entity ID',
   managerId: ['Manager', 'person'],
   orderNeededAbove: ['Order number needed above', 'money'],
   passwordSignIn: 'Sign-in with a password',
+  loginUrl: 'Sign-in address of Microsoft',
   priceTolerance: ['Allowed price difference', 'percent'],
   standInId: ['Stands in', 'person'],
+  signInUrl: 'Sign-in address',
   taxRate: ['Sales tax rate', 'percent'],
+  tenantId: 'Directory (tenant) ID',
   timeZone: ['Time zone', 'zone'],
   zip: 'ZIP code',
+  'person.address': 'Email address there',
+  'person.provider': 'Company account',
+  'person.subject': 'Lasting id there',
   'person.left': 'Recovery codes left',
   'person.managerId': ['Reports to', 'person'],
   'person.withCode': 'With a code',
+  'sign_in_provider.address': 'Email address',
+  'sign_in_provider.why': 'Reason',
 };
 
 /** "approvalLimit" and "line_added" become "approval limit" and "line added". */

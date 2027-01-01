@@ -7,6 +7,7 @@ import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
 import { Facts, Failed, Loading, Page } from '@/parts/page';
 import { Button, Checkbox, Dialog, SearchSelect, TextField } from '@/ui';
+import { Providers } from './providers';
 import s from './settings.module.css';
 import { sayZone, timeZones } from './zones';
 
@@ -28,7 +29,10 @@ export default function SettingsPage() {
       ) : !settings.data ? (
         <Loading what="settings" />
       ) : can('settings.edit', null) ? (
-        <SettingsForm now={settings.data} />
+        <>
+          <SettingsForm now={settings.data} />
+          <Providers />
+        </>
       ) : (
         <div className={s.readOnly}>
           <Facts

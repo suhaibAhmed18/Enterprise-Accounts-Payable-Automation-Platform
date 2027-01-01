@@ -1,4 +1,5 @@
 'use client';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
@@ -13,7 +14,7 @@ import s from './people.module.css';
 
 /** What opens below a row: everything about one person, and what can be done. */
 export function PersonPanel({ person: p, roles }: { person: Person; roles: string[] }) {
-  const { me } = useSession();
+  const { me, can } = useSession();
   const sayTime = useTime();
   const [editing, setEditing] = useState(false);
   const act = (path: string, done: string) => ({ send: () => api.post(`people/${p.id}/${path}`), done });
@@ -52,7 +53,41 @@ export function PersonPanel({ person: p, roles }: { person: Person; roles: strin
           <Button busy={on.busy} onClick={() => void on.save()}>Switch on</Button>
         ))}
       </div>
+      {can('settings.edit', null) && <CompanyAccounts person={p} />}
       {editing && <PersonForm person={p} onClose={() => setEditing(false)} />}
     </div>
+  );
+}
+
+interface Identity {
+  id: string;
+  provider: string;
+  address: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** With which company accounts this person signs in. Shown only when there are any. */
+function CompanyAccounts({ person: p }: { person: Person }) {
+  const sayTime = useTime();
+  const list = useQuery({ queryKey: ['people', 'identities', p.id], queryFn: () => api.get<Identity[]>(`people/${p.id}/identities`) });
+  const cut = useSave((id: string) => api.delete(`identities/${id}`), { done: `${p.name} is disconnected`, refresh: ['people'] });
+  if (!list.data?.length) return null;
+  return (
+    <ul className={s.accounts} aria-label={`Company accounts of ${p.name}`}>
+      {list.data.map((i) => (
+        <li key={i.id}>
+          <div>
+            <b>Signs in with {i.provider}</b>
+            <span>
+              Connected as {i.address}, {i.lastUsedAt ? `last used ${sayTime(i.lastUsedAt)}` : 'never used'}
+            </span>
+          </div>
+          <Confirm trigger={<Button busy={cut.busy}>Disconnect</Button>} title={`Disconnect ${p.name} from ${i.provider}?`} confirm="Disconnect" onConfirm={() => void cut.save(i.id)}>
+            <p>For an account that was made again at the provider, or that belongs to somebody else. The next account there with the address {p.email} is connected instead. To keep somebody out, switch them off.</p>
+          </Confirm>
+        </li>
+      ))}
+    </ul>
   );
 }

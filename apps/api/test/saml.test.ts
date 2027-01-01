@@ -316,6 +316,14 @@ it('understands certificates as people paste them, and refuses what would not pr
   expect((await admin.send('POST', 'sign-in-providers', setup({ name: 'Bad', signInUrl: 'javascript:alert(1)' }))).body.error.fields).toHaveProperty('signInUrl');
 });
 
+it('warns when the provider names people by an address that can move on', async () => {
+  const b = new Browser(w, admin);
+  const t = await b.ok('POST', `sign-in-providers/${id}/test`);
+  await b.post(idp.form(t.url, says(admin.email, { nameId: admin.email })));
+  const { good, findings } = (await b.ok('GET', `sign-in-tests/${t.id}`)).result;
+  expect([good, findings.find((f: { good: boolean }) => !f.good).text]).toEqual([true, expect.stringContaining('The name ID is an email address')]);
+});
+
 it('forgets used assertions and old attempts at night', async () => {
   await w.owner.query("update app.saml_assertions set expires_at = now() - interval '1 second'; update app.sign_in_attempts set expires_at = now() - interval '1 second'");
   const { Worker } = await import('../src/worker.js');
