@@ -105,6 +105,8 @@ export class OrgService {
       if (!Object.keys(diff).length) return;
       if (before.passwordSignIn && !body.passwordSignIn && !(await companySignInWorks(ctx.trx))) throw conflict('Nobody could sign in any more. Set up a company account below, switch it on, and sign in with it once as an administrator. Then switch off passwords.');
       await ctx.trx.updateTable('settings').set({ ...body, version: before.version + 1, updatedAt: new Date() }).execute();
+      // Out at once, as when a company account is switched off. Administrators keep their password, see auth.service.ts.
+      if (before.passwordSignIn && !body.passwordSignIn) await ctx.trx.deleteFrom('sessions').where('signedInWith', '=', 'password').where((e) => e.not(e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'sessions.userId').where('g.role', '=', 'admin')))).execute();
       ctx.audit({ action: 'settings.changed', entity: 'settings', label: body.name, data: diff });
     });
   }
