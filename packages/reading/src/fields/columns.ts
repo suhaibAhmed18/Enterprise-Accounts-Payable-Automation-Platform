@@ -58,7 +58,9 @@ function partsOf(row: Row): Part[] {
   const parts: Token[][] = [];
   for (const token of row.tokens) {
     const before = parts.at(-1)?.at(-1);
-    if (before && token.x - before.right < 0.62 * Math.min(token.size, before.size)) parts.at(-1)!.push(token);
+    // A slash holds its neighbors together: "Item number / Description".
+    const reach = [token.text, before?.text].some((text) => text === '/' || text === '&') ? 1.2 : 0.62;
+    if (before && token.x - before.right < reach * Math.min(token.size, before.size)) parts.at(-1)!.push(token);
     else parts.push([token]);
   }
   return parts.map(partOf);

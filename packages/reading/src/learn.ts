@@ -34,7 +34,7 @@ export function learn(reading: Reading, corrected: Partial<Record<FieldName, str
     if (wrong && !places.some((p) => p.label === wrong.label && p.side === wrong.side)) remember(hints.avoid, key, wrong);
     if (wrong) forget(hints.fields, key, wrong);
     // A sum can also stand under "Total" in the list of goods, where that word means something else.
-    const clear = isSum(key) ? places.filter((p) => p.side === 'right' && [null, key].includes(roleOf(p.label))) : places;
+    const clear = isSum(key) ? places.filter((p) => p.side === 'right' && (roleOf(p.label) ?? key) === key) : places;
     const best = [...(clear.length ? clear : places)].sort((a, b) => Number(!!b.label) - Number(!!a.label)).slice(0, 3);
     for (const hint of best) {
       remember(hints.fields, key, hint);

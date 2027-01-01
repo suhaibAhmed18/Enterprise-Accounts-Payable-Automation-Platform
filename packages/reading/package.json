@@ -17,8 +17,7 @@
     "typecheck": "tsc --noEmit",
     "pretest": "pnpm build",
     "test": "vitest run",
-    "preaccuracy": "pnpm build",
-    "accuracy": "node accuracy/run.ts"
+    "accuracy": "tsc -p tsconfig.accuracy.json && node build/accuracy/run.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",

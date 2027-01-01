@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import * as UTIF from 'utif2';
+import UTIF from 'utif2';
 import { ReadingError } from '../errors.js';
 import { checkSize, likelyDpi } from './check.js';
 import { grayOfRgba, type Gray } from './gray.js';

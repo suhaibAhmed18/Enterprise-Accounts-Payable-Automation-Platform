@@ -45,10 +45,11 @@ export const readCode: Reader = (tokens) => {
   if (start < 0) return null;
   const used: Token[] = [];
   for (const token of tokens.slice(start)) {
-    const text = token.text.replace(/[,;:.]+$/, '');
+    // Scans turn the S of "S2556662" into a dollar sign.
+    const text = token.text.replace(/[,;:.]+$/, '').replace(/^\$(?=\d{5,}(?:\.\d{3,})?$)/, 'S');
     const before = used.at(-1);
     if (before && (token.x - before.right > token.size * 0.8 || used.length === 3)) break;
-    if (looksLikeCode(text)) used.push(token);
+    if (looksLikeCode(text)) used.push(text.startsWith('S') && token.text.startsWith('$') ? { ...token, text, confidence: Math.min(token.confidence, 0.5) } : token);
     // "INV 10442": letters belong to the number only in front of it.
     else if (!used.length && /^[A-Z]{1,4}-?$/.test(text)) used.push(token);
     else break;

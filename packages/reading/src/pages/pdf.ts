@@ -1,16 +1,12 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/types/src/display/api.js';
 import type { PageViewport } from 'pdfjs-dist/types/src/display/page_viewport.js';
 import { ReadingError } from '../errors.js';
 import { limits } from '../limits.js';
+import { LocalFiles } from './assets.js';
 import { grayOfCanvas } from './gray.js';
 import type { PagePicture } from './picture.js';
-
-const assets = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
-const folder = (name: string) => `${join(assets, name)}/`.replaceAll('\\', '/');
 
 /** A piece of text as the PDF placed it, in points on the page as displayed. */
 export interface Piece {
@@ -40,10 +36,7 @@ export class PdfFile {
       const doc = await pdfjs.getDocument({
         data: bytes,
         verbosity: 0,
-        standardFontDataUrl: folder('standard_fonts'),
-        cMapUrl: folder('cmaps'),
-        wasmUrl: folder('wasm'),
-        iccUrl: folder('iccs'),
+        BinaryDataFactory: LocalFiles,
         useWorkerFetch: false,
         enableXfa: false,
         maxImageSize: limits.imagePixels,

@@ -1,44 +1,18 @@
-import type { Cell, Row } from '../layout/rows.js';
-import { cellOf, textOf } from '../layout/rows.js';
-import type { Token } from '../layout/tokens.js';
+import { cellOf, type Cell, type Row } from '../layout/rows.js';
 import type { FieldName } from '../types.js';
-import { parseAmount } from '../values/amount.js';
 import { parseEmail, parsePhone, siteName } from '../values/codes.js';
-import { parseDate } from '../values/date.js';
 import { valueOf, type Values } from './candidates.js';
 import type { Context } from './context.js';
 import type { Kind, Label } from './labels.js';
-import { roleOf } from './roles.js';
-import { likeness, nameKey, nearlySame, phraseOf, sameCompany } from './words.js';
+import { addressUnder, fitsSite, isAddressLine, isName, nameText } from './names.js';
+import { readSupplier, type Name } from './supplier.js';
+import { likeness, nameKey, nearlySame, sameCompany } from './words.js';
 
 /** The lines under or beside a label such as "Bill to". */
 export interface Block {
   kind: Kind;
   label: Label;
   lines: Cell[];
-}
-
-const LEGAL = /\b(?:inc|incorporated|llc|l\.l\.c|llp|l\.l\.p|lp|ltd|limited|corp|corporation|co|company|pllc|p\.c|n\.a|plc|gmbh)\b\.?,?$/i;
-const TRADE =
-  /\b(?:supply|supplies|supplier|services?|group|industries|industrial|systems?|solutions?|associates|partners|distributors?|distributing|distribution|manufacturing|mfg|materials|products|foods?|produce|construction|contractors?|contracting|electric(?:al)?|plumbing|mechanical|hvac|landscaping|trucking|transport(?:ation)?|logistics|freight|express|rentals?|equipment|tools?|printing|press|graphics|designs?|studios?|consulting|consultants|law|attorneys|staffing|cleaning|janitorial|uniforms?|linen|chemicals?|labs?|laborator(?:y|ies)|scientific|medical|pharma(?:cy|ceuticals)?|technolog(?:y|ies)|software|networks?|communications|telecom|energy|power|utilit(?:y|ies)|water|waste|recycling|steel|metals?|lumber|hardware|concrete|paving|roofing|paper|packaging|office|security|engineering|architects?|media|marketing|hosting|data|brothers|bros|sons|& co|farms?|dairy|bakery|seafood|coffee|roasters|brewing|wholesale|trading|enterprises|holdings|international|america|usa|works|shop|center|agency|bureau|district|cooperative|co-op)\b/i;
-const TITLES = /^(?:(?:tax|sales|freight|commercial|service|original|final|customer|progress|rental)? ?(?:invoice|bill|statement|receipt)(?: of account)?|credit ?(?:memo|note|memorandum)?|page.*|original|duplicate|copy|paid|past due|thank you.*|remittance.*|statement.*|packing slip|customer copy|office copy|file copy|united states|usa|u\.?s\.?a\.?|confidential|draft|attorneys at law|.*@.*|www\..*|http.*)$/i;
-const STREET = /^(?:\d+[a-z]?[ -].*\b(?:st|street|ave|avenue|rd|road|blvd|boulevard|dr|drive|ln|lane|way|pkwy|parkway|hwy|highway|ct|court|pl|place|cir|circle|ter|terrace|route|rte|plaza|sq|square|loop|trail|trl|pike|row|center|suite|ste|unit|floor)\b.*|p\.? ?o\.? ?box.*|(?:suite|ste|unit|floor|dept|department|bldg|building|lockbox|attn|c\/o)\b.*|\d+ [nsew]\.? .*|\d{2,5} [a-z]+(?: [a-z0-9]+){0,4})$/i;
-const STATE = 'A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|P[AR]|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]';
-const CITY = new RegExp(`\\b(?:${STATE})\\.? +\\d{5}(?:-\\d{4})?\\b|,\\s*(?:${STATE})$|\\b\\d{5}-\\d{4}$`);
-
-export const isAddressLine = (text: string) => STREET.test(text.trim()) || CITY.test(text);
-
-/** Cuts "Acme Corp | 12 Main St | Ohio" and the like at its marks and where the address begins. */
-function pieces(cell: Cell): Cell[] {
-  const parts: Token[][] = [[]];
-  cell.tokens.forEach((token, i) => {
-    const part = parts.at(-1)!;
-    const startsAddress = /^(?:\d{2,5}|P\.?O\.?)$/i.test(token.text) && part.length > 0 && !/^\d/.test(part[0]!.text);
-    if (/^[|\u00b7\u2022\u2013~*]$/.test(token.text)) parts.push([]);
-    else if (startsAddress && isAddressLine(textOf(cell.tokens.slice(i)))) parts.push([token]);
-    else part.push(token);
-  });
-  return parts.filter((p) => p.length).map((p) => cellOf(p, cell.row, cell.index));
 }
 
 /** Collects the lines that belong to a label. */
@@ -84,29 +58,13 @@ const under = (context: Context, x: number, row: Row, size: number) => {
   return !!next && next.page === row.page && next.base - row.base < 1.8 * Math.max(size, next.size) && next.cells.some((c) => Math.abs(c.x - x) < 1.2 * c.size);
 };
 
-const isName = (text: string) => {
-  const clean = text.trim();
-  return clean.length >= 3 && clean.length <= 60 && /[a-z]{2}/i.test(clean) && !TITLES.test(clean) && !isAddressLine(clean) && !parsePhone(clean) && !parseDate(clean) && !parseAmount(clean) && (clean.match(/\d/g)?.length ?? 0) <= clean.length / 4;
-};
 const isPersonLine = (text: string) => /^(?:attn|attention|c\/o|care of|accounts? payable|ap department|a\/p|accounting(?: dep.*)?|customer (?:no|number|id|#).*|account.*)\b/i.test(text.trim());
-
-/** Where a company name in a line ends, when more follows it in the same cell. */
-const nameText = (cell: Cell) => cell.text.replace(/\s*[,;:|]+$/, '').replace(/\s+\(?(?:fein|ein|tax id).*$/i, '');
 
 export interface Parties {
   fields: Values;
   /** Cells of the buyer and the delivery address. */
   buyers: Set<Cell>;
   blocks: Block[];
-}
-
-interface Name {
-  cell: Cell;
-  text: string;
-  score: number;
-  /** Separate reasons to believe it. */
-  signs: number;
-  misread?: boolean;
 }
 
 export function readParties(context: Context, goods: Set<Row>): Parties {
@@ -173,152 +131,12 @@ function readBuyer(context: Context, blocks: Block[]): { text: string; cell: Cel
   return best;
 }
 
-/** Whether a name and a web address belong together: "Blue Ridge Produce" and blueridgeproduce.com. */
-export function fitsSite(name: string, site: string): boolean {
-  const words = nameKey(name).split(' ').filter((w) => w !== 'and');
-  const joined = words.join('');
-  if (!joined || site.length < 3) return false;
-  if (joined === site || (site.length >= 5 && joined.includes(site)) || (joined.length >= 5 && site.includes(joined))) return true;
-  const initials = words.map((w) => w[0]).join('');
-  if (words.length >= 2 && (site === initials || site.startsWith(initials + words.at(-1)!.slice(1)))) return true;
-  // Each part of the address starts a word of the name, in order: trihbearing, lakeshoreind.
-  let rest = site;
-  let used = 0;
-  for (const word of words) {
-    let length = 0;
-    while (length < Math.min(word.length, rest.length) && word[length] === rest[length]) length++;
-    if (length >= 3 || (length === word.length && length > 1)) {
-      rest = rest.slice(length);
-      used += length;
-    }
-  }
-  return used >= 5 && used >= site.length * 0.6;
-}
-
-function readSupplier(context: Context, goods: Set<Row>, blocks: Block[], buyers: Set<Cell>, isBuyer: (text: string) => boolean): Name | null {
-  const sites = new Set<string>();
-  const buyerSites = new Set<string>();
-  for (const row of context.rows) {
-    for (const cell of row.cells) {
-      for (const token of cell.tokens) {
-        const site = siteName(token.text);
-        if (site) (buyers.has(cell) ? buyerSites : sites).add(site);
-      }
-    }
-  }
-  const remit = new Map<Cell, Block>();
-  for (const block of blocks) if (block.kind === 'remitTo' || block.kind === 'from') for (const line of block.lines.slice(0, 2)) remit.set(line, block);
-
-  const names: Name[] = [];
-  const pagesSeen = context.pages;
-  for (const page of pagesSeen) {
-    for (const row of page.rows) {
-      if (goods.has(row)) continue;
-      for (const whole of row.cells) {
-        if (buyers.has(whole)) continue;
-        for (const cell of pieces(whole)) {
-          const block = remit.get(whole);
-          const labels = context.labelsOf.get(row)!.filter((l) => l.cell === whole);
-          const text = nameText(cell);
-          if (!isName(text) || isBuyer(text) || roleOf(phraseOf(cell.tokens, context.recognized))) continue;
-          if (labels.some((l) => l.from === 0 && l.to >= whole.tokens.length)) continue;
-          if (labels.length && !block && labels[0]!.from === 0 && labels[0]!.kind !== 'from' && labels[0]!.kind !== 'remitTo') continue;
-          const clean = block && labels[0]?.from === 0 && labels[0].cell === whole && block.lines[0] !== whole ? cellOf(whole.tokens.slice(labels[0].to), row) : cell;
-          const value = nameText(clean);
-          if (!value || !isName(value)) continue;
-          const words = value.split(/\s+/);
-          if (words.length > 9 || (/[.!?]$/.test(value) && !LEGAL.test(value))) continue;
-          let score = 0;
-          let signs = 0;
-          const bigger = clean.size / context.size;
-          score += Math.min(1, Math.max(0, bigger - 1) * 0.9);
-          if (bigger >= 1.25 && row.page === 1) signs++;
-          if (LEGAL.test(value)) {
-            score += 0.6;
-            signs++;
-          } else if (TRADE.test(value)) {
-            score += 0.35;
-            signs += 0.5;
-          }
-          const place = row.base / page.height;
-          if (row.page === 1 && place < 0.3) score += 0.45 * (1 - place / 0.3) + 0.15;
-          if (addressUnder(context, clean)) {
-            score += 0.5;
-            signs++;
-          }
-          const own = [...sites].filter((site) => !buyerSites.has(site));
-          if (own.some((site) => fitsSite(value, site))) {
-            score += 1;
-            signs += 1.5;
-          }
-          if (block) {
-            score += block.kind === 'from' ? 1 : block.lines[0] === whole || block.lines[0] === clean ? 0.7 : 0.1;
-            signs++;
-          }
-          if (/^[a-z]/.test(value)) score -= 0.5;
-          if (/\b(?:please|thank|your|our|this|the following|for|with|are|is|be|to)\b/i.test(value) && !LEGAL.test(value)) score -= 0.9;
-          // "Fastencr" beside fastener.com: the name was misread.
-          const joined = nameKey(value).replaceAll(' ', '');
-          const misread = context.recognized && (own.some((site) => (!joined.includes(site) && !site.includes(joined) && likeness(joined, site) > 0.75) || (site.startsWith(joined) && site.length > joined.length + 3)) || brokenOff(clean));
-          names.push({ cell: clean, text: value, score, signs, misread });
-        }
-      }
-    }
-  }
-  if (!names.length) return null;
-  // The same name in several places is the strongest sign of all.
-  const groups: Name[][] = [];
-  for (const name of names.sort((a, b) => b.score - a.score)) {
-    const group = groups.find((g) => sameCompany(g[0]!.text, name.text));
-    if (group) group.push(name);
-    else groups.push([name]);
-  }
-  const ranked = groups
-    .map((group) => {
-      const best = { ...group[0]! };
-      if (group.length > 1) {
-        best.score += 0.5;
-        best.signs += 1;
-        // A heading in capitals and the plain name elsewhere are one company; the legal form is worth keeping.
-        const full = group.find((n) => LEGAL.test(n.text) && !LEGAL.test(best.text) && n.signs >= 1);
-        if (full) Object.assign(best, { cell: full.cell, text: full.text });
-      }
-      best.signs = Math.max(...group.map((n) => n.signs)) + (group.length > 1 ? 1 : 0);
-      return best;
-    })
-    .sort((a, b) => b.score - a.score);
-  const [first, second] = ranked;
-  const lead = first!.score - (second?.score ?? 0);
-  let sure = first!.signs >= 3 ? 0.97 : first!.signs >= 2 ? 0.93 : first!.signs >= 1.5 ? 0.86 : first!.signs >= 1 ? 0.7 : 0.45;
-  if (lead < 0.25) sure *= 0.72;
-  else if (lead < 0.45) sure *= 0.9;
-  if (first!.misread) sure *= 0.75;
-  return { ...first!, score: sure };
-}
-
-/** True when a large line goes on after a gap, as when a word of a heading was not recognized. */
-function brokenOff(cell: Cell): boolean {
-  const next = cell.row.cells[cell.index + 1];
-  return !!next && Math.abs(next.size / cell.size - 1) < 0.2 && next.x - cell.right < 9 * cell.size && !TITLES.test(next.text) && !/\d/.test(next.text);
-}
-
 /** What mail addresses of companies begin with, to notice "biling@". */
 const MAILBOXES = ['billing', 'accounting', 'accounts', 'invoices', 'invoice', 'invoicing', 'receivables', 'receivable', 'payables', 'sales', 'orders', 'office', 'support', 'service', 'remittance', 'finance', 'contact', 'hello'];
 const misspelled = (mail: string) => {
   const box = mail.split('@')[0]!;
   return !MAILBOXES.includes(box) && MAILBOXES.some((known) => known.length > 4 && nearlySame(known, box));
 };
-
-/** A name over an address, left or centered, is a letterhead. */
-function addressUnder(context: Context, cell: Cell): boolean {
-  for (let i = cell.row.index + 1, seen = 0; i < context.rows.length && seen < 3; i++, seen++) {
-    const row = context.rows[i]!;
-    if (row.page !== cell.page || row.base - cell.base > 5 * cell.size) return false;
-    const line = row.cells.find((c) => Math.abs(c.x - cell.x) < 1.5 * c.size || Math.abs(c.x + c.right - cell.x - cell.right) < 3 * c.size || Math.abs(c.right - cell.right) < c.size);
-    if (line && pieces(line).some((p) => isAddressLine(p.text) || p.text.split(/,\s*/).some(isAddressLine))) return true;
-  }
-  return false;
-}
 
 type Put = (name: FieldName, value: string, cells: Cell[], confidence: number) => void;
 
@@ -397,5 +215,3 @@ function nearBuyer(cell: Cell, buyers: Set<Cell>): boolean {
   for (const buyer of buyers) if (buyer.page === cell.page && cell.base > buyer.base && cell.base - buyer.base < 2 * cell.size && Math.abs(buyer.x - cell.x) < 2 * cell.size) return true;
   return false;
 }
-
-export const phraseIn = (context: Context, cell: Cell) => phraseOf(cell.tokens, context.recognized);

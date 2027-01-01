@@ -1,7 +1,10 @@
 import type { Findings } from '../fields/find.js';
 import type { FieldName } from '../types.js';
+import { parseAmount } from '../values/amount.js';
 import type { Engine } from './engine.js';
-import { lookAt, placeOf, type Picture } from './read.js';
+import { looksAt } from './look.js';
+import { placeOf, type Picture } from './read.js';
+import { withDot } from './unread.js';
 
 /** Fields where no sum can show a misread letter. */
 const ALONE: FieldName[] = ['number', 'orderNumber', 'date', 'dueDate', 'supplierName', 'supplierTaxId', 'supplierEmail', 'supplierPhone', 'routingNumber', 'accountNumber', 'total', 'subtotal', 'taxRate'];
@@ -15,12 +18,40 @@ export async function confirm(engine: Engine, { fields }: Findings, pictures: Ma
     const page = field?.tokens[0]?.page;
     const picture = page && pictures.get(page);
     if (!field || !picture || !field.tokens.every((t) => t.page === page)) continue;
-    const again = await lookAt(engine, picture.straight, ...placeOf(field.tokens));
     const before = plain(field.tokens.map((t) => t.text).join(''));
-    if (!again || !before) continue;
-    const after = plain(again.text);
-    if (after === before || after.includes(before)) field.confidence = Math.round((1 - (1 - field.confidence) * 0.6) * 100) / 100;
-    // Amounts that add up have better witnesses than one more look.
-    else if (!(['total', 'subtotal'].includes(name) && field.confidence >= 0.9)) field.confidence = Math.round(field.confidence * 72) / 100;
+    const [x0, y0, x1, y1] = placeOf(field.tokens);
+    const looks = (await looksAt(engine, picture.straight, { x0, y0, x1, y1 })).map((look) => plain(look.text));
+    if (!before || !looks.length) continue;
+    const same = looks.filter((text) => text === before).length;
+    // Most of the looks decide. Amounts that add up have better witnesses than these.
+    if (same * 2 > looks.length) field.confidence = round(1 - (1 - field.confidence) * (same > 1 ? 0.5 : 0.75));
+    else if (!(['total', 'subtotal'].includes(name) && field.confidence >= 0.9)) field.confidence = round(field.confidence * (same ? 0.84 : 0.7));
   }
 }
+
+/** How many numbers of one document get another look. */
+const MOST = 60;
+
+/**
+ * Looks once more at numbers that do not fit together. Where most looks see something else than before, such
+ * as a dot that was lost, the word is corrected. What the sums would need plays no part in it.
+ */
+export async function lookAtDoubts(engine: Engine, { doubts }: Findings, pictures: Map<number, Picture>): Promise<boolean> {
+  let changed = false;
+  for (const token of new Set(doubts.slice(0, MOST))) {
+    const picture = pictures.get(token.page);
+    if (!picture) continue;
+    const [x0, y0, x1, y1] = placeOf([token]);
+    const spot = { x0, y0, x1, y1 };
+    const looks = (await looksAt(engine, picture.straight, spot)).map((look) => look.text.replace(/^[|[\]]+|[|[\]]+$/g, ''));
+    const most = looks.find((text) => text !== token.text && parseAmount(text) && looks.filter((t) => t === text).length * 2 > looks.length);
+    const other = most ?? (/^\d{2,6}$/.test(token.text) ? withDot(picture.straight, spot, token.text) : null);
+    if (!other) continue;
+    token.text = other;
+    token.confidence = Math.min(token.confidence, 0.85);
+    changed = true;
+  }
+  return changed;
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;

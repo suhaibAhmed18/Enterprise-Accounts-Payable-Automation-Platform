@@ -2,7 +2,7 @@ import { ReadingError } from './errors.js';
 import { findFields } from './fields/find.js';
 import { tokensOfText, wordOf, type PageTokens } from './layout/tokens.js';
 import { limits } from './limits.js';
-import { confirm } from './ocr/confirm.js';
+import { confirm, lookAtDoubts } from './ocr/confirm.js';
 import { Engine } from './ocr/engine.js';
 import { readPicture, type Picture } from './ocr/read.js';
 import { isUsable, PdfFile } from './pages/pdf.js';
@@ -80,8 +80,12 @@ export async function readDocument(file: Uint8Array, type: FileType, options: Re
     if (!count) problems.push('No text was found in this file.');
 
     const recognized = engine !== undefined;
-    const findings = findFields(pages, { recognized, ourNames: options.ourNames ?? [], ...(options.hints ? { hints: options.hints } : {}) });
-    if (engine && !late()) await confirm(engine, findings, pictures);
+    const find = () => findFields(pages, { recognized, ourNames: options.ourNames ?? [], ...(options.hints ? { hints: options.hints } : {}) });
+    let findings = find();
+    if (engine && !late()) {
+      if (await lookAtDoubts(engine, findings, pictures)) findings = find();
+      await confirm(engine, findings, pictures);
+    }
     const fields: Reading['fields'] = {};
     for (const [name, { tokens: _, ...found }] of Object.entries(findings.fields)) fields[name as keyof typeof fields] = found satisfies Found;
     return {

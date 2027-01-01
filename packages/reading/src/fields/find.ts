@@ -1,4 +1,4 @@
-import type { PageTokens } from '../layout/tokens.js';
+import type { PageTokens, Token } from '../layout/tokens.js';
 import type { FieldName, LayoutHints, ReadLine } from '../types.js';
 import { moneyText, parseAmount } from '../values/amount.js';
 import { readBank } from './bank.js';
@@ -7,7 +7,8 @@ import { contextOf, type Context } from './context.js';
 import { readCurrency } from './currency.js';
 import { applyHints, familiarity, taughtRoles } from './hints.js';
 import { readParties } from './parties.js';
-import { readGoods, readLooseGoods, type Goods } from './table.js';
+import { readLooseGoods } from './loose.js';
+import { readGoods, type Goods } from './table.js';
 import { readTotals, type Totals } from './totals.js';
 import { phraseOf } from './words.js';
 import type { Row } from '../layout/rows.js';
@@ -16,6 +17,8 @@ export interface Findings {
   fields: Values;
   lines: ReadLine[];
   problems: string[];
+  /** Numbers that do not fit together, so that a scan can be looked at again. */
+  doubts: Token[];
 }
 
 export interface FindOptions {
@@ -49,15 +52,23 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
   set('orderNumber', candidatesFor(context, 'orderNumber', readCode, goods.rows).filter((c) => c.value !== fields.number?.value || c.score > 0.9));
   set('supplierTaxId', candidatesFor(context, 'supplierTaxId', readTaxId, goods.rows).map((c) => (c.label && [...parties.buyers].includes(c.label.cell) ? { ...c, score: 0.2 } : c)));
   const currency = readCurrency(context);
-  if (currency) fields.currency = currency;
+  // Without an amount there is nothing to have a currency.
+  if (currency && (currency.tokens.length || fields.total || goods.items.length)) fields.currency = currency;
   if (known) applyHints(context, hints, fields);
 
+  if (context.recognized) for (const name of ['number', 'orderNumber'] as const) if (fields[name] && isAmbiguous(fields[name].value)) fields[name].confidence = Math.min(fields[name].confidence, 0.65);
   settleDates(fields, problems);
+  const credit = isCredit(context);
+  if (credit && context.recognized) mendSigns(goods, totals);
   const lines = settleLines(goods, totals, problems);
-  if (isCredit(context)) makeNegative(fields, lines, problems);
+  if (credit) makeNegative(fields, lines, problems);
   explainTotals(totals, problems);
-  return { fields, lines, problems };
+  const doubts = [...goods.items.filter((i) => i.agrees === false).flatMap((i) => i.numbers), ...(totals.agrees === false ? totals.entries.flatMap((e) => e.tokens) : [])];
+  return { fields, lines, problems, doubts };
 }
+
+/** Letters next to digits they look like, as in "P0O-1287" or "INV-O231". Usual beginnings such as PO0 are fine. */
+const isAmbiguous = (code: string) => /0O|O0|\dO|O\d|[lI|]\d|\d[lI|]/.test(code.replace(/^(?:PO|SO|CO|WO|MO|TO|RO|DO|NO)(?=[\d-])/, ''));
 
 /** Next to a label, or right under the title of the page. */
 function numbers(context: Context, goods: Set<Row>): Candidate[] {
@@ -140,9 +151,22 @@ function isCredit(context: Context): boolean {
   return context.rows.some((row) =>
     row.cells.some((cell) => {
       const phrase = phraseOf(cell.tokens, context.recognized);
-      return /^(?:sales |customer |vendor |supplier )?(?:credit (?:memo|note|memorandum|invoice)|cr memo)$/.test(phrase) ? cell.size >= context.size : /^credit (?:memo|note) (?:number|no|#|date)/.test(phrase);
+      return /^(?:sales |customer |vendor |supplier )?(?:credit (?:memo|note|memorandum|invoice)|cr memo)$/.test(phrase) ? cell.size >= context.size : /^credit (?:memo |note )?(?:number|no|#|date)|^(?:credit total|total credit|balance credit|credit due)$/.test(phrase);
     }),
   );
+}
+
+/** The minus behind an amount is easily lost in a scan. The sum shows on which lines. */
+function mendSigns({ items }: Goods, totals: Totals): void {
+  const target = totals.goods ?? 0;
+  const size = items.reduce((total, i) => total + Math.abs(i.amount?.units ?? 0), 0);
+  if (target >= 0 || Math.abs(size + target) > 150) return;
+  for (const { amount, line } of items) {
+    if (!amount || amount.units <= 0) continue;
+    amount.units = -amount.units;
+    line.amount = `-${line.amount}`;
+    if (line.quantity && !line.quantity.startsWith('-')) line.quantity = `-${line.quantity}`;
+  }
 }
 
 /** Many credit memos print plain amounts. They come out negative, so they can never be paid by mistake. */

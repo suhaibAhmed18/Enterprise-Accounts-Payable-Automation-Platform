@@ -4,10 +4,11 @@
  *   --kind text|scan|all  PDFs with text, scans of them, or both
  *   --seeds 3             how many invoices of each layout as text
  *   --scans 2             how many scans of each layout
- * The held-out layouts were never looked at while the reader was written, so only sums are printed for them.
+ * Nobody who worked on the reader looked at the held-out layouts, so only sums are printed for them. The
+ * reviewed layouts were a held-out set once; they were opened to find out what was missing.
  */
 import { parseArgs } from 'node:util';
-import { readInvoice } from '../src/index.js';
+import { learn, readInvoice } from '../src/index.js';
 import type { FieldName, FileType, Reading } from '../src/types.js';
 import { heldout } from './heldout/index.js';
 import { reviewed } from './reviewed/index.js';
@@ -25,7 +26,6 @@ const { values } = parseArgs({
     kind: { type: 'string', default: 'all' },
     seeds: { type: 'string', default: '4' },
     scans: { type: 'string', default: '3' },
-    unknown: { type: 'boolean', default: false },
   },
 });
 
@@ -126,7 +126,7 @@ async function work(): Promise<void> {
     const sent = style ? await asSent(sample.pdf, styles[style], seed, done) : { file: sample.pdf, type: 'application/pdf' as const };
     const start = performance.now();
     try {
-      table.score(await readInvoice(sent.file, sent.type, values.unknown ? {} : { ourNames: sample.truth.ourNames }), sample.truth);
+      table.score(await readInvoice(sent.file, sent.type, { ourNames: sample.truth.ourNames }), sample.truth);
     } catch (error) {
       table.failures.push((error as Error).message);
       table.score({ engine: 'text', pages: 1, fields: {}, lines: [], words: [], problems: [] }, sample.truth);
@@ -138,7 +138,37 @@ async function work(): Promise<void> {
 // Two at a time: recognition needs a few hundred megabytes for each page it works on.
 await Promise.all([work(), work()]);
 
+/**
+ * What one corrected invoice is worth: a person puts right what came out wrong on the first invoice of a
+ * layout, and the next one is read without and with that memory. The makers of these invoices differ from
+ * one to the next, so nothing about the supplier itself is taught.
+ */
+async function measureLearning(): Promise<void> {
+  const facts = ['supplierName', 'supplierTaxId', 'supplierEmail', 'supplierPhone', 'currency'];
+  const count = { layouts: 0, before: 0, after: 0, wrongAfter: 0, all: 0 };
+  for (const layout of layouts) {
+    const [first, next] = [await layout.make(301), await layout.make(302)];
+    const reading = await readInvoice(first.pdf, 'application/pdf', { ourNames: first.truth.ourNames });
+    const names = FIELDS.filter((name) => !facts.includes(name));
+    const corrected = Object.fromEntries(names.filter((name) => (judge(name, reading, first.truth) ?? 'right') !== 'right').map((name) => [name, first.truth.fields[name] ?? '']));
+    if (!Object.keys(corrected).length) continue;
+    count.layouts++;
+    const hints = learn(reading, corrected);
+    const without = await readInvoice(next.pdf, 'application/pdf', { ourNames: next.truth.ourNames });
+    const taught = await readInvoice(next.pdf, 'application/pdf', { ourNames: next.truth.ourNames, hints });
+    for (const name of names) {
+      const verdict = judge(name, taught, next.truth);
+      if (judge(name, without, next.truth) === 'right') count.before++;
+      if (verdict === 'right') count.after++;
+      if (verdict === 'wrong') count.wrongAfter++;
+      if (next.truth.fields[name] !== undefined) count.all++;
+    }
+  }
+  console.log(`\nLearning: ${count.layouts} of ${layouts.length} layouts had something to correct. On their next invoice ${count.before} of ${count.all} fields were right before and ${count.after} after one correction, ${count.wrongAfter} wrong but sure.`);
+}
+
 const name = layouts === tuned ? 'Tuned layouts' : layouts === reviewed ? 'Reviewed layouts' : 'Held-out layouts';
 if (text.documents) text.print(`${name}, PDFs with text`);
 if (low.documents) low.print(`${name}, scans at 200 dpi`);
 if (high.documents) high.print(`${name}, scans at 300 dpi`);
+if (values.kind !== 'scan') await measureLearning();

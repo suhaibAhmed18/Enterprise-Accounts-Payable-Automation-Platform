@@ -2,7 +2,7 @@ import type { Gray } from '../pages/gray.js';
 import { shrink } from './clean.js';
 import type { RawWord } from './engine.js';
 
-interface Spot {
+export interface Spot {
   x0: number;
   y0: number;
   x1: number;
@@ -40,6 +40,28 @@ export function unreadSpots(page: Gray, words: RawWord[], usual: number): Spot[]
     else groups.push({ x0: glyph.x0, y0: glyph.y0, x1: glyph.x1, y1: glyph.y1 });
   }
   return groups.map((g) => ({ x0: g.x0 * HALF, y0: g.y0 * HALF, x1: (g.x1 + 1) * HALF, y1: (g.y1 + 1) * HALF }));
+}
+
+/**
+ * Finds the dot in a number that came out without one: "29" for 2.9. Gives the number with the dot where
+ * its ink stands between the digits, or null when there is none or when the picture is not clear.
+ */
+export function withDot({ width, data }: Gray, spot: Spot, digits: string): string | null {
+  const [x0, y0, x1, y1] = [Math.max(0, Math.round(spot.x0) - 3), Math.round(spot.y0), Math.min(width, Math.round(spot.x1) + 3), Math.round(spot.y1) + 4];
+  const [wide, tall] = [x1 - x0, y1 - y0];
+  const ink = new Uint8Array(wide * tall);
+  for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) ink[y * wide + x] = (data[(y + y0) * width + x + x0] ?? 255) < 140 ? 1 : 0;
+  const found = shapes(ink, wide, tall).sort((a, b) => a.x0 - b.x0);
+  const height = Math.max(...found.map((s) => s.y1 - s.y0 + 1));
+  const numbers = found.filter((s) => s.y1 - s.y0 + 1 > height * 0.8);
+  const floor = Math.max(...numbers.map((s) => s.y1));
+  const dots = found.filter((s) => {
+    const [w, h] = [s.x1 - s.x0 + 1, s.y1 - s.y0 + 1];
+    return h < height * 0.26 && w < height * 0.26 && h > height * 0.08 && w > height * 0.08 && Math.abs(s.y1 - floor) < height * 0.12 && s.x0 > numbers[0]!.x0 && s.x1 < numbers.at(-1)!.x1;
+  });
+  if (dots.length !== 1 || numbers.length !== digits.length) return null;
+  const before = numbers.filter((s) => s.x0 < dots[0]!.x0).length;
+  return `${digits.slice(0, before)}.${digits.slice(before)}`;
 }
 
 /** Connected ink, with its box and its size. */

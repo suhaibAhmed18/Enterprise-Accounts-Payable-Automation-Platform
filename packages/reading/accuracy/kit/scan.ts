@@ -1,7 +1,9 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { createCanvas, ImageData, type Canvas } from '@napi-rs/canvas';
 import { PDFDocument } from 'pdf-lib';
-import { PdfFile } from '../../src/pages/pdf.js';
-import type { Gray } from '../../src/pages/gray.js';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { grayOfCanvas, type Gray } from '../../src/pages/gray.js';
 import { Random } from './random.js';
 
 export interface ScanStyle {
@@ -35,13 +37,22 @@ export function canvasOf({ width, height, data }: Gray): Canvas {
   return canvas;
 }
 
-/** Prints each page and scans it again, badly if asked to. */
+const fonts = `${join(dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')), 'standard_fonts')}/`.replaceAll('\\', '/');
+
+/** Prints each page and scans it again, badly if asked to. Drawn apart from the reader, with the usual typefaces. */
 export async function scan(pdf: Uint8Array, style: ScanStyle, seed = 1): Promise<Gray[]> {
-  const file = await PdfFile.open(pdf.slice());
+  const loading = getDocument({ data: pdf.slice(), verbosity: 0, standardFontDataUrl: fonts });
+  const file = await loading.promise;
   const random = new Random(seed * 7919);
   const pages: Gray[] = [];
-  for (let n = 1; n <= file.count; n++) pages.push(copy((await file.image(n, style.dpi)).picture, style, random));
-  await file.close();
+  for (let n = 1; n <= file.numPages; n++) {
+    const page = await file.getPage(n);
+    const viewport = page.getViewport({ scale: style.dpi / 72 });
+    const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
+    await page.render({ canvas: canvas as never, viewport }).promise;
+    pages.push(copy(grayOfCanvas(canvas), style, random));
+  }
+  await loading.destroy();
   return pages;
 }
 

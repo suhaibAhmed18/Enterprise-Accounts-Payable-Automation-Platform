@@ -5,7 +5,7 @@ import { evenOut, middleOf, withoutRules, withoutSpecks } from './clean.js';
 import type { Engine, RawWord } from './engine.js';
 import { merge, type SettledWord } from './merge.js';
 import { adjust, slantOf, turn, type Quarter } from './turn.js';
-import { unreadSpots } from './unread.js';
+import { askAgain, letterSize, readRest } from './look.js';
 
 /** Tesseract reads best when letters are about this fine. */
 const DPI = 300;
@@ -86,58 +86,6 @@ function qualityOf(words: RawWord[]): number {
     weight += letters;
   }
   return weight ? sum / weight : 0;
-}
-
-/** Usual height of a line of text in pixels. */
-function letterSize(words: RawWord[]): number | null {
-  const sizes = words.filter((w) => w.confidence > 0.5 && /[a-z0-9]{2}/i.test(w.text)).map((w) => w.row).sort((a, b) => a - b);
-  return sizes.length >= 8 ? sizes[sizes.length >> 1]! : null;
-}
-
-/** A third, closer look at words on which the two readings differ. */
-async function askAgain(engine: Engine, straight: Gray, words: SettledWord[]): Promise<void> {
-  const disputed = words.filter((w) => w.rival !== undefined && /\w{2}|\d/.test(w.text + w.rival)).slice(0, 40);
-  for (const word of disputed) {
-    const text = await lookAt(engine, straight, word.x0, word.y0, word.x1, word.y1);
-    if (!text) continue;
-    if (text.text === word.text) word.confidence = Math.min(0.9, word.confidence / 0.62);
-    else if (text.text === word.rival) {
-      word.text = text.text;
-      word.confidence = Math.min(0.84, text.confidence);
-    }
-  }
-}
-
-/** Looks at ink that neither reading reported, such as a single digit in a column. */
-async function readRest(engine: Engine, bare: Gray, words: SettledWord[]): Promise<void> {
-  const usual = letterSize(words);
-  if (!usual) return;
-  const spots = unreadSpots(bare, words, usual);
-  // Very many spots are a picture or a pattern, not text.
-  if (spots.length > 60) return;
-  for (const spot of spots) {
-    const narrow = spot.x1 - spot.x0 < (spot.y1 - spot.y0) * 1.1;
-    const text = (narrow ? await lookAt(engine, bare, spot.x0, spot.y0, spot.x1, spot.y1, 'letter') : null) ?? (await lookAt(engine, bare, spot.x0, spot.y0, spot.x1, spot.y1));
-    if (!text || text.confidence < 0.5 || !/^[a-z0-9$#%&.,()/-]+$/i.test(text.text) || !/[a-z0-9]/i.test(text.text)) continue;
-    words.push({ text: text.text, confidence: Math.min(0.85, text.confidence), ...spot, base: spot.y1, row: usual });
-  }
-}
-
-/** Reads a small part of the page as one line, larger than before. */
-export async function lookAt(engine: Engine, { width, height, data }: Gray, x0: number, y0: number, x1: number, y1: number, mode: 'line' | 'letter' = 'line'): Promise<{ text: string; confidence: number } | null> {
-  const pad = Math.round((y1 - y0) * 0.35) + 6;
-  const left = Math.max(0, Math.floor(x0 - pad));
-  const top = Math.max(0, Math.floor(y0 - pad));
-  const right = Math.min(width, Math.ceil(x1 + pad));
-  const bottom = Math.min(height, Math.ceil(y1 + pad));
-  if (right - left < 4 || bottom - top < 4) return null;
-  // White paper all around, so that nothing touches the border.
-  const margin = 12;
-  const cut: Gray = { width: right - left + 2 * margin, height: bottom - top + 2 * margin, data: new Uint8Array((right - left + 2 * margin) * (bottom - top + 2 * margin)).fill(255) };
-  for (let y = top; y < bottom; y++) cut.data.set(data.subarray(y * width + left, y * width + right), (y - top + margin) * cut.width + margin);
-  const words = await engine.words(adjust(cut, 1.35, 0), mode, DPI * 1.35);
-  if (!words.length) return null;
-  return { text: words.map((w) => w.text).join(' '), confidence: Math.min(...words.map((w) => w.confidence)) };
 }
 
 function toTokens(page: number, words: SettledWord[], straight: Gray, source: Gray, { quarter, degrees, scale }: Pose): PageTokens {

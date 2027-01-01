@@ -15,7 +15,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "rootDir": "."
+    "rootDir": ".",
+    "paths": { "@apex/reading": ["./src/index.ts"] }
   },
   "include": ["src", "test", "accuracy", "vitest.config.ts"]
 }

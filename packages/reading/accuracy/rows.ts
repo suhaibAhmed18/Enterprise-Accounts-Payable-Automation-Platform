@@ -1,4 +1,7 @@
-/** Prints the rows and labels of one tuning invoice. */
+/**
+ * For work on the reader: prints the rows, cells and labels it sees on one layout, and the cleaned picture of a scan.
+ *   node build/accuracy/rows.js <part of an id> <seed> [scan style]
+ */
 import { writeFileSync } from 'node:fs';
 import { Engine } from '../src/ocr/engine.js';
 import { readPicture } from '../src/ocr/read.js';

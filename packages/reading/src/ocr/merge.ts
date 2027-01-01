@@ -6,12 +6,11 @@ export interface SettledWord extends RawWord {
   rival?: string;
 }
 
-const middleOf = (w: RawWord) => (w.y0 + w.y1) / 2;
-
 function touches(a: RawWord, b: RawWord): boolean {
   const wide = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-  const shorter = Math.min(a.x1 - a.x0, b.x1 - b.x0);
-  return wide > shorter * 0.5 && middleOf(a) > b.y0 && middleOf(a) < b.y1 + 1 && middleOf(b) > a.y0 - 1 && middleOf(b) < a.y1 + 1;
+  // Remains of a ruled line can stretch a box upward, so heights are compared with the lower one.
+  const tall = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return wide > Math.min(a.x1 - a.x0, b.x1 - b.x0) * 0.5 && tall > Math.min(a.y1 - a.y0, b.y1 - b.y0) * 0.5;
 }
 
 const letters = (text: string) => text.replace(/[^a-z0-9]/gi, '');
@@ -23,7 +22,7 @@ const same = (a: string, b: string) => a === b || (!/\d/.test(a) && letters(a).l
 const together = (a: number, b: number) => Math.min(0.99, 1 - (1 - a) * (1 - b) * 0.6);
 
 /** Scratches and the remains of ruled lines. */
-const isDirt = (word: RawWord) => /^[.,'`|_~\u2014\u2013\u2018\u2019:;[\]\\/*"\u00b0]+$/.test(word.text) || (/^[^a-z0-9$#%&@]+$/i.test(word.text) && word.confidence < 0.75) || word.confidence < 0.12;
+const isDirt = (word: RawWord) => /^[.,'`|_~\u2014\u2013\u2018\u2019:;[\]\\*"\u00b0]+$/.test(word.text) || (/^[^a-z0-9$#%&@]+$/i.test(word.text) && word.confidence < 0.75) || word.confidence < 0.12;
 
 /** Tesseract can report one place twice when it cuts the page into blocks that overlap. */
 function once(words: RawWord[]): RawWord[] {
@@ -39,7 +38,7 @@ function once(words: RawWord[]): RawWord[] {
 function joinNumbers(words: RawWord[]): RawWord[] {
   const out: RawWord[] = [];
   for (const word of [...words].sort((a, b) => a.x0 - b.x0)) {
-    const before = out.findLast((w) => Math.abs(w.base - word.base) < w.row * 0.25 && w.x1 <= word.x0 + 2 && word.x0 - w.x1 < Math.max(w.row, word.row) * 0.5);
+    const before = out.findLast((w) => Math.abs(w.base - word.base) < w.row * 0.25 && w.x1 <= word.x0 + 2 && word.x0 - w.x1 < Math.max(w.row, word.row) * (/[.,]$/.test(w.text) || /^[.,]/.test(word.text) ? 0.8 : 0.5));
     const number = before && ((/^[$(-]{0,3}[\d,]*\d$/.test(before.text) && /^[.,]\d*[)-]?$/.test(word.text)) || (/^[$(-]{0,3}[\d,]*\d[.,]$/.test(before.text) && /^\d{1,4}[)-]?$/.test(word.text)));
     if (before && number) {
       Object.assign(before, { text: before.text + word.text, x1: word.x1, y0: Math.min(before.y0, word.y0), y1: Math.max(before.y1, word.y1), confidence: word.text.length === 1 ? before.confidence : Math.min(before.confidence, word.confidence) });
@@ -68,7 +67,8 @@ export function merge(first: RawWord[], second: RawWord[]): SettledWord[] {
     const other = others[0]!;
     if (others.length === 1 && same(word.text, other.text)) {
       used.add(other);
-      out.push({ ...word, confidence: together(word.confidence, other.confidence) });
+      const { x0, x1, y0, y1 } = other.y1 - other.y0 < word.y1 - word.y0 ? other : word;
+      out.push({ ...word, x0, x1, y0, y1, confidence: together(word.confidence, other.confidence) });
       continue;
     }
     if (others.length > 1) {
@@ -96,6 +96,12 @@ export function merge(first: RawWord[], second: RawWord[]): SettledWord[] {
       continue;
     }
     used.add(other);
+    // "45" beside "1.45": the longer one saw more of the same ink.
+    const [long, short] = word.x1 - word.x0 > other.x1 - other.x0 ? [word, other] : [other, word];
+    if (long.x1 - long.x0 > (short.x1 - short.x0) * 1.25 && long.text.includes(short.text) && long.confidence > 0.5) {
+      out.push({ ...long, confidence: long.confidence * 0.94 });
+      continue;
+    }
     const [best, rest] = word.confidence >= other.confidence ? [word, other] : [other, word];
     out.push({ ...best, confidence: best.confidence * 0.62, rival: rest.text });
   }
@@ -113,5 +119,9 @@ function index(words: RawWord[]): (word: RawWord) => RawWord[] {
   for (const word of words) {
     for (let band = Math.floor(word.y0 / size); band <= Math.floor(word.y1 / size); band++) bands.set(band, [...(bands.get(band) ?? []), word]);
   }
-  return (word) => bands.get(Math.floor(middleOf(word) / size)) ?? [];
+  return (word) => {
+    const found = new Set<RawWord>();
+    for (let band = Math.floor(word.y0 / size); band <= Math.floor(word.y1 / size); band++) for (const other of bands.get(band) ?? []) found.add(other);
+    return [...found];
+  };
 }

@@ -71,7 +71,8 @@ interface Band {
   y0: number;
   x1: number;
   y1: number;
-  shade: number;
+  /** Its darkness at each column, because a shadow can fall over it. */
+  shades: Uint8Array;
 }
 
 /** The value in the middle when all pixels are sorted. */
@@ -115,37 +116,49 @@ function darkBands(page: Gray, blocks: Gray, factor: number, paper: number): Ban
     }
     const [w, h] = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1];
     if (w < 8 || h < 4 || size < w * h * 0.62) continue;
-    bands.push(exact(page, { x0: box.x0 * factor, y0: box.y0 * factor, x1: (box.x1 + 1) * factor, y1: (box.y1 + 1) * factor, shade: 0 }, factor));
+    const band = exact(page, { x0: box.x0 * factor, y0: box.y0 * factor, x1: Math.min(page.width, (box.x1 + 1) * factor), y1: Math.min(page.height, (box.y1 + 1) * factor) }, factor);
+    if (band) bands.push(band);
   }
   return bands;
 }
 
-/** Moves the edges of a band from whole blocks to the pixel where the dark begins. */
-function exact(page: Gray, band: Band, factor: number): Band {
+/** Moves the edges of a band from whole blocks to the pixel where the dark begins. Null for what has no straight edges, such as large letters. */
+function exact(page: Gray, band: Omit<Band, 'shades'>, factor: number): Band | null {
+  const shades = new Uint8Array(page.width);
+  const reach = factor * 6;
   const counts = new Uint32Array(256);
-  let total = 0;
-  for (let y = band.y0; y < Math.min(band.y1, page.height); y += 2) for (let x = band.x0; x < Math.min(band.x1, page.width); x += 2, total++) counts[page.data[y * page.width + x]!]!++;
-  let shade = 0;
-  for (let seen = counts[0]!; seen < total / 2; ) seen += counts[++shade]!;
-  const inBand = (x: number, y: number) => x >= 0 && y >= 0 && x < page.width && y < page.height && Math.abs(page.data[y * page.width + x]! - shade) < 45;
+  for (let x = band.x0; x < band.x1; x += factor) {
+    counts.fill(0);
+    let total = 0;
+    for (let y = band.y0; y < band.y1; y += 2) for (let i = Math.max(band.x0, x - reach); i < Math.min(band.x1, x + reach); i += 3, total++) counts[page.data[y * page.width + i]!]!++;
+    let shade = 0;
+    for (let seen = counts[0]!; seen < total / 2; ) seen += counts[++shade]!;
+    shades.fill(shade, x, x + factor);
+  }
+  shades.fill(shades[band.x0]!, 0, band.x0);
+  shades.fill(shades[band.x1 - 1]!, band.x1);
+  const inBand = (x: number, y: number) => x >= 0 && y >= 0 && x < page.width && y < page.height && Math.abs(page.data[y * page.width + x]! - shades[x]!) < 45;
   const row = (y: number) => {
     let hits = 0;
     let all = 0;
     for (let x = band.x0 + factor; x < band.x1 - factor; x += 3, all++) if (inBand(x, y)) hits++;
-    return hits > all * 0.45;
+    return hits / Math.max(1, all);
   };
   const column = (x: number) => {
     let hits = 0;
     let all = 0;
     for (let y = band.y0 + factor; y < band.y1 - factor; y += 2, all++) if (inBand(x, y)) hits++;
-    return hits > all * 0.45;
+    return hits / Math.max(1, all);
   };
-  const edge = (from: number, step: 1 | -1, holds: (at: number) => boolean) => {
+  const edge = (from: number, step: 1 | -1, share: (at: number) => number) => {
     let at = from - step * 2 * factor;
-    for (let i = 0; i < 4 * factor && !holds(at); i++) at += step;
+    for (let i = 0; i < 4 * factor && share(at) < 0.5; i++) at += step;
     return at;
   };
-  return { x0: edge(band.x0, 1, column), y0: edge(band.y0, 1, row), x1: edge(band.x1, -1, column) + 1, y1: edge(band.y1, -1, row) + 1, shade };
+  const found = { x0: edge(band.x0, 1, column), y0: edge(band.y0, 1, row), x1: edge(band.x1, -1, column) + 1, y1: edge(band.y1, -1, row) + 1, shades };
+  // Right inside its edges a band is evenly dark; letters are not.
+  const sides = [row(found.y0 + 3), row(found.y1 - 4), column(found.x0 + 3), column(found.x1 - 4)];
+  return Math.min(...sides) > 0.8 ? found : null;
 }
 
 /**
@@ -159,8 +172,12 @@ export function evenOut(page: Gray, dpi: number): Gray {
   const bands = darkBands(page, blocks, factor, usual);
   for (const band of bands) {
     // Blocks of a band say nothing about the paper beside it.
-    for (let y = Math.floor(band.y0 / factor); y <= Math.min(blocks.height - 1, Math.floor(band.y1 / factor)); y++) {
-      blocks.data.fill(usual, y * blocks.width + Math.max(0, Math.floor(band.x0 / factor)), y * blocks.width + Math.min(blocks.width, Math.floor(band.x1 / factor) + 1));
+    const top = Math.max(0, Math.floor(band.y0 / factor));
+    const bottom = Math.min(blocks.height - 1, Math.floor(band.y1 / factor));
+    for (let x = Math.max(0, Math.floor(band.x0 / factor)); x <= Math.min(blocks.width - 1, Math.floor(band.x1 / factor)); x++) {
+      const above = top > 2 ? blocks.data[(top - 2) * blocks.width + x]! : usual;
+      const paper = Math.abs(above - usual) < 50 ? above : usual;
+      for (let y = top; y <= bottom; y++) blocks.data[y * blocks.width + x] = paper;
     }
   }
   const paper = around(blocks, 11, 2);
@@ -178,7 +195,7 @@ export function evenOut(page: Gray, dpi: number): Gray {
     for (let y = Math.max(0, band.y0 - edge); y < Math.min(height, band.y1 + edge); y++) {
       for (let x = Math.max(0, band.x0 - edge); x < Math.min(width, band.x1 + edge); x++) {
         const inside = y >= band.y0 + edge && y < band.y1 - edge && x >= band.x0 + edge && x < band.x1 - edge;
-        apart[y * width + x] = inside ? Math.abs(data[y * width + x]! - band.shade) : 0;
+        apart[y * width + x] = inside ? Math.abs(data[y * width + x]! - band.shades[x]!) : 0;
       }
     }
   }

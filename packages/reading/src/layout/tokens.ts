@@ -124,11 +124,12 @@ function glue(tokens: Token[]): Token[] {
 
 /** Letter size and baseline from the tight box around a word, by the letters in it. Null for marks without letters. */
 export function stanceOf(text: string, top: number, bottom: number): { size: number; base: number } | null {
-  const hangs = /[gjpqyQ,;()$[\]|@/]/.test(text);
   const high = /[A-Z0-9bdfhklit$()[\]|/%&#@]/.test(text);
-  if (!hangs && !high && !/[acemnorsuvwxz]/.test(text)) return null;
-  const size = (bottom - top) / ((high ? 0.72 : 0.52) + (hangs ? 0.2 : 0));
-  return { size, base: bottom - (hangs ? size * 0.2 : 0) };
+  if (!high && !/[a-z]/.test(text)) return null;
+  // How far the deepest letter hangs below the baseline, as a share of the letter size.
+  const depth = /[gjpqy()[\]|@]/.test(text) ? 0.21 : /[,;]/.test(text) ? 0.14 : /\$/.test(text) ? 0.1 : 0;
+  const size = (bottom - top) / ((high ? 0.72 : 0.53) + depth);
+  return { size, base: bottom - size * depth };
 }
 
 export const lengthOf = (text: string) => [...text].reduce((sum, letter) => sum + breadth(letter), 0);
