@@ -12,11 +12,10 @@ import { PdfFile } from '../src/pages/pdf.js';
 import { tokensOfText } from '../src/layout/tokens.js';
 import { contextOf } from '../src/fields/context.js';
 import { readGoods } from '../src/fields/table.js';
-import { reviewed } from './reviewed/index.js';
-import { tuned } from './tuned/index.js';
+import { sets } from './sets.js';
 
 const [id = '', seed = '1', style = ''] = process.argv.slice(2);
-const sample = await [...tuned, ...reviewed].find((l) => l.id.includes(id))!.make(Number(seed));
+const sample = await [...sets.tuned, ...sets.reviewed].findLast((l) => l.id.includes(id))!.make(Number(seed));
 const pages = [];
 if (style) {
   const engine = await Engine.start();

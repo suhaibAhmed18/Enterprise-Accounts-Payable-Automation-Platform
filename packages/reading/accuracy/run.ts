@@ -4,21 +4,19 @@
  *   --kind text|scan|all  PDFs with text, scans of them, or both
  *   --seeds 3             how many invoices of each layout as text
  *   --scans 2             how many scans of each layout
- * Nobody who worked on the reader looked at the held-out layouts, so only sums are printed for them. The
- * reviewed layouts were a held-out set once; they were opened to find out what was missing.
+ * Nobody who worked on the reader looked at the held-out layouts, so only sums are printed for them.
+ * `sets.ts` says which layouts those are.
  */
 import { parseArgs } from 'node:util';
 import { learn, readInvoice } from '../src/index.js';
 import type { FieldName, FileType, Reading } from '../src/types.js';
-import { heldout } from './heldout/index.js';
-import { reviewed } from './reviewed/index.js';
 import type { Truth } from './kit/invoice.js';
 import type { Layout } from './kit/layout.js';
 import { jpeg, picturePdf, png, scan, type ScanStyle } from './kit/scan.js';
 import { isSure, judge, judgeLines, type Verdict } from './kit/score.js';
 import { styleNames, styles, type StyleName } from './kit/styles.js';
 import { tiff } from './kit/tiff-writer.js';
-import { tuned } from './tuned/index.js';
+import { sets } from './sets.js';
 
 const { values } = parseArgs({
   options: {
@@ -102,8 +100,7 @@ async function asSent(pdf: Uint8Array, style: ScanStyle, seed: number, form: num
   return { file: await picturePdf(pages, style.dpi, style.jpeg), type: 'application/pdf' };
 }
 
-const sets = { tuned, reviewed, heldout };
-const layouts = sets[values.set as keyof typeof sets] ?? heldout;
+const layouts = sets[values.set as keyof typeof sets] ?? sets.heldout;
 const text = new Table();
 const low = new Table();
 const high = new Table();
@@ -167,7 +164,7 @@ async function measureLearning(): Promise<void> {
   console.log(`\nLearning: ${count.layouts} of ${layouts.length} layouts had something to correct. On their next invoice ${count.before} of ${count.all} fields were right before and ${count.after} after one correction, ${count.wrongAfter} wrong but sure.`);
 }
 
-const name = layouts === tuned ? 'Tuned layouts' : layouts === reviewed ? 'Reviewed layouts' : 'Held-out layouts';
+const name = layouts === sets.tuned ? 'Tuned layouts' : layouts === sets.reviewed ? 'Reviewed layouts' : 'Held-out layouts';
 if (text.documents) text.print(`${name}, PDFs with text`);
 if (low.documents) low.print(`${name}, scans at 200 dpi`);
 if (high.documents) high.print(`${name}, scans at 300 dpi`);

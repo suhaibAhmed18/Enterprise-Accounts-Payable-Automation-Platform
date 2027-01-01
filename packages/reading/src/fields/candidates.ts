@@ -129,6 +129,13 @@ export function cellBelow(context: Context, label: Label): Token[] | null {
 
 const distance = (cell: Cell, label: Label) => Math.min(Math.abs(cell.x - label.x), Math.abs(cell.right - label.right), Math.abs((cell.x + cell.right - label.x - label.right) / 2));
 
+/** Buyers put words into their order numbers: "4457 SHOP". They belong to it when they fill the place to its end. */
+function withWords(all: Token[], code: NonNullable<ReturnType<Reader>>): typeof code {
+  const rest = all.slice(all.indexOf(code.tokens.at(-1)!) + 1);
+  if (!rest.length || rest.length > 2 || code.tokens[0] !== all[0] || !rest.every((t) => /^[A-Z]{2,12}$/.test(t.text))) return code;
+  return { value: `${code.value} ${rest.map((t) => t.text).join(' ')}`, tokens: [...code.tokens, ...rest], quality: code.quality * 0.95 };
+}
+
 /** Every value that stands next to a label of this kind. */
 export function candidatesFor(context: Context, kind: Kind, read: Reader, skip: Set<Row>): Candidate[] {
   const found: Candidate[] = [];
@@ -136,8 +143,10 @@ export function candidatesFor(context: Context, kind: Kind, read: Reader, skip: 
     if (label.kind !== kind) continue;
     for (const spot of spotsOf(context, label)) {
       const first = spot.tokens[0]!;
-      // Right behind "Invoice number" even 100-234-5678 is no phone number.
-      const value = read(spot.tokens) ?? (read === readCode && label.strength > 0.95 && isPhoneLike(first.text) ? { value: first.text, tokens: [first], quality: 0.88 } : null);
+      // Right behind "Invoice number" even 100-234-5678 is no phone number, and 19239.19 no amount.
+      const code = read === readCode && label.strength > 0.95 && (isPhoneLike(first.text) || /^\d{3,}\.\d{2}$/.test(first.text));
+      let value = read(spot.tokens) ?? (code ? { value: first.text, tokens: [first], quality: 0.88 } : null);
+      if (value && kind === 'orderNumber') value = withWords(spot.tokens, value);
       if (!value) continue;
       let score = label.strength * spot.factor * value.quality;
       if (spot.side === 'below' && ownedByAnother(context, label, value.tokens[0]!)) score *= 0.35;

@@ -100,6 +100,14 @@ function itemOf(context: Context, { cuts, anchor }: Draft, columns: Column[]): I
   const { quantity, price, amount, agrees } = numbersOf(context, cells);
   let item = words('item').filter((t) => /[a-z0-9]/i.test(t.text));
   let name = cuts.flatMap((c) => columns.filter((k) => k.kind === 'description').flatMap((k) => c.cells.get(k) ?? []).map((token) => ({ token, row: c.row })));
+  if (!quantity && !price && amount && columns.length > 2) {
+    // A plain charge among lines with hours: its text may begin under another column.
+    const text = anchor.row.tokens.filter((t) => !amount.token.includes(t) && /[a-z]/i.test(t.text));
+    if (text.length > name.filter((n) => n.row === anchor.row).length) {
+      name = [...text.map((token) => ({ token, row: anchor.row })), ...name.filter((n) => n.row !== anchor.row)];
+      item = [];
+    }
+  }
   const detail = new Set(cuts.filter((c) => c !== anchor && isDetail(phraseOf(c.row.tokens, context.recognized))).map((c) => c.row));
   name = name.filter((n) => !detail.has(n.row));
   let description = name.map((n) => n.token.text).join(' ');

@@ -99,7 +99,7 @@ function kindOf(phrase: string): { kind: Kind; strength: number } | null {
 export function stackedLabels(upper: Row, lower: Row, recognized: boolean): Label[] {
   if (upper.page !== lower.page || lower.base - upper.base > 1.7 * lower.size) return [];
   const labels: Label[] = [];
-  const isLabel = (cell: Cell) => cell.tokens.length <= 3 && cell.tokens.every((t) => isLabelWord(plainWord(t.text, recognized)));
+  const isLabel = (cell: Cell) => cell.tokens.length <= 3 && /[a-z]{2}/i.test(cell.text) && cell.tokens.every((t) => isLabelWord(plainWord(t.text, recognized)));
   for (const cell of lower.cells) {
     const above = upper.cells.filter((other) => overlap(cell, other) > 0.3);
     if (above.length !== 1 || !isLabel(cell) || !isLabel(above[0]!)) continue;

@@ -98,7 +98,8 @@ function bodyFrom(context: Context, all: Row[], start: number, columns: Column[]
       const last = body.at(-1);
       const gap = row.base - before.base;
       const sentence = row.tokens.length > 9 && row.cells.length === 1 && spans(row, columns) > 2;
-      if (last && (gap > 3.2 * row.size || sentence || closing(phrase))) return { body, ended: true };
+      // "Signature" can also be the last word of a long description, close under it.
+      if (last && (gap > 3.2 * row.size || sentence || (gap > 1.7 * row.size && closing(phrase)))) return { body, ended: true };
     }
     body.push(row);
   }

@@ -12,8 +12,7 @@ import type { FieldName } from '../src/types.js';
 import { scan } from './kit/scan.js';
 import { judge, judgeLines, SURE } from './kit/score.js';
 import { styleNames, styles, type StyleName } from './kit/styles.js';
-import { reviewed } from './reviewed/index.js';
-import { tuned } from './tuned/index.js';
+import { sets } from './sets.js';
 
 const [part = '', seeds = '1,2', how = 'text'] = process.argv.slice(2);
 const fields = { right: 0, unsure: 0, wrong: 0, low: 0 };
@@ -21,7 +20,7 @@ const lines = { right: 0, unsure: 0, wrong: 0 };
 const engine = how === 'text' ? null : await Engine.start();
 let turn = 0;
 
-for (const layout of [...tuned, ...reviewed].filter((l) => l.id.includes(part))) {
+for (const layout of [...sets.tuned, ...sets.reviewed].filter((l) => l.id.includes(part))) {
   for (const seed of seeds.split(',').map(Number)) {
     const sample = await layout.make(seed);
     const pages: PageTokens[] = [];

@@ -14,17 +14,17 @@ const hints = learn(reading, { number: 'INV-10442', dueDate: '2026-04-03' }, hin
 
 ## What to know
 
-- A confidence below 0.8 means that a person should look. A value the page does not show is never filled in, and nothing is changed to make a sum come out right.
+- A confidence below 0.8 means that a person should look. Nothing is changed to make a sum come out right.
+- Only two things can be there without standing on the page, and then without a `box`: the currency `USD` with 0.75 when the page names none, and what `learn` was told about the supplier itself.
 - Credit memos come out with negative amounts and quantities, also when the page prints them without a minus. `problems` says so.
 - `billTo` is the name of the billed company only. Phone numbers look like `216-555-0142`. Several printed taxes are added up.
 - `total` is the total of this invoice, not what is left after a deposit and not a balance with earlier invoices.
-- `supplierName` can have no `box`: then it was learned, because the page shows it only as a picture.
 - `engine` is `ocr` as soon as one page had to be read from its picture. Only then do words have a confidence.
 - An account number counts as a bank account only beside a routing number or with the word bank. `learn` remembers the place of bank details, never the numbers.
 
 ## Limits
 
-Each call starts one thread and ends it before it returns. `src/limits.ts` holds the limits: 60 MB, 50 pages and 120 seconds unless the caller says otherwise, 60 million pixels for a picture, 1.8 GB growth of the process. Each of them ends in a `ReadingError` with a code and a message for the user. A scanned page takes a few seconds and up to 500 MB, so read one file at a time on a small server.
+Each call starts one thread and ends it before it returns. `src/limits.ts` holds the limits: 60 MB, 50 pages and 120 seconds unless the caller says otherwise, 60 million pixels for a picture, 1.8 GB growth of the process. Each of them ends in a `ReadingError` with a code and a message for the user. A scanned page takes about 5 seconds, a crowded one up to 15, and one reading needs up to 500 MB. Read one file at a time on a small server, and give long scans a longer `timeoutMs`.
 
 ## How it works
 
@@ -36,7 +36,7 @@ Each call starts one thread and ends it before it returns. `src/limits.ts` holds
 
 ## Checking it
 
-`pnpm test` takes about a minute. `pnpm accuracy` takes about half an hour and prints, for layouts nobody tuned the reader on, how many values are correct, wrong but sure, and uncertain. `accuracy/heldout` has to stay unseen: look for causes in `accuracy/tuned` and `accuracy/reviewed` with `node build/accuracy/look.js`.
+`pnpm test` takes about a minute. `pnpm accuracy` takes about a quarter of an hour and prints, for layouts nobody tuned the reader on, how many values are correct, wrong but sure, and uncertain. `accuracy/heldout` has to stay unseen: look for causes in `accuracy/tuned` and `accuracy/reviewed` with `node build/accuracy/look.js`.
 
 ## Licenses of what it ships with
 

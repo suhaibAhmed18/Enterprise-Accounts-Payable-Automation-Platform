@@ -75,7 +75,7 @@ function entriesOf(context: Context, skip: Set<Row>): Entry[] {
       const at = row.tokens.indexOf(found.tokens[0]!);
       // Numbers in between, such as a rate in a row of boxes, explain nothing.
       const between = row.tokens.slice(start, at).filter((t) => !/^[$:]$/.test(t.text));
-      const words = between.some((t) => /[a-z]/i.test(t.text)) ? between : [];
+      const words = between.some((t) => /[a-z]/i.test(t.text)) ? between.filter((t) => !isMoney(parseAmount(t.text))) : [];
       const following = money[k + 1];
       const beside = following && row.tokens.indexOf(following.tokens[0]!) === at + found.tokens.length;
       // "Tax 8.25% 1,234.00 101.81": the last amount is the tax.
@@ -174,7 +174,8 @@ function solve(entries: Entry[], goods: number | null): Solution | null {
   const bases: { entry: Entry | null; units: number; worth: number }[] = subtotals.map((entry) => ({ entry, units: sign * entry.units, worth: 2 + (goods !== null && Math.abs(entry.units - goods) <= NEAR ? 1.5 : 0) }));
   if (goods !== null) {
     const last = Math.max(...totals.map((t) => t.row.index));
-    for (const entry of unknown) if (Math.abs(entry.units - goods) <= NEAR && !subtotals.length && entry.row.index < last) bases.push({ entry: { ...entry, role: 'subtotal' }, units: sign * goods, worth: 2.5 });
+    // Whatever it is called, even "Service charges": the amount the lines add up to is their sum.
+    for (const entry of entries) if (!['total', 'due', 'tax', 'paid', 'previous', 'page'].includes(entry.role ?? '') && Math.abs(entry.units - goods) <= NEAR && !subtotals.length && entry.row.index < last) bases.push({ entry: { ...entry, role: 'subtotal' }, units: sign * goods, worth: 2.5 });
     bases.push({ entry: null, units: sign * goods, worth: 1.4 });
   }
   // Where everything is taxed, "Taxable amount" can be the only sum in front of the tax.
@@ -234,7 +235,8 @@ export function readTotals(context: Context, goods: Goods): Totals {
     const level = (checks >= 2 ? 0.98 : 0.95) * (extra ? 0.95 : 1) * (clean ? 1 : 0.86);
     const same = entries.filter((e) => (e.role === 'total' || e.role === 'due') && e.units === total.units);
     put('total', [same.reduce((a, b) => (sureness(b.tokens) > sureness(a.tokens) ? b : a), total)], total.units, level);
-    if (subtotal) put('subtotal', [subtotal], subtotal.units, level);
+    // "Total fees" beside "Total costs" is the sum of one part only.
+    if (subtotal) put('subtotal', [subtotal], subtotal.units, extra?.role === 'subtotal' ? 0.6 : level);
     for (const role of ['freight', 'tax'] as const) {
       const used = parts.filter((e) => e.role === role);
       const zero = left.filter((e) => e.role === role && e.units === 0);

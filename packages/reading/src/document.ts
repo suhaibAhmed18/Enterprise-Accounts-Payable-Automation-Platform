@@ -43,6 +43,9 @@ async function open(file: Uint8Array, type: FileType, maxPages: number): Promise
   return { count: 1, text: async () => null, picture: async () => picture, close: closed };
 }
 
+/** Not the fault of the file, so nobody should ask the sender for another one. */
+const missing = new ReadingError('unsupported', 'Scans cannot be read on this server, because a part of the product is missing. Ask your administrator to install it again.');
+
 /** The words are worth showing even if something about them makes the search for values fail. */
 function findSafely(pages: PageTokens[], options: FindOptions): Findings {
   try {
@@ -69,7 +72,9 @@ export async function readDocument(file: Uint8Array, type: FileType, options: Re
       try {
         let tokens = await source.text(page);
         if (!tokens) {
-          engine ??= await Engine.start();
+          engine ??= await Engine.start().catch(() => {
+            throw missing;
+          });
           const { picture, dpi } = await source.picture(page);
           const outer = page <= 3 || page > source.count - 2;
           const read = await readPicture(engine, page, picture, dpi, !late() && (outer || source.count <= 8));
@@ -80,6 +85,7 @@ export async function readDocument(file: Uint8Array, type: FileType, options: Re
         pages.push(tokens);
         count += tokens.tokens.length;
       } catch (error) {
+        if (error === missing) throw error;
         failure = error;
         problems.push(`Page ${page} could not be read.`);
       }
