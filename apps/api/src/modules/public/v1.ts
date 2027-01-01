@@ -163,6 +163,8 @@ export class PublicApi {
     let base = this.work.read.selectFrom('invoices as i').innerJoin('companies as c', 'c.id', 'i.companyId').select('i.id');
     if (only) base = base.where('i.companyId', 'in', only.length ? [...only] : ['00000000-0000-0000-0000-000000000000']);
     if (q.state) base = base.where('i.state', '=', q.state);
+    // Approved, but the supplier was blocked afterwards. It is not to be posted until somebody unblocks them.
+    if (q.state === 'posting') base = base.where((e) => e.not(e.exists(e.selectFrom('suppliers as s').select('s.id').whereRef('s.id', '=', 'i.supplierId').where('s.blockedReason', 'is not', null))));
     if (q.after) base = base.where('i.id', '>', q.after);
     const ids = (await base.orderBy('i.id').limit(q.size + 1).execute()).map((r) => r.id);
     const shown = ids.slice(0, q.size);

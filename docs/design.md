@@ -25,7 +25,8 @@ Every check looks at the whole invoice again after every change (`packages/share
 | :--- | :--- |
 | Nobody approves an invoice they entered or changed | `invoice_hands`, checked when people are asked and again when they decide |
 | A new bank account needs two people | A constraint in the database, besides the program |
-| Nobody publishes approval rules they wrote | `rules.service.ts`, while there is a second controller |
+| Nobody publishes approval rules they wrote, and nobody takes over a decision or a place in a group by themselves | `rules.service.ts` and `approvals.service.ts`, while there is a second controller |
+| A decision counts only with the rights and checks of that very moment | `approve` in `approvals.service.ts` checks the whole invoice once more |
 | An invoice is posted once | The ERP's own guard, our reference on the draft, and one running attempt for each invoice in the database |
 | The audit trail cannot be changed | Each entry is sealed with the one before it by the database. The program's login cannot change it, and once a day the newest entry is signed with a key that the database does not have |
 | Being an administrator gives no right over invoices | The roles in `packages/shared/src/people.ts` |

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, query } from '@/lib/api';
 import { useSave } from '@/lib/save';
+import { useSession } from '@/lib/session';
 import { FormDialog } from '@/parts/form';
 import { useChoices } from '@/parts/invoice/dialogs';
 import list from '@/parts/list.module.css';
@@ -14,6 +15,7 @@ const same = (s: Supplier) => ({ name: s.name, email: s.email, phone: s.phone, s
 const refresh = ['suppliers', 'supplier', 'invoice', 'invoices', 'stuck'];
 
 export function SupplierForm({ supplier: s, onClose }: { supplier?: Supplier; onClose: () => void }) {
+  const { can } = useSession();
   const [name, setName] = useState(s?.name ?? '');
   const [email, setEmail] = useState(s?.email ?? '');
   const [phone, setPhone] = useState(s?.phone ?? '');
@@ -48,7 +50,7 @@ export function SupplierForm({ supplier: s, onClose }: { supplier?: Supplier; on
       <SearchSelect label="State" optional value={state} onChange={setState} error={fields.state} options={STATES} nothing="No state with this name." />
       <TextField label="Tax ID" optional value={taxId} onChange={setTaxId} error={fields.taxId} inputMode="numeric" autoComplete="off" hint={s?.taxIdLast4 ? `On file, ends ${s.taxIdLast4}. Leave this empty to keep it.` : 'Nine digits, like 12-3456789. Kept encrypted.'} />
       <NumberField label="Days to pay" optional value={terms} onChange={setTerms} min={0} max={365} error={fields.termsDays} hint="Used when an invoice does not say when it is due." />
-      <Checkbox label="Invoices need no order" note="For rent, cleaning, power and other things that nobody orders." checked={noOrder} onChange={setNoOrder} />
+      <Checkbox label="Invoices need no order" note="For rent, cleaning, power and other things that nobody orders." checked={noOrder} onChange={setNoOrder} disabled={!can('suppliers.confirm')} />
     </FormDialog>
   );
 }

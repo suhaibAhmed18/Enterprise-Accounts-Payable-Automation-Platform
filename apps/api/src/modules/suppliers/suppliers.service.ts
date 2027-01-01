@@ -74,6 +74,8 @@ export class SuppliersService {
       if (id && !before) throw notFound('This supplier');
       if (before && version !== undefined && before.version !== version) throw changedMeanwhile();
       if (!who.somewhere('suppliers.confirm') && (before?.blockedReason ?? null) !== fields.blockedReason) throw forbidden('Only the AP lead or a finance controller can block or unblock a supplier.');
+      // The same as accepting a missing order on every invoice to come, which somebody who only adds invoices may not do either.
+      if (!who.somewhere('suppliers.confirm') && (before?.ordersNotNeeded ?? false) !== fields.ordersNotNeeded) throw forbidden('Only the AP lead or a finance controller can decide that a supplier needs no orders.');
       const values: Record<string, unknown> = { ...fields, nameKey: nameKey(fields.name) };
       if (taxId) {
         const mac = this.taxMac(taxId);

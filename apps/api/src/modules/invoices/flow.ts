@@ -29,6 +29,7 @@ export class Flow {
     private readonly vault: Vault,
     orders: OrdersService,
   ) {
+    approvals.recheck = (ctx, invoiceId) => this.advance(ctx, invoiceId);
     suppliers.recheck = (ctx, supplierId) => this.again(ctx, sql<boolean>`(i.supplier_id = ${supplierId} or i.supplier_id is null)`);
     orders.recheck = (ctx, orderId) => this.again(ctx, sql<boolean>`(i.order_id = ${orderId} or (i.order_id is null and i.order_number is not null and i.company_id = (select company_id from app.orders where id = ${orderId})))`);
   }

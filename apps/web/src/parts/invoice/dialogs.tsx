@@ -62,7 +62,7 @@ export function Give({ v, problem, from, onClose, tone }: Base & { problem?: Pro
   const { save, busy, fields } = useSave(() => (from ? api.post(`invoices/${v.id}/pass`, { from, to, note }) : api.post(`invoices/${v.id}/problems/${problem!.id}/give`, { userId: to, note })), { done: to === me.id ? 'This is yours now' : `Passed to ${name}`, then: onClose, refresh });
   return (
     <FormDialog title={from ? 'Who decides instead?' : 'Who takes this over?'} tone={tone} main="Pass it on" busy={busy} onSend={() => void save()} onClose={onClose}>
-      <SearchSelect label="Person" value={to} onChange={setTo} options={people.filter((p) => p.id !== (from ?? problem?.owner.id)).map((p) => ({ value: p.id, label: p.id === me.id ? `${p.name} (you)` : p.name, note: p.title ?? undefined }))} error={fields.userId ?? fields.to} nothing="Nobody with this name can do this here." />
+      <SearchSelect label="Person" value={to} onChange={setTo} options={people.filter((p) => p.id !== (from ?? problem?.owner.id) && (!from || p.id !== me.id)).map((p) => ({ value: p.id, label: p.id === me.id ? `${p.name} (you)` : p.name, note: p.title ?? undefined }))} error={fields.userId ?? fields.to} nothing="Nobody with this name can do this here." />
       <TextArea label="Note" optional value={note} onChange={setNote} hint="They get it by email." />
     </FormDialog>
   );

@@ -72,8 +72,9 @@ export class RulesService {
       const expected = draft?.version ?? Number(last?.v ?? 0);
       if (body.version !== expected) throw changedMeanwhile();
       const values = { rules: JSON.stringify(body.rules), note: body.note, createdBy: who.person, createdAt: new Date() };
+      // A new id each time it is saved: whoever publishes it names the draft that they have read, not one that was changed a moment later.
       const row = draft
-        ? await ctx.trx.updateTable('ruleVersions').set(values).where('id', '=', draft.id).returning(['id', 'version']).executeTakeFirstOrThrow()
+        ? await ctx.trx.updateTable('ruleVersions').set({ ...values, id: sql<string>`uuidv7()` }).where('id', '=', draft.id).returning(['id', 'version']).executeTakeFirstOrThrow()
         : await ctx.trx.insertInto('ruleVersions').values({ ...values, state: 'draft', version: expected + 1 }).returning(['id', 'version']).executeTakeFirstOrThrow();
       ctx.audit({ action: 'rules.saved', entity: 'rules', entityId: row.id, label: `Version ${row.version}`, data: { rules: body.rules.map((r) => r.name), note: body.note } });
       return { ...row, trouble: await this.trouble(ctx.trx, body.rules) };
@@ -87,15 +88,19 @@ export class RulesService {
     });
   }
 
+  /** Whether there is somebody else who could do what this person may not do alone. */
+  private async another(trx: Trx, who: Actor): Promise<boolean> {
+    return (await trx.selectFrom('grants as g').innerJoin('users as u', 'u.id', 'g.userId').select('u.id').where('g.role', '=', 'controller').where('g.companyId', 'is', null).where('u.active', '=', true).where('u.id', '<>', who.person).executeTakeFirst()) !== undefined;
+  }
+
   async publish(who: Actor, draftId: string) {
     who.must('rules.edit', null, 'Only a finance controller of all companies can publish rules.');
     await this.work.run(who, async (ctx) => {
       await sql`select pg_advisory_xact_lock(hashtext('apex rules'))`.execute(ctx.trx);
       const draft = await ctx.trx.selectFrom('ruleVersions').selectAll().where('id', '=', draftId).where('state', '=', 'draft').forUpdate().executeTakeFirst();
-      if (!draft) throw conflict('This draft was already published or dropped.');
+      if (!draft) throw conflict('Somebody changed, published or dropped this draft in the meantime. Load the page again to see what it says now.');
       // Otherwise one person could write a rule that sends everything to themselves.
-      const others = await ctx.trx.selectFrom('grants as g').innerJoin('users as u', 'u.id', 'g.userId').select('u.id').where('g.role', '=', 'controller').where('g.companyId', 'is', null).where('u.active', '=', true).where('u.id', '<>', who.person).executeTakeFirst();
-      if (draft.createdBy === who.id && others) throw forbidden('You wrote these rules, so another finance controller has to publish them.');
+      if (draft.createdBy === who.id && (await this.another(ctx.trx, who))) throw forbidden('You wrote these rules, so another finance controller has to publish them.');
       const bad = (await this.trouble(ctx.trx, draft.rules as unknown as Rule[])).find((t) => t.serious);
       if (bad) throw invalid(bad.message);
       await ctx.trx.updateTable('ruleVersions').set({ state: 'old' }).where('state', '=', 'live').execute();
@@ -113,12 +118,12 @@ export class RulesService {
     const kept = (await k.selectFrom('ruleVersions').select('rules').where('state', '=', 'live').executeTakeFirst())?.rules;
     // The database keeps the parts of a rule in an order of its own. Read again, they can be compared.
     const live = kept ? Rules.parse(kept) : undefined;
-    const rows = (await sql<ApprovalFacts & { id: string; number: string; supplierName: string; currency: string }>`
-      select i.id, i.number, s.name as supplier_name, i.currency, i.total as amount, i.company_id as company, i.branch_id as branch, i.department_id as department, i.supplier_id as supplier, i.order_id is not null as has_order,
+    const rows = (await sql<ApprovalFacts & { id: string; number: string; supplierName: string; currency: string; total: string }>`
+      select i.id, i.number, s.name as supplier_name, i.currency, i.total, case when i.currency = c.currency then i.total end as amount, i.company_id as company, i.branch_id as branch, i.department_id as department, i.supplier_id as supplier, i.order_id is not null as has_order,
         exists (select 1 from app.problems p where p.invoice_id = i.id and p.state = 'accepted') as accepted,
         coalesce((select jsonb_agg(distinct l.cost_center_id) from app.invoice_lines l where l.invoice_id = i.id and l.cost_center_id is not null), '[]') as cost_centers,
         coalesce((select jsonb_agg(distinct l.account_id) from app.invoice_lines l where l.invoice_id = i.id and l.account_id is not null), '[]') as accounts
-      from app.invoices i join app.suppliers s on s.id = i.supplier_id
+      from app.invoices i join app.suppliers s on s.id = i.supplier_id join app.companies c on c.id = i.company_id
       where i.total is not null and i.state <> 'rejected' and i.received_at > now() - interval '90 days' ${mine === 'all' ? sql`` : sql`and i.company_id = any(${mine}::uuid[])`}
       order by i.received_at desc limit 5000`.execute(k)).rows;
     const counts = new Map<string, number>();
@@ -128,7 +133,7 @@ export class RulesService {
       const after = pickRule(rules, f);
       if (after) counts.set(after.id, (counts.get(after.id) ?? 0) + 1); else without += 1;
       const before = live ? pickRule(live, f) : null;
-      if (live && JSON.stringify(before?.steps) !== JSON.stringify(after?.steps) && changed.length < 50) changed.push({ id: f.id, number: f.number, supplierName: f.supplierName, amount: f.amount, currency: f.currency, before: before?.name ?? null, after: after?.name ?? null });
+      if (live && JSON.stringify(before?.steps) !== JSON.stringify(after?.steps) && changed.length < 50) changed.push({ id: f.id, number: f.number, supplierName: f.supplierName, amount: f.total, currency: f.currency, before: before?.name ?? null, after: after?.name ?? null });
     }
     return { invoices: rows.length, without, perRule: rules.map((r) => ({ ruleId: r.id, invoices: counts.get(r.id) ?? 0 })), changed, trouble: await this.trouble(k, rules) };
   }
@@ -140,14 +145,21 @@ export class RulesService {
   }
   async saveGroup(who: Actor, groupId: string | null, body: z.output<typeof GroupBody>) {
     who.must('rules.edit', null, 'Only a finance controller of all companies can change groups.');
-    // Joining a group is the same as getting the right to approve, so nobody lets themselves in.
-    const had = groupId ? await this.work.read.selectFrom('approverGroupMembers').select('userId').where('groupId', '=', groupId).execute() : [];
-    if (body.members.includes(who.person) && !had.some((m) => m.userId === who.id)) throw forbidden('You cannot add yourself to a group of approvers. Ask another finance controller.');
+    const wanted = new Set(body.members);
     return this.work.run(who, async (ctx) => {
+      await sql`select pg_advisory_xact_lock(hashtext('apex rules'))`.execute(ctx.trx);
+      const had = groupId ? await ctx.trx.selectFrom('approverGroupMembers as m').innerJoin('users as u', 'u.id', 'm.userId').select(['u.id', 'u.active']).where('m.groupId', '=', groupId).execute() : [];
+      if (wanted.has(who.person)) {
+        // Joining a group is the same as getting the right to approve, so nobody lets themselves in.
+        if (!had.some((m) => m.id === who.id)) throw forbidden('You cannot add yourself to a group of approvers. Ask another finance controller.');
+        // Where the whole group has to agree, sending the others away is the same as deciding alone.
+        const other = had.some((m) => m.active && !wanted.has(m.id)) || body.members.some((id) => !had.some((m) => m.id === id));
+        if (other && (await this.another(ctx.trx, who))) throw forbidden('You belong to this group, so another finance controller has to change who is in it.');
+      }
       const row = groupId ? await ctx.trx.updateTable('approverGroups').set({ name: body.name }).where('id', '=', groupId).returning('id').executeTakeFirst() : await ctx.trx.insertInto('approverGroups').values({ name: body.name }).returning('id').executeTakeFirst();
       if (!row) throw notFound('This group');
       await ctx.trx.deleteFrom('approverGroupMembers').where('groupId', '=', row.id).execute();
-      await ctx.trx.insertInto('approverGroupMembers').values([...new Set(body.members)].map((userId) => ({ groupId: row.id, userId }))).execute();
+      await ctx.trx.insertInto('approverGroupMembers').values([...wanted].map((userId) => ({ groupId: row.id, userId }))).execute();
       const names = await ctx.trx.selectFrom('users').select('name').where('id', 'in', body.members).orderBy('name').execute();
       ctx.audit({ action: groupId ? 'group.changed' : 'group.added', entity: 'group', entityId: row.id, label: body.name, data: { members: names.map((n) => n.name) } });
       return { id: row.id };

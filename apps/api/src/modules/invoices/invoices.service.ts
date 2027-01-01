@@ -221,6 +221,8 @@ export class InvoicesService {
       const values = { ...fields, companyId, invoiceDate: date, numberKey: body.number ? numberKey(body.number) : null, version: v.version + 1, ...(confirmed ? { unsure: [] } : {}), ...(companyId !== v.companyId ? { orderId: null } : {}) };
       const bankValues = bank === undefined ? {} : bank === null ? { bankRouting: null, bankAccount: null, bankMac: null, bankLast4: null } : { bankRouting: this.vault.seal(bank.routing, `invoice-bank ${id}`), bankAccount: this.vault.seal(bank.account, `invoice-bank ${id}`), bankMac: this.suppliers.bankMac(bank), bankLast4: bank.account.slice(-4) };
       const diff = changes(v as Record<string, unknown>, { ...fields, companyId, invoiceDate: date, ...(bank !== undefined ? { bankLast4: bank?.account.slice(-4) ?? null } : {}) });
+      // Another account can end with the same four digits.
+      if (bank !== undefined && (v.bankMac?.toString('hex') ?? null) !== (bankValues.bankMac?.toString('hex') ?? null)) diff.bankLast4 ??= [v.bankLast4, bank?.account.slice(-4) ?? null];
       const before = await ctx.trx.selectFrom('invoiceLines').selectAll().where('invoiceId', '=', id).orderBy('lineNo').execute();
       const lineDiff = await this.saveLines(ctx, id, companyId, before, lines);
       await ctx.trx.updateTable('invoices').set({ ...values, ...bankValues }).where('id', '=', id).execute();

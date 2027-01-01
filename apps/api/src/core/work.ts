@@ -77,6 +77,8 @@ export class Work {
   }
 }
 
+/** As the database and the forms write numbers: 250 is 250.00. "0250" or "1e3" is a text that only looks like one. */
+const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/;
 /** Old and new value of everything that changed, for the audit trail. */
 export function changes<T extends Record<string, unknown>>(before: Partial<T>, after: Partial<T>): Record<string, [unknown, unknown]> {
   const out: Record<string, [unknown, unknown]> = {};
@@ -84,7 +86,7 @@ export function changes<T extends Record<string, unknown>>(before: Partial<T>, a
   for (const k of Object.keys(after)) {
     const a = plain(before[k]);
     const b = plain(after[k]);
-    const alike = a === b || (a !== null && b !== null && typeof a !== 'object' && !Number.isNaN(Number(a)) && a !== '' && b !== '' && Number(a) === Number(b) && typeof b !== 'boolean') || JSON.stringify(a) === JSON.stringify(b);
+    const alike = a === b || (NUMBER.test(String(a)) && NUMBER.test(String(b)) && typeof a !== 'object' && typeof b !== 'object' && Number(a) === Number(b)) || JSON.stringify(a) === JSON.stringify(b);
     if (!alike) out[k] = [a, b];
   }
   return out;
