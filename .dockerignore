@@ -8,5 +8,6 @@
 **/.env
 **/.env.*
 deploy/backups
+deploy/certs
 apps/web/public/samples
 packages/reading/accuracy
