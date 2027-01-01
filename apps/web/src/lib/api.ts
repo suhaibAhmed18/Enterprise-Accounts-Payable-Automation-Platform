@@ -52,5 +52,5 @@ export const query = (values: Record<string, string | number | boolean | null | 
   const text = q.toString();
   return text ? `?${text}` : '';
 };
-/** Where to go after signing in. Only ever a page of ours. */
-export const safeNext = (next: string | null): string => (next && /^\/(?![/\\])/.test(next) && !next.startsWith('/sign-in') ? next : '/');
+/** Where to go after signing in. Only ever a page of ours. Browsers drop a tab from an address, so "/", a tab and "/evil.com" would lead away. */
+export const safeNext = (next: string | null): string => (next && /^\/(?![/\\])[\x21-\x7e]*$/.test(next) && !next.startsWith('/sign-in') ? next : '/');
