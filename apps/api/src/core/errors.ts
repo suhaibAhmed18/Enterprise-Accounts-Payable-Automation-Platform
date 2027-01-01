@@ -16,10 +16,13 @@ export function fromIssues(issues: readonly StandardSchemaV1.Issue[]): Problem {
   return invalid(Object.values(fields)[0] ?? 'Check what you entered.', fields);
 }
 
-/** PostgreSQL shows the whole row that it refused, with names and amounts. That does not belong in a log. */
-export function forLog(err: Error): object {
+/** Mail servers name the address that they refused. */
+const noAddress = (text: string) => text.replace(/[\w.+-]+@[a-z\d-]+(\.[a-z\d-]+)*\.[a-z]{2,}/gi, '[address]');
+/** PostgreSQL shows the whole row that it refused, with names and amounts. That does not belong in a log, and no email address does. */
+export function forLog(err: unknown): unknown {
+  if (!(err instanceof Error)) return typeof err === 'string' ? noAddress(err) : err;
   const { detail: _, where: __, ...rest } = pino.stdSerializers.err(err) as unknown as Record<string, unknown>;
-  return rest;
+  return Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, typeof v === 'string' ? noAddress(v) : v]));
 }
 
 const KNOWN: Record<number, string> = {

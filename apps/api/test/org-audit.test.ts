@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Worker } from '../src/worker.js';
 import { type Client, startWorld, type World } from './world.js';
 
 let w: World;
@@ -22,6 +23,38 @@ it('keeps companies, branches and departments', async () => {
   expect((await local.send('POST', 'companies', company({ name: 'Mine', code: 'MINE' }))).status).toBe(403);
   expect((await local.send('PUT', `branches/${branch}`, { companyId: other, name: 'Stolen' })).status).toBe(404);
   expect((await local.send('PUT', 'settings', await boss.get('settings'))).status).toBe(403);
+});
+
+it('tells everybody who is signed in whom to ask about their data, and nobody else', async () => {
+  const settings = await boss.get('settings');
+  expect(settings.privacyContact).toBeNull();
+  expect((await boss.send('PUT', 'settings', { ...settings, privacyContact: 'not an address' })).body.error.fields.privacyContact).toContain('name@company.com');
+  await boss.put('settings', { ...settings, privacyContact: ' Privacy@Northfield.test ' });
+  const clerk = await w.person('Any Clerk', ['clerk']);
+  expect((await clerk.get('auth/me')).privacyContact).toBe('privacy@northfield.test');
+  expect((await clerk.send('GET', 'settings')).status).toBe(403);
+  const visitor = w.visitor();
+  expect((await visitor.send('GET', 'auth/me')).status).toBe(401);
+  expect(JSON.stringify((await visitor.send('GET', 'auth/sso/ways')).body)).not.toContain('northfield');
+  // A change that does not mention it leaves it alone. An empty field takes it away.
+  const { version, privacyContact: _, ...rest } = await boss.get('settings');
+  await boss.put('settings', { ...rest, version, timeZone: 'America/Chicago' });
+  const now = await boss.get('settings');
+  expect(now.privacyContact).toBe('privacy@northfield.test');
+  await boss.put('settings', { ...now, privacyContact: '' });
+  expect((await boss.get('settings')).privacyContact).toBeNull();
+});
+
+it('lets go of what nobody needs any more', async () => {
+  const company = await w.company('Tidy Company');
+  const box = await w.db.insertInto('mailboxes').values({ name: 'Invoices', companyId: company, host: 'mail.test', username: 'invoices', secret: Buffer.from('x') }).returning('id').executeTakeFirstOrThrow();
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000);
+  await w.db.insertInto('messages').values([91, 89].map((ago) => ({ mailboxId: box.id, messageKey: `mail ${ago}`, sender: 'ana@supplier.test', subject: 'Invoice', state: 'nothing', receivedAt: day(ago) }))).execute();
+  const text = (ago: number) => day(ago).toISOString().slice(0, 10);
+  await w.db.insertInto('absences').values([[9, 3], [9, -3]].map(([from, to]) => ({ userId: boss.id, firstDay: text(from!), lastDay: text(to!) }))).execute();
+  await w.app.get(Worker).handlers.tidy.run({}, { id: '1', lastTry: true, signal: new AbortController().signal });
+  expect(await w.db.selectFrom('messages').select(['messageKey', 'sender', 'subject']).orderBy('receivedAt').execute()).toEqual([{ messageKey: 'mail 91', sender: null, subject: null }, { messageKey: 'mail 89', sender: 'ana@supplier.test', subject: 'Invoice' }]);
+  expect(await w.db.selectFrom('absences').select('lastDay').where('userId', '=', boss.id).execute()).toEqual([{ lastDay: text(-3) }]);
 });
 
 describe('the audit trail', () => {

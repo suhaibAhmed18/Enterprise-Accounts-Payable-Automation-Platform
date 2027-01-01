@@ -64,3 +64,11 @@ it('writes no row of the database into the log', async () => {
   expect(line).not.toContain('Cascade Rack');
   expect(line).toContain('invoices_check');
 });
+
+it('writes no email address into the log, and leaves the rest of a message alone', () => {
+  const said = "Can't send mail - all recipients were rejected: 550 5.1.1 <ana.lopez+ap@mail.supplier-one.example>: unknown";
+  expect(forLog(said)).toBe("Can't send mail - all recipients were rejected: 550 5.1.1 <[address]>: unknown");
+  const line = JSON.stringify(forLog(Object.assign(new Error(said), { stack: 'Error\n    at send (/app/node_modules/.pnpm/@nestjs+core@12.8.0/node_modules/core.js:1:1)' })));
+  expect(line).not.toContain('ana.lopez');
+  expect(line).toContain('@nestjs+core@12.8.0');
+});

@@ -132,7 +132,7 @@ function Codes() {
   if (!me.codesOn)
     return (
       <div className={s.part}>
-        <p>With codes, signing in also takes a code from an app on your phone, so a stolen password alone is worth nothing.</p>
+        <p>With codes, signing in also takes a code from an app on your phone, so a stolen password alone is not enough.</p>
         <div className={s.setup}>
           <CodesSetup
             onDone={() => {

@@ -50,7 +50,11 @@ export class PeopleService {
       base.orderBy('u.name').orderBy('u.id').limit(q.size).offset((q.page - 1) * q.size).execute(),
       this.work.read.selectFrom(base.clearSelect().select('u.id').as('all')).select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow(),
     ]);
-    return { rows: rows.map(({ one: _, ...r }) => r), total: count.n, page: q.page, size: q.size };
+    return { rows: rows.map(({ one: _, ...r }) => this.shown(who, r)), total: count.n, page: q.page, size: q.size };
+  }
+  /** Colleagues need to know who somebody is and what they decide. The rest is for the person, for administrators and for those who check them. */
+  private shown<T extends { id: string; lastSeenAt: unknown; codesOn: unknown; conflictReason: unknown }>(who: Actor, row: T): T {
+    return row.id === who.id || who.somewhere('people.edit') || who.somewhere('audit.view') ? row : { ...row, lastSeenAt: null, codesOn: null, conflictReason: null };
   }
 
   private async load(k: Work['read'] | Trx, personId: string) {
@@ -64,7 +68,7 @@ export class PeopleService {
     const row = await this.load(this.work.read, personId);
     const mine = who.companies('people.view');
     if (mine !== 'all' && !row.grants.some((g) => g.companyId === null || mine.includes(g.companyId))) throw notFound('This person');
-    return row;
+    return this.shown(who, row);
   }
 
   /** Nobody can give or take a role in a company that they do not look after themselves. */

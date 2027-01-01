@@ -99,7 +99,8 @@ services:
   db:
     image: postgres:18-bookworm
     restart: unless-stopped
-    command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, "effective_cache_size=${DB_CACHE:-1536MB}", -c, work_mem=16MB, -c, maintenance_work_mem=256MB, -c, max_connections=150, -c, log_min_duration_statement=1000, -c, password_encryption=scram-sha-256]
+    # Slow and refused statements go into the log without their values, because those are names, amounts and addresses.
+    command: [postgres, -c, "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", -c, "effective_cache_size=${DB_CACHE:-1536MB}", -c, work_mem=16MB, -c, maintenance_work_mem=256MB, -c, max_connections=150, -c, log_min_duration_statement=1000, -c, log_parameter_max_length=0, -c, log_error_verbosity=terse, -c, password_encryption=scram-sha-256]
     environment:
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
       POSTGRES_INITDB_ARGS: --data-checksums --locale=C --encoding=UTF8

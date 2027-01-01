@@ -77,7 +77,7 @@ export function Providers() {
                 </Button>
               }
             >
-              With Microsoft Entra ID or another provider, nobody needs a password for Apex AP, and whoever leaves your company cannot sign in here any more. Setting it up takes about ten minutes and somebody who administers that provider.
+              With Microsoft Entra ID or another provider, nobody needs a password for Apex AP. Once the account of somebody who leaves is switched off there, they cannot sign in here again, and a session that is still open ends within 12 hours. Setting it up takes about ten minutes and somebody who administers that provider.
             </Empty>
           )}
           {providers.map((p) => (

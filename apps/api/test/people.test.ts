@@ -54,6 +54,15 @@ it('never lets anybody change their own roles or limit', async () => {
   await boss.put(`people/${boss.id}`, { ...me, title: 'Head of systems' });
 });
 
+it('shows colleagues who somebody is, and only those who look after people when they were last here', async () => {
+  const clerk = await w.person('Curious Clerk', ['clerk']);
+  const auditor = await w.person('Internal Auditor', ['auditor']);
+  const both = await w.person('Small Team', ['clerk'], { conflictReason: 'We are only three people.', title: 'AP clerk' });
+  const seen = async (who: Client) => (await who.get('people?size=200')).rows.find((r: { id: string }) => r.id === both.id);
+  for (const row of [await seen(clerk), await clerk.get(`people/${both.id}`)]) expect(row).toMatchObject({ name: 'Small Team', title: 'AP clerk', lastSeenAt: null, codesOn: null, conflictReason: null });
+  for (const row of [await seen(boss), await seen(auditor), await both.get(`people/${both.id}`)]) expect(row).toMatchObject({ codesOn: false, conflictReason: 'We are only three people.', lastSeenAt: expect.any(String) });
+});
+
 it('wants a reason for roles that do not go together', async () => {
   const grants = [{ role: 'admin', companyId: mfg }, { role: 'controller', companyId: mfg }];
   const r = await boss.send('POST', 'people', body({ grants }));

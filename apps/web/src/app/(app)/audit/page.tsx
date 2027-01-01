@@ -71,10 +71,10 @@ export default function Audit() {
   return (
     <Page
       title="Audit trail"
-      intro="Everything that was changed, by whom and when. Nobody can edit or delete an entry."
+      intro="What was changed, by whom and when. Nobody can edit or delete an entry in Apex AP, and the check finds changes that were made directly in the database."
       actions={
         <>
-          <Button busy={check.busy} onClick={() => void check.save()}>Prove that nothing was changed</Button>
+          <Button busy={check.busy} onClick={() => void check.save()}>Check that nothing was changed</Button>
           <a className={s.download} href={`/api/audit/export${query({ entity, companyId, from: days?.from, to: days?.to })}`} download>Download as a table</a>
         </>
       }
@@ -148,7 +148,7 @@ function Result({ proof }: { proof: Proof & { at: string } }) {
         ) : (
           <>
             <p>
-              <b>{proof.problem}</b> Somebody with direct access to the database did this, it is not possible from within Apex AP. Do not trust the entries from there on.
+              <b>{proof.problem}</b> This is not possible from within Apex AP. Somebody with direct access to the database did it, or the storage is damaged. Do not trust the entries from there on.
             </p>
             <p>Tell the people who run your server and your auditor now, and keep a copy of the database as it is.</p>
           </>

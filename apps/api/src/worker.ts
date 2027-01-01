@@ -73,5 +73,9 @@ export class Worker {
     await k.deleteFrom('attempts').where('lastAt', '<', sql<Date>`now() - interval '2 days'`).execute();
     await k.deleteFrom('apiAnswers').where('createdAt', '<', sql<Date>`now() - interval '7 days'`).execute();
     await k.deleteFrom('mails').where('createdAt', '<', sql<Date>`now() - interval '90 days'`).execute();
+    // The key has to stay, so that no mail is fetched twice. Who wrote it and about what is only for finding a fault. An invoice keeps its own sender.
+    await k.updateTable('messages').set({ sender: null, subject: null }).where('receivedAt', '<', sql<Date>`now() - interval '90 days'`).where((e) => e.or([e('sender', 'is not', null), e('subject', 'is not', null)])).execute();
+    // Nothing looks at an absence once it is over. The audit trail says who decided instead of whom.
+    await k.deleteFrom('absences').where('lastDay', '<', sql<string>`app.today()`).execute();
   }
 }

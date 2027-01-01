@@ -153,10 +153,10 @@ export function SendAgain({ v, problem, onClose, tone }: Base & { problem: Probl
   const closed = problem.facts.code === 'closed_period';
   const [date, setDate] = useState<string | null>(closed ? null : (v.postingDate ?? v.invoiceDate));
   const [missing, setMissing] = useState(false);
-  const { save, busy, fields } = useSave(() => api.post(`invoices/${v.id}/send`, { postingDate: date }), { done: 'On its way to Business Central', then: onClose, refresh });
+  const { save, busy, fields } = useSave(() => api.post(`invoices/${v.id}/send`, { postingDate: date }), { done: v.erpKind === 'business_central' ? 'On its way to Business Central' : 'Waits for your ERP to fetch it', then: onClose, refresh });
   return (
     <FormDialog title="Send it again?" tone={tone} main="Send again" busy={busy} onSend={() => (date ? void save() : setMissing(true))} onClose={onClose}>
-      <p>{problem.words.why} Sending it again never posts it twice.</p>
+      <p>{problem.words.why} {v.erpKind === 'business_central' ? 'Apex AP first looks for the invoice there, so sending it again does not post it twice.' : 'Make sure first that it was not posted there after all.'}</p>
       <DateField label="Posting date" value={date} onChange={(d) => { setDate(d); setMissing(false); }} error={missing ? 'Choose a day in an open month.' : fields.postingDate} hint={`The invoice date stays ${v.invoiceDate ? new Date(`${v.invoiceDate}T00:00:00`).toLocaleDateString('en-US', { dateStyle: 'medium' }) : 'as it is'}.`} />
     </FormDialog>
   );

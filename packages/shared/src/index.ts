@@ -7,3 +7,4 @@ export * from './checks.js';
 export * from './explain.js';
 export * from './names.js';
 export * from './invoices.js';
+export * from './vendor.js';

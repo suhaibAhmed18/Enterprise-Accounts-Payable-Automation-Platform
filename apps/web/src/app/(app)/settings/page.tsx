@@ -84,7 +84,7 @@ function SettingsForm({ now }: { now: Settings }) {
         <section className={s.block} aria-labelledby="signing-in">
           <h2 id="signing-in">Signing in</h2>
           <div className={s.choices}>
-            <Checkbox label="Everybody needs codes" note="After the password, people type a code from an app on their phone. A stolen password alone is then worth nothing." checked={codesRequired} onChange={setCodesRequired} />
+            <Checkbox label="Everybody needs codes" note="After the password, people type a code from an app on their phone. A stolen password alone is then not enough." checked={codesRequired} onChange={setCodesRequired} />
             <Checkbox label="People may sign in with a password" note="Without it, everybody signs in through their company account. Administrators keep their password as the way back in." checked={passwordSignIn} onChange={setPasswordSignIn} />
           </div>
         </section>

@@ -107,7 +107,7 @@ export class AuthService {
   async me(actor: Actor): Promise<Me> {
     const [user, settings, session, companies] = await Promise.all([
       this.work.read.selectFrom('users').select(['id', 'name', 'email', 'codesOnAt']).where('id', '=', actor.person).executeTakeFirstOrThrow(),
-      this.work.read.selectFrom('settings').select(['codesRequired', 'timeZone']).executeTakeFirstOrThrow(),
+      this.work.read.selectFrom('settings').select(['codesRequired', 'timeZone', 'privacyContact']).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('sessions as s').leftJoin('signInProviders as p', 'p.id', 's.providerId').select(['s.signedInWith', 'p.name as provider']).where('s.id', '=', actor.session!.id).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('companies').select(['id', 'name']).where('active', '=', true).orderBy('name').execute(),
     ]);
@@ -123,6 +123,7 @@ export class AuthService {
       signedInWith: session.signedInWith as Me['signedInWith'],
       provider: session.provider,
       timeZone: settings.timeZone,
+      privacyContact: settings.privacyContact,
       companies: all ? companies : companies.filter((c) => actor.grants.some((g: Grant) => g.companyId === c.id)),
     };
   }
@@ -168,14 +169,15 @@ export class AuthService {
   async invite(ctx: Ctx, user: { id: string; email: string; name: string }): Promise<string> {
     const { name } = await ctx.trx.selectFrom('settings').select('name').executeTakeFirstOrThrow();
     const hello = `Hello ${user.name},\n\n${ctx.actor.kind === 'person' ? `${ctx.actor.name} added you` : 'you were added'} to ${name}, where your company checks and approves supplier invoices.`;
+    const data = `\n\nWhich details about you are kept there, and why:\n\n${this.config.APP_URL}/privacy`;
     if (!(await this.mayUsePassword(ctx.trx, user.id))) {
       const page = `${this.config.APP_URL}/sign-in`;
-      ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nYou need no password of your own. Open this page and sign in with your company account:\n\n${page}`);
+      ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nYou need no password of your own. Open this page and sign in with your company account:\n\n${page}${data}`);
       return page;
     }
     const token = await this.mailToken(ctx.trx, user.id, 'invite', 24 * 7);
     const link = `${this.config.APP_URL}/welcome#${token}`;
-    ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nOpen this link to choose your password. It works for seven days and only once:\n\n${link}`);
+    ctx.mail(user.email, `You are invited to ${name}`, `${hello}\n\nOpen this link to choose your password. It works for seven days and only once:\n\n${link}${data}`);
     return link;
   }
 

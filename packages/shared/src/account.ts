@@ -32,6 +32,8 @@ export interface Me {
   provider: string | null;
   /** Where the organization works. Times are shown there, wherever the reader sits. */
   timeZone: string;
+  /** Whom they ask about their data. Null when nobody entered an address yet. */
+  privacyContact: string | null;
   companies: { id: string; name: string }[];
 }
 /** What the sign-in page has to show next. */

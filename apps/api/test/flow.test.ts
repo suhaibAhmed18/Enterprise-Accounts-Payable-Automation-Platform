@@ -83,7 +83,7 @@ describe('every problem of the preview', () => {
 
   it('sales tax that is too high', async () => {
     const id = await s.add(fresh({ subtotal: '779.30', tax: '64.29', taxRate: '8.25', total: '843.59', lines: [['Copy paper, case', '12', '46.90'], ['Toner', '2', '108.25']] }));
-    expect((await s.see(id)).problems).toMatchObject([{ kind: 'tax', words: { head: 'Cascade Rack & Shelving charged $17.53 too much sales tax.' } }]);
+    expect((await s.see(id)).problems).toMatchObject([{ kind: 'tax', words: { head: 'Cascade Rack & Shelving charged $17.53 more sales tax than your rate.' } }]);
   });
 
   it('a supplier who is not on file, with a suggestion, until somebody adds or chooses one', async () => {

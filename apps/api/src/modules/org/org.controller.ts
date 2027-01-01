@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Injectable, Param, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { BranchBody, CompanyBody, DepartmentBody, id, text } from '@apex/shared';
+import { BranchBody, CompanyBody, DepartmentBody, email, id, text } from '@apex/shared';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
@@ -20,6 +20,8 @@ export const SettingsBody = z.object({
   timeZone: z.string().refine((z) => Intl.supportedValuesOf('timeZone').includes(z) || z === 'UTC', 'Choose a time zone from the list.'),
   codesRequired: z.boolean(),
   passwordSignIn: z.boolean(),
+  /** Whom people ask about their data. Left out when it stays as it is. */
+  privacyContact: z.preprocess((v) => (v === '' ? null : v), email.nullable()).optional(),
   version: z.number().int().optional(),
 });
 

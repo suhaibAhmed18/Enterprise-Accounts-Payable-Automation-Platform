@@ -29,7 +29,7 @@ export function Mailboxes() {
   return (
     <>
       <Section title="Mailboxes for invoices" aside={mailboxes.length > 0 && add}>
-        {mailboxes.length === 0 ? <Empty title="No mailbox yet" action={add}>Give suppliers one address, such as invoices@yourcompany.com. Every PDF or scan that arrives there becomes an invoice within five minutes.{!may && ' An administrator can add it.'}</Empty> : (
+        {mailboxes.length === 0 ? <Empty title="No mailbox yet" action={add}>Give suppliers one address, such as invoices@yourcompany.com. Apex AP looks there every five minutes and makes an invoice of each PDF and each scan. Small pictures, such as logos, are left out.{!may && ' An administrator can add it.'}</Empty> : (
           <ul className={`${list.entries} ${s.cards}`}>
             {mailboxes.map((m) => (
               <li key={m.id}>
@@ -59,8 +59,8 @@ export function Mailboxes() {
             idOf={(m) => m.id}
             small={(m) => m.sender}
             columns={[
-              { key: 'subject', label: 'Subject', cell: (m) => m.subject ?? 'Without a subject' },
-              { key: 'from', label: 'From', cell: (m) => m.sender ?? 'Unknown', leave: 2 },
+              { key: 'subject', label: 'Subject', cell: (m) => m.subject ?? (m.sender ? 'Without a subject' : 'No longer kept') },
+              { key: 'from', label: 'From', cell: (m) => m.sender ?? (m.subject ? 'Unknown' : 'No longer kept'), leave: 2 },
               { key: 'at', label: 'Arrived', cell: (m) => sayTime(m.receivedAt), leave: 3 },
               { key: 'state', label: 'What became of it', cell: (m) => <><Flag tone={m.state === 'added' ? 'done' : m.state === 'refused' ? 'coral' : 'off'}>{{ added: 'Invoice added', nothing: 'Nothing to add', refused: 'Refused' }[m.state]}</Flag>{m.note && <span className={s.note}>{m.note}</span>}</> },
             ]}

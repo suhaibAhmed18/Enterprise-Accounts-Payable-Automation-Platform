@@ -60,7 +60,8 @@ export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner
       return w('The total of this invoice does not add up.', `Subtotal, freight and tax make ${usd(facts.right)}, but the invoice asks for ${usd(facts.total)}.`, `${does('compare', 'compares')} the amounts with the page, or ${first} sends a corrected invoice.`, { left: 'Calculated', right: 'This invoice', rows: [['Total', usd(facts.right), usd(facts.total)]] });
     case 'tax': {
       const more = dec(facts.tax).minus(facts.right).toFixed(2);
-      return w(`${supplier} charged ${usd(more)} too much sales tax.`, `The rate where the goods arrive is ${showPercent2(facts.rightRate)}. ${first} used ${showPercent2(facts.rate)}.`, `${does('ask', 'asks')} ${first} for a corrected invoice.`, { left: 'Right', right: 'This invoice', rows: [['Sales tax rate', showPercent2(facts.rightRate), showPercent2(facts.rate)], ['Sales tax', usd(facts.right), usd(facts.tax)]] });
+      // Which rate is right by law is for a tax adviser. We only know the one that somebody entered here.
+      return w(`${supplier} charged ${usd(more)} more sales tax than your rate.`, `Your rate for the place where the goods arrive is ${showPercent2(facts.rightRate)}. ${first} used ${showPercent2(facts.rate)}.`, `${does('ask', 'asks')} ${first} for a corrected invoice, or why the other rate is right.`, { left: 'Your rate', right: 'This invoice', rows: [['Sales tax rate', showPercent2(facts.rightRate), showPercent2(facts.rate)], ['Sales tax', usd(facts.right), usd(facts.tax)]] });
     }
     case 'order_missing': {
       // The limit is in the currency of the company, whatever the invoice is in.
@@ -84,7 +85,7 @@ export function explain(kind: ProblemKind, facts: F, { supplier, currency, owner
     case 'approver':
       return w(String(facts.head), String(facts.why), String(facts.next), (facts.compare as Compare) ?? null);
     case 'export':
-      return w(`${erp} refused the invoice from ${supplier}.`, String(facts.message), String(facts.next ?? `${does('solve', 'solves')} it there, then ${you ? 'send' : 'sends'} the invoice again. Sending it again never posts it twice.`), inWords(facts.compare as Compare | undefined));
+      return w(`${erp} refused the invoice from ${supplier}.`, String(facts.message), String(facts.next ?? `${does('solve', 'solves')} it there, then ${you ? 'send' : 'sends'} the invoice again. ${erp === 'Business Central' ? 'It is looked for there first, so sending it again does not post it twice.' : 'Make sure first that it was not posted there after all.'}`), inWords(facts.compare as Compare | undefined));
   }
 }
 /** Dates in facts are written for computers. */

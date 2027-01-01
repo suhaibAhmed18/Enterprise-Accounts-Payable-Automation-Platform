@@ -511,6 +511,7 @@ export interface Settings {
   name: Generated<string>;
   one: Generated<boolean>;
   passwordSignIn: Generated<boolean>;
+  privacyContact: string | null;
   timeZone: Generated<string>;
   updatedAt: Generated<Timestamp>;
   version: Generated<number>;
