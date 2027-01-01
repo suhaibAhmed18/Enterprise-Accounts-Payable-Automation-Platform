@@ -99,6 +99,16 @@ describe('a refused invoice', () => {
     expect(company.ledger).toHaveLength(1);
   });
 
+  it('names the draft when the sign-in stops working halfway', async () => {
+    const mock = await mockServer();
+    mock.fail({ path: /purchaseInvoices\(/, times: 99, fault: { kind: 'refuse', status: 401, code: 'Authentication_InvalidCredentials' } });
+    const error = await expectCode(connect(mock).post(COMPANY, approved()), 'sign_in');
+    expect(error.details).toMatchObject({ draft: mock.company(COMPANY).drafts[0]!.number });
+    mock.clearFaults();
+    expect(await connect(mock).post(COMPANY, approved())).toMatchObject({ alreadyThere: false });
+    expect(mock.company(COMPANY).ledger).toHaveLength(1);
+  });
+
   it('names the draft when it could not be removed, and removes it the next time', async () => {
     const mock = await mockServer();
     const company = mock.company(COMPANY);

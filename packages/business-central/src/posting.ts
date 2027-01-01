@@ -135,7 +135,7 @@ export class Posting {
     } catch (error) {
       if (!(error instanceof BcError)) throw error;
       if (asking && error.lookAgain === 'unclear') progress.mayBeOurs = true;
-      if (error.retry || error.code === 'sign_in') throw error;
+      if (error.retry) throw error;
       return this.#refused(plan, draft, error, progress);
     }
     const { posted = await readInvoice(this.#connection, plan.companyId, draft.id), ours } = await this.#look(plan);
