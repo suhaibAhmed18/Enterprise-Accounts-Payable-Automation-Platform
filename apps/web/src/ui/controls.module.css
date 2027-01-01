@@ -1,0 +1,668 @@
+/* Buttons, fields and choices. Square, flat, 2px ink lines. A control that opens something carries a solid block on its right. */
+
+/* ------------------------------------------------ buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: var(--control);
+  padding: 9px 18px;
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.button svg {
+  flex: none;
+}
+
+.main {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.main:hover {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.plain:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.quiet {
+  background: var(--pale);
+  border-color: var(--pale);
+}
+
+.quiet:hover {
+  background: #c5d1ff;
+  border-color: #c5d1ff;
+}
+
+.danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--white);
+}
+
+.danger:hover {
+  background: #85090e;
+  border-color: #85090e;
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button:disabled,
+.button[data-disabled]:not([aria-busy='true']) {
+  background: #e6e9f3;
+  border-color: #e6e9f3;
+  color: #5d658c;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.iconOnly {
+  width: var(--control);
+  padding: 0;
+}
+
+.busy {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.busy i {
+  width: 6px;
+  height: 14px;
+  background: currentColor;
+  animation: step 0.9s infinite;
+}
+
+.busy i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.busy i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes step {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------ the frame around every field */
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.label {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.label span {
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.hint,
+.error {
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.hint {
+  color: var(--soft);
+}
+
+.error {
+  display: flex;
+  gap: 7px;
+  color: var(--red);
+  font-weight: 500;
+}
+
+.error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.box {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control);
+  background: var(--white);
+  border: 2px solid var(--ink);
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.box:hover {
+  background: var(--paler);
+}
+
+.box:focus-within,
+.box[data-popup-open] {
+  border-color: var(--cobalt);
+  background: var(--white);
+}
+
+.box:focus-within:has(:focus-visible),
+.box:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 0;
+}
+
+.box :focus-visible {
+  outline: none;
+}
+
+.box input,
+.box textarea {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 13px;
+  border: 0;
+  background: transparent;
+}
+
+.box textarea {
+  display: block;
+  min-height: 110px;
+  /* Grows with the text, so nobody needs the browser's corner to drag. */
+  resize: none;
+  field-sizing: content;
+  line-height: 1.45;
+}
+
+.field[data-invalid] .box {
+  border-color: var(--red);
+  background: var(--red-tint);
+}
+
+.field[data-disabled] .label,
+.field[data-disabled] .hint {
+  color: #5d658c;
+}
+
+.field[data-disabled] .box,
+.box[data-disabled] {
+  background: #e6e9f3;
+  border-color: #a9b0cf;
+  color: #5d658c;
+  cursor: not-allowed;
+}
+
+.field[data-disabled] .box * {
+  cursor: not-allowed;
+}
+
+.field[data-disabled] .box ::placeholder {
+  color: #5d658c;
+}
+
+.lead {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  padding: 0 12px;
+  background: var(--pale);
+  font-weight: 700;
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  padding-left: 12px;
+  color: var(--soft);
+}
+
+/* The solid block: this control opens something. */
+.block {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  background: var(--ink);
+  color: var(--white);
+  transition: background-color 0.12s;
+}
+
+.block svg {
+  transition: rotate 0.15s;
+}
+
+.box:hover .block,
+.box[data-popup-open] .block,
+.block[data-popup-open] {
+  background: var(--cobalt);
+}
+
+.box[data-popup-open] .block .turns,
+.block[data-popup-open] .turns {
+  rotate: 180deg;
+}
+
+.field[data-invalid] .block {
+  background: var(--red);
+}
+
+.field[data-disabled] .box .block,
+.box[data-disabled] .block {
+  background: #a9b0cf;
+}
+
+/* Small actions inside a field: clear, show the password, one step up or down. */
+.inside {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  color: var(--ink);
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.inside:hover {
+  background: var(--pale);
+}
+
+.box .inside:focus-visible,
+.box .block:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: -3px;
+}
+
+.box .block:focus-visible {
+  outline-color: var(--white);
+}
+
+.steppers {
+  flex: none;
+  display: flex;
+}
+
+.steppers .inside {
+  background: var(--pale);
+  border-left: 2px solid var(--white);
+}
+
+.steppers .inside:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.steppers .inside[data-disabled],
+.field[data-disabled] .steppers .inside {
+  background: #e6e9f3;
+  color: #8188aa;
+}
+
+/* ------------------------------------------------ dropdown value */
+.value {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  padding: 8px 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.value[data-placeholder] {
+  color: var(--soft);
+}
+
+/* ------------------------------------------------ chips of a choice of many */
+.chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  min-width: 0;
+}
+
+.chips input {
+  width: auto;
+  flex: 1 1 90px;
+  min-height: 34px;
+  padding: 0 9px;
+}
+
+.chip {
+  display: flex;
+  align-items: stretch;
+  min-height: 34px;
+  max-width: 100%;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.chip > span {
+  align-self: center;
+  padding: 0 4px 0 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+}
+
+.chip button:hover,
+.chip:focus-visible,
+.chip[data-highlighted] {
+  background: var(--cobalt);
+}
+
+/* ------------------------------------------------ checkbox, radio, switch */
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  align-items: start;
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.words {
+  grid-column: 2;
+  padding-top: 1px;
+}
+
+.choice small {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+
+.choice:has([data-disabled]) {
+  cursor: not-allowed;
+  color: #5d658c;
+}
+
+.check,
+.radio {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  cursor: inherit;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.choice:hover .check,
+.choice:hover .radio {
+  background: var(--pale);
+}
+
+.check[data-checked],
+.check[data-indeterminate],
+.choice:hover .check[data-checked],
+.choice:hover .check[data-indeterminate] {
+  background: var(--ink);
+}
+
+.choice:hover .check[data-checked]:not([data-disabled]),
+.choice:hover .check[data-indeterminate]:not([data-disabled]) {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  color: var(--white);
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.check[data-disabled],
+.radio[data-disabled],
+.choice:hover .check[data-disabled],
+.choice:hover .radio[data-disabled] {
+  background: #e6e9f3;
+  border-color: #a9b0cf;
+}
+
+.check[data-disabled] .mark {
+  color: #5d658c;
+}
+
+.radio[data-disabled] .dot {
+  background: #5d658c;
+}
+
+.check[data-invalid],
+.radio[data-invalid] {
+  border-color: var(--red);
+}
+
+.choices {
+  display: grid;
+  gap: 12px;
+}
+
+.switch {
+  position: relative;
+  width: 54px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  cursor: inherit;
+  transition: background-color 0.14s, border-color 0.14s;
+}
+
+.choice:hover .switch {
+  background: var(--pale);
+}
+
+.knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  background: var(--ink);
+  transition: translate 0.14s ease-out, background-color 0.14s;
+}
+
+.switch[data-checked],
+.choice:hover .switch[data-checked] {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.switch[data-checked] .knob {
+  translate: 26px 0;
+  background: var(--white);
+}
+
+.switch[data-disabled],
+.choice:hover .switch[data-disabled] {
+  background: #e6e9f3;
+  border-color: #a9b0cf;
+}
+
+.switch[data-disabled] .knob {
+  background: #a9b0cf;
+}
+
+/* ------------------------------------------------ one of a few, side by side */
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 2px solid var(--ink);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.segment {
+  min-height: calc(var(--control) - 4px);
+  padding: 6px 16px;
+  font-weight: 500;
+  transition: background-color 0.12s;
+}
+
+.segment + .segment {
+  border-left: 2px solid var(--ink);
+}
+
+.segment:hover {
+  background: var(--pale);
+}
+
+.segment[data-pressed] {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.segment[data-disabled] {
+  color: #8188aa;
+  cursor: not-allowed;
+  background: #e6e9f3;
+}
+
+.segment:focus-visible {
+  outline-offset: 3px;
+  z-index: 1;
+}
+
+/* ------------------------------------------------ slider */
+.slider {
+  display: grid;
+  gap: 4px;
+}
+
+.sliderHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.sliderValue {
+  font: 900 20px/1.2 var(--head);
+  letter-spacing: -0.01em;
+}
+
+.sliderControl {
+  display: flex;
+  align-items: center;
+  height: var(--control);
+  padding: 0 10px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: var(--pale);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.fill {
+  background: var(--ink);
+}
+
+.thumb {
+  width: 20px;
+  height: 34px;
+  background: var(--ink);
+  border: 2px solid var(--white);
+  outline: 2px solid var(--ink);
+  transition: background-color 0.12s;
+}
+
+.thumb::before {
+  content: '';
+  position: absolute;
+  inset: 9px 5px;
+  border-inline: 2px solid var(--white);
+}
+
+.thumb:hover,
+.thumb[data-dragging] {
+  background: var(--cobalt);
+}
+
+.thumb:has(:focus-visible) {
+  background: var(--cobalt);
+  outline: 4px solid var(--cobalt);
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.slider[data-disabled] .sliderControl {
+  cursor: not-allowed;
+}
+
+.slider[data-disabled] .track {
+  background: #e6e9f3;
+  box-shadow: inset 0 0 0 2px #a9b0cf;
+}
+
+.slider[data-disabled] .fill,
+.slider[data-disabled] .thumb {
+  background: #a9b0cf;
+}
+
+.slider[data-disabled] .thumb {
+  outline-color: #a9b0cf;
+}
+
+.slider[data-disabled] .sliderValue,
+.slider[data-disabled] .label {
+  color: #5d658c;
+}

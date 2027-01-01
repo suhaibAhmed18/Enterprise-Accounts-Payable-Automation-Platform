@@ -1,0 +1,6 @@
+packages:
+  - "apps/*"
+# Only these packages may run a script when they are installed.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

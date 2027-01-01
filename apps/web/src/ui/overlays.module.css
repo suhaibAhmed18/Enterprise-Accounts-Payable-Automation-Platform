@@ -1,0 +1,477 @@
+/* Everything that opens above the page: lists, menus, calendars, dialogs, tooltips and messages. */
+
+/* ------------------------------------------------ the sheet under a dropdown or menu */
+.layer {
+  z-index: 60;
+  outline: 0;
+}
+
+.sheet {
+  min-width: var(--anchor-width);
+  max-width: min(var(--available-width), 440px);
+  background: var(--white);
+  border: 2px solid var(--ink);
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition: opacity 0.1s, transform 0.12s ease-out;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.list {
+  max-height: min(var(--available-height, 340px), 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: 0;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1fr 20px;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 13px;
+  cursor: pointer;
+  user-select: none;
+  outline: 0;
+}
+
+.item small {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.item[data-selected] {
+  font-weight: 700;
+}
+
+.item[data-selected] small {
+  font-weight: 400;
+}
+
+.item[data-highlighted] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.item[data-highlighted] small {
+  color: var(--pale);
+}
+
+.item[data-disabled] {
+  color: #5d658c;
+  cursor: not-allowed;
+}
+
+.item[data-disabled] small {
+  color: inherit;
+}
+
+.item[data-disabled][data-highlighted] {
+  background: #e6e9f3;
+}
+
+.group + .group {
+  border-top: 2px solid var(--pale);
+}
+
+.groupLabel {
+  padding: 11px 13px 4px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.nothing:not(:empty) {
+  padding: 14px 13px;
+  color: var(--soft);
+}
+
+/* ------------------------------------------------ menu */
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 18px 8px 13px;
+  cursor: pointer;
+  user-select: none;
+  outline: 0;
+}
+
+.menuItem[data-highlighted] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.menuItem[data-disabled] {
+  color: #5d658c;
+  cursor: not-allowed;
+}
+
+.menuItem[data-disabled][data-highlighted] {
+  background: #e6e9f3;
+}
+
+.grave {
+  color: var(--red);
+}
+
+.grave[data-highlighted] {
+  background: var(--red);
+}
+
+.rule {
+  height: 2px;
+  background: var(--pale);
+}
+
+/* ------------------------------------------------ dialog */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(12 20 64 / 0.62);
+  transition: opacity 0.15s;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.dialog {
+  width: min(100%, 540px);
+  background: var(--white);
+  outline: 0;
+  transition: opacity 0.15s, transform 0.18s ease-out;
+}
+
+.dialog[data-starting-style],
+.dialog[data-ending-style] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.dialogHead {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 12px 18px 26px;
+  background: var(--tone, var(--pale));
+}
+
+.dialogHead h2 {
+  font-size: 27px;
+  padding-top: 5px;
+}
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+
+.close:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.dialogBody {
+  display: grid;
+  gap: 18px;
+  padding: 22px 26px 26px;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 26px 26px;
+}
+
+/* ------------------------------------------------ tooltip */
+.tip {
+  max-width: 290px;
+  padding: 9px 13px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 15px;
+  line-height: 1.35;
+  transition: opacity 0.1s;
+}
+
+.tip[data-starting-style],
+.tip[data-ending-style] {
+  opacity: 0;
+}
+
+.tipArrow {
+  width: 12px;
+  height: 6px;
+  background: var(--ink);
+}
+
+.tipArrow[data-side='top'] {
+  bottom: -6px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.tipArrow[data-side='bottom'] {
+  top: -6px;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* ------------------------------------------------ messages in the corner */
+.toasts {
+  position: fixed;
+  z-index: 80;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  gap: 8px;
+  width: min(400px, calc(100vw - 40px));
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  background: var(--ink);
+  color: var(--white);
+  transition: opacity 0.15s, transform 0.18s ease-out;
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+.toast :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -4px;
+}
+
+.toastMark {
+  display: grid;
+  place-items: center;
+  background: var(--cobalt);
+}
+
+.toast[data-type='error'] .toastMark {
+  background: var(--red);
+}
+
+.toastText {
+  padding: 13px 14px;
+  min-width: 0;
+}
+
+.toastTitle {
+  font: 700 16px/1.35 var(--body);
+  letter-spacing: 0;
+}
+
+.toastActions {
+  display: flex;
+}
+
+.toastActions button {
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  padding: 0 12px;
+}
+
+.toastActions button:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+/* ------------------------------------------------ tabs */
+.tabList {
+  display: flex;
+  overflow-x: auto;
+  gap: 2px;
+  border-bottom: 4px solid var(--ink);
+  /* room for the focus ring */
+  padding: 4px 4px 0;
+  margin: -4px -4px 0;
+}
+
+.tab {
+  flex: none;
+  min-height: var(--control);
+  padding: 8px 18px;
+  background: var(--pale);
+  font-weight: 500;
+}
+
+.tab:hover {
+  background: #c5d1ff;
+}
+
+.tab[data-active] {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.tab[data-disabled] {
+  background: #e6e9f3;
+  color: #5d658c;
+  cursor: not-allowed;
+}
+
+.panel {
+  padding-top: 16px;
+}
+
+/* ------------------------------------------------ calendar */
+/* As wide as the month, also under a wider field. */
+.calendarSheet {
+  min-width: 0;
+}
+
+.calendar {
+  position: relative;
+  width: 324px;
+  background: var(--white);
+}
+
+.month {
+  width: 100%;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding-left: 15px;
+  background: var(--ink);
+  color: var(--white);
+  font: 900 18px/1 var(--head);
+}
+
+.calendarNav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+}
+
+.calendarNav button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 50px;
+  color: var(--white);
+}
+
+.calendarNav button:hover {
+  background: var(--cobalt);
+}
+
+.calendarNav button:focus-visible {
+  outline-color: var(--white);
+  outline-offset: -4px;
+}
+
+.calendarNav button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.days {
+  border-collapse: collapse;
+  margin: 6px 8px 9px;
+}
+
+.weekday {
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.day {
+  padding: 0;
+}
+
+.calendarNote {
+  padding: 0 15px 13px;
+  color: var(--soft);
+}
+
+.day button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 42px;
+}
+
+.day button:hover {
+  background: var(--pale);
+}
+
+.day button:focus-visible {
+  outline-offset: -3px;
+}
+
+.today button {
+  box-shadow: inset 0 0 0 2px var(--cobalt);
+  font-weight: 700;
+}
+
+.outside {
+  color: #5d658c;
+}
+
+.between {
+  background: var(--pale);
+}
+
+.chosen button,
+.chosen button:hover {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.between button,
+.between button:hover {
+  background: var(--pale);
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.blocked button {
+  color: #8188aa;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.blocked button:hover {
+  background: none;
+}

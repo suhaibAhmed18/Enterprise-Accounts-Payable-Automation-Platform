@@ -1,0 +1,166 @@
+'use client';
+import { ChevronLeft, ChevronRight, Download, MoveHorizontal, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from './button';
+import p from './panels.module.css';
+import { Scroll } from './scroll';
+import { Tip } from './tip';
+
+// Parts of the full width, where 1 fills the panel.
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+
+const load = async () => {
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+  return pdfjs;
+};
+
+interface ViewerProps {
+  src: string;
+  /** What the document is, for the download and for screen readers. */
+  name: string;
+  height?: number;
+}
+
+/** Shows a PDF with our own buttons instead of the viewer of the browser. */
+export function Viewer({ src, name, height = 620 }: ViewerProps) {
+  const [doc, setDoc] = useState<PDFDocumentProxy>();
+  const [failed, setFailed] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [turn, setTurn] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let gone = false;
+    let close: (() => void) | undefined;
+    load()
+      .then((pdfjs) => {
+        const task = pdfjs.getDocument({ url: src });
+        close = () => void task.destroy();
+        if (gone) close();
+        return task.promise;
+      })
+      .then((loaded) => {
+        if (gone) return;
+        setFailed(undefined);
+        setDoc(loaded);
+        setPage(1);
+      })
+      .catch(() => !gone && setFailed(src));
+    return () => {
+      gone = true;
+      close?.();
+    };
+  }, [src, attempt]);
+
+  const at = ZOOMS.indexOf(zoom);
+  const pages = doc?.numPages ?? 0;
+  return (
+    <section className={p.viewer} aria-label={name}>
+      <div className={p.tools} role="toolbar" aria-label="Document">
+        <Tool label="Page before" icon={<ChevronLeft size={22} />} disabled={page <= 1} onClick={() => setPage(page - 1)} />
+        <span className={p.count} role="status">
+          {pages ? `Page ${page} of ${pages}` : 'Page'}
+        </span>
+        <Tool label="Next page" icon={<ChevronRight size={22} />} disabled={page >= pages} onClick={() => setPage(page + 1)} />
+        <i className={p.gap} />
+        <Tool label="Smaller" icon={<ZoomOut size={20} />} disabled={!doc || at === 0} onClick={() => setZoom(ZOOMS[at - 1])} />
+        <span className={p.count}>{Math.round(zoom * 100)}%</span>
+        <Tool label="Larger" icon={<ZoomIn size={20} />} disabled={!doc || at === ZOOMS.length - 1} onClick={() => setZoom(ZOOMS[at + 1])} />
+        <Tool label="Fit to width" icon={<MoveHorizontal size={20} />} disabled={!doc || zoom === 1} onClick={() => setZoom(1)} />
+        <Tool label="Turn" icon={<RotateCw size={20} />} disabled={!doc} onClick={() => setTurn((turn + 90) % 360)} />
+        <Tip text="Download">
+          <a className={p.tool} href={src} download aria-label={`Download ${name}`}>
+            <Download size={20} />
+          </a>
+        </Tip>
+      </div>
+      <Scroll label={`${name}, page ${page}`} height={height}>
+        {failed === src ? (
+          <div className={p.viewerNote}>
+            <p>This document could not be opened. It may be damaged, or the connection was lost.</p>
+            <Button look="main" onClick={() => setAttempt(attempt + 1)}>
+              Try again
+            </Button>
+          </div>
+        ) : doc ? (
+          <Page key={`${page} ${turn}`} doc={doc} number={page} zoom={zoom} turn={turn} />
+        ) : (
+          <p className={p.viewerNote} role="status">
+            Opening the document
+          </p>
+        )}
+      </Scroll>
+    </section>
+  );
+}
+
+const Tool = ({ label, icon, disabled, onClick }: { label: string; icon: React.ReactNode; disabled?: boolean; onClick: () => void }) => (
+  <Tip text={label}>
+    <button type="button" className={p.tool} aria-label={label} aria-disabled={disabled || undefined} onClick={() => !disabled && onClick()}>
+      {icon}
+    </button>
+  </Tip>
+);
+
+function Page({ doc, number, zoom, turn }: { doc: PDFDocumentProxy; number: number; zoom: number; turn: number }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const watch = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const layer = words.current;
+    if (!el || !layer || !width) return;
+    let gone = false;
+    let stop: (() => void) | undefined;
+    (async () => {
+      const [pdfjs, page] = await Promise.all([load(), doc.getPage(number)]);
+      if (gone) return;
+      const rotation = (page.rotate + turn) % 360;
+      const scale = (width * zoom) / page.getViewport({ scale: 1, rotation }).width;
+      const view = page.getViewport({ scale, rotation });
+      const sharp = Math.min(window.devicePixelRatio || 1, 2);
+      el.width = Math.floor(view.width * sharp);
+      el.height = Math.floor(view.height * sharp);
+      el.style.width = `${Math.floor(view.width)}px`;
+      const drawing = page.render({ canvas: el, viewport: view, transform: sharp === 1 ? undefined : [sharp, 0, 0, sharp, 0, 0] });
+      // Real text on top of the picture, so it can be read aloud, searched and copied.
+      layer.replaceChildren();
+      layer.style.setProperty('--total-scale-factor', String(scale));
+      const text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: view });
+      stop = () => {
+        drawing.cancel();
+        text.cancel();
+      };
+      await Promise.all([drawing.promise, text.render()]);
+    })().catch((e: Error) => {
+      if (!gone && e.name !== 'RenderingCancelledException' && e.name !== 'AbortException') throw e;
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [doc, number, zoom, turn, width]);
+
+  return (
+    <div className={p.desk}>
+      <div ref={frame} />
+      <div className={p.page}>
+        <canvas ref={canvas} aria-hidden="true" />
+        <div ref={words} className={p.words} />
+      </div>
+    </div>
+  );
+}

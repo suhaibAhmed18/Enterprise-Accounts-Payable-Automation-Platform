@@ -1,0 +1,146 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+}
+
+.rail {
+  background: var(--cobalt);
+  color: var(--white);
+  padding: 24px 14px;
+}
+
+.rail :focus-visible {
+  outline-color: var(--white);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: flex-start;
+  padding: 0 12px;
+  font: 900 30px/1 var(--head);
+  letter-spacing: -0.03em;
+}
+
+.logo span {
+  font-size: 0.5em;
+  letter-spacing: 0;
+  margin: 0.14em 0 0 0.16em;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.links a {
+  display: block;
+  padding: 8px 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.links a:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.main {
+  min-width: 0;
+  padding: 40px clamp(16px, 4vw, 60px) 90px;
+}
+
+.main h1 {
+  font-size: clamp(38px, 5vw, 60px);
+}
+
+.intro {
+  max-width: 62ch;
+  margin-top: 12px;
+  font-size: 18px;
+}
+
+.part {
+  padding-top: 62px;
+  scroll-margin-top: -20px;
+}
+
+.part > h2 {
+  font-size: 31px;
+}
+
+.part > p {
+  max-width: 68ch;
+  margin: 6px 0 24px;
+  color: var(--soft);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 32px 36px;
+  align-items: start;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.stack {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.state {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+
+.dark {
+  background: var(--ink);
+  color: var(--white);
+  padding: 24px;
+}
+
+.still {
+  position: relative;
+}
+
+.scrolled li {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 11px 16px;
+}
+
+.scrolled li:nth-child(odd) {
+  background: var(--pale);
+}
+
+.figure {
+  max-width: 540px;
+}
+
+@media (min-width: 1000px) {
+  .page {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .rail > div {
+    position: sticky;
+    top: 24px;
+  }
+
+  .links {
+    display: block;
+  }
+}
