@@ -28,6 +28,8 @@ interface User {
 const MINUTES = 10;
 /** Company accounts are switched off over there. So a session does not outlive the day, however busy it is. */
 const SESSION_HOURS = 12;
+/** These say nothing about the person, so they do not slow down the office where they sit. */
+const NOT_THEIRS = new Set<Reason>(['canceled', 'late', 'unreachable', 'secret', 'refused', 'switched', 'fault']);
 const sealedFor = (id: string) => `sign-in-attempt ${id}`;
 /** Only ever a page of ours. Put behind our own address, it cannot lead anywhere else. */
 const safe = (next: unknown) => (typeof next === 'string' && next.length < 1000 && /^\/(?![/\\])[\x21-\x7e]*$/.test(next) && !next.startsWith('/sign-in') && !next.startsWith('/api') ? next : '/');
@@ -268,7 +270,7 @@ export class CompanySignIn {
 
   // ------------------------------------------------ small things
   private async refused(req: Req, p: ProviderRow, reason: Reason, address: string | null): Promise<void> {
-    if (reason !== 'canceled') await this.attempts.failed(this.key(req), 40);
+    if (!NOT_THEIRS.has(reason)) await this.attempts.failed(this.key(req), 40);
     await this.work.run(this.machine(req), async (ctx) => ctx.audit({ action: 'sign_in_provider.refused', entity: 'sign_in_provider', entityId: p.id, label: p.name, data: { why: REASONS[reason], ...(address ? { address } : {}) } }));
   }
   /** Never the error itself: libraries put tokens, assertions and claims into theirs. */

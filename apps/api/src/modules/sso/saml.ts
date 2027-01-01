@@ -92,10 +92,10 @@ export class Saml {
     const a = (profile.getAssertion!() as { Assertion: Part }).Assertion;
     const subject = parts(a, 'Subject')[0];
     const names = parts(subject, 'NameID');
-    // node-saml only warns about these two: the assertion has to be handed over by a browser, at our address.
+    // node-saml only warns when nobody was told to bring the assertion to us. One and the same confirmation has to fit in everything.
     const forUs = parts(subject, 'SubjectConfirmation').some((c) => {
       const d = parts(c, 'SubjectConfirmationData')[0]?.$;
-      return c.$?.Method === BEARER && d?.Recipient === here && d.InResponseTo === requestId;
+      return c.$?.Method === BEARER && d?.Recipient === here && d.InResponseTo === requestId && Date.parse(d.NotOnOrAfter ?? '') + SKEW_SECONDS * 1000 > Date.now();
     });
     if (!forUs) throw new Refusal('address');
     if (names.length !== 1 || typeof names[0]!._ !== 'string') throw new Refusal('subject');

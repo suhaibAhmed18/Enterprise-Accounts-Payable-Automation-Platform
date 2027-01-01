@@ -228,6 +228,15 @@ describe('attacks on the way back', () => {
     for (const t of [x, y]) for (const [k, v] of two.jar) t.jar.set(k, v);
     const both = await Promise.all([x.send('GET', two.link), y.send('GET', two.link)]);
     expect(both.map((r) => r.to).sort()).toEqual([`${APP}/`, late]);
+    // The attempt of a test stays for its result, and is used up all the same.
+    const a = new Browser(w, admin);
+    const t = await a.ok('POST', `sign-in-providers/${entra}/test`);
+    const before = new Map(a.jar);
+    const twice = idp.signIn(t.url, member(TENANT, 'Group Admin', admin.email));
+    expect((await a.send('GET', twice)).to).toContain('outcome=ok');
+    for (const [k, v] of before) a.jar.set(k, v);
+    expect((await a.send('GET', twice)).to).toBe(late);
+    expect((await a.ok('GET', `sign-in-tests/${t.id}`)).result.good).toBe(true);
     const old = await jar();
     await w.owner.query("update app.sign_in_attempts set expires_at = now() - interval '1 second'");
     expect((await b.send('GET', old.link)).to).toBe(late);
@@ -297,6 +306,17 @@ describe('attacks on the way back', () => {
     expect(r.to).toBe(`${APP}/sign-in?problem=canceled`);
     expect(JSON.stringify(await trail())).not.toContain('555-0100');
   });
+});
+
+it('slows down an address that keeps trying, but not for what the provider did wrong', async () => {
+  const b = new Browser(w);
+  const back = async (query: (state: string) => string) => b.send('GET', `${APP}/api/auth/sso/callback?${query(new URL(await b.start(entra)).searchParams.get('state')!)}`);
+  for (let i = 0; i < 41; i += 1) await back((state) => `error=server_error&state=${state}`);
+  const stranger = member(TENANT, 'Stranger', 'stranger@northfield.test');
+  for (let i = 0; i < 40; i += 1) await b.send('GET', idp.signIn(await b.start(entra), stranger));
+  const r = await b.send('POST', 'auth/sso/start', { providerId: entra });
+  expect([r.status, r.body.error.code]).toEqual([429, 'too_many']);
+  expect((await new Browser(w).send('POST', 'auth/sso/start', { providerId: entra })).status).toBe(200);
 });
 
 describe('sessions', () => {
@@ -412,7 +432,11 @@ describe('setting it up', () => {
     const { id } = await admin.post('sign-in-providers', { ...other, issuer: liar.url, clientId: liar.clientId, clientSecret: liar.secret, name: 'Liar' });
     const b = new Browser(w, admin);
     const { id: attempt, url } = await b.ok('POST', `sign-in-providers/${id}/test`);
+    const calls = vi.spyOn(globalThis, 'fetch');
     await b.send('GET', liar.signIn(url, { sub: '1' }));
+    // Not even tried. Behind this address the cloud keeps the keys of the server.
+    expect(calls).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
     expect((await b.ok('GET', `sign-in-tests/${attempt}`)).result).toMatchObject({ good: false, findings: [{ text: expect.stringContaining('could not be reached') }] });
     liar.stop();
     await admin.delete(`sign-in-providers/${id}`);

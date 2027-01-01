@@ -97,6 +97,7 @@ describe('the one address that other websites may post to', () => {
     const victim = new Browser(w);
     const answer = idp.form(await attacker.start(id), says(p.email));
     // The attacker lets the browser of the victim post the answer of the attacker.
+    victim.jar.set([...attacker.jar.keys()][0]!, 'x'.repeat(43));
     expect((await victim.post(answer)).to).toBe(late);
     expect(await victim.me()).toBeNull();
     expect((await victim.send('POST', 'auth/sso/saml', new URLSearchParams(answer).toString(), { foreign: true, headers: form })).headers['set-cookie']).toBeUndefined();
@@ -183,7 +184,7 @@ describe('attacks on the answer', () => {
     await refused((u) => idp.xml(u, says(v)).replaceAll('samlp:Response', 'samlp:LogoutResponse'), /not built/);
     await refused((u) => idp.wrap(idp.read(u), ''), /not built/);
     await refused((u) => idp.wrap(idp.read(u), '<saml:EncryptedAssertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"/>'), /encrypted/);
-    await refused((u) => idp.wrap(idp.read(u), `<x>${'a'.repeat(400_000)}</x>`), /not built/);
+    await refused(says(v, { attributes: { email: v, photo: 'a'.repeat(400_000) } }), /not built/);
   });
 
   it('refuses answers for somebody else, for another address, and from another provider', async () => {
@@ -195,6 +196,11 @@ describe('attacks on the answer', () => {
     await refused(says(v, { recipient: null }), /another address/);
     await refused(says(v, { destination: 'https://other-app.test/acs' }), /another address/);
     await refused(says(v, { method: 'urn:oasis:names:tc:SAML:2.0:cm:sender-vouches' }), /another address/);
+    // Two confirmations, and each of them fits only in a part.
+    const second = (change: (one: string) => string) => (x: string) => x.replace(/<saml:SubjectConfirmation .*<\/saml:SubjectConfirmation>/, (one) => one.replace(/Recipient="[^"]+"/, 'Recipient="https://other-app.test/acs"') + change(one));
+    await refused(says(v, { before: second((one) => one.replace(/InResponseTo="[^"]+"/, 'InResponseTo="_of-another-request"')) }), /another address/);
+    await refused(says(v, { before: second((one) => one.replace(/NotOnOrAfter="[^"]+"/, `NotOnOrAfter="${new Date(Date.now() - 600_000).toISOString()}"`)) }), /another address/);
+    expect((await enter(says(v, { before: second((one) => one) }))).me).not.toBeNull();
     expect((await enter(says(v, { destination: null }))).me).not.toBeNull();
   });
 
