@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MockBusinessCentral, MockFault } from '../src/mock/index.js';
-import { approved, COMPANY, connect, expectBookedOnce, expectCode, failure, isWrite, mockServer } from './setup.js';
+import { accountId, approved, COMPANY, connect, expectBookedOnce, expectCode, failure, isWrite, mockServer } from './setup.js';
 
 /** What one undisturbed posting writes, in order. Every test below breaks at each of these. */
 const steps = [
@@ -156,6 +156,29 @@ describe('many calls for the same invoice at the same time', () => {
     const creations = mock.requests.slice(0, 20).filter(({ method, path }) => method === 'POST' && path.endsWith('/purchaseInvoices'));
     expect(creations.length).toBeGreaterThan(1);
   });
+});
+
+it('never deletes an invoice that is posted at the very moment when its draft is removed', async () => {
+  const mock = await mockServer();
+  const company = mock.company(COMPANY);
+  // With this setting, Business Central deletes posted invoices too.
+  company.data.allowDeletionBefore = '2099-01-01';
+  company.vendor(approved().vendorId).taxLiable = true;
+  let posted = false;
+  const bc = connect(mock, {
+    fetch: (url, request) => {
+      if (request?.method === 'DELETE' && !posted) {
+        posted = true;
+        company.post(company.drafts[0]!);
+      }
+      return fetch(url, request);
+    },
+  });
+  // Business Central adds 16.40 tax to our tax line here, so the draft has to go. A person posts it first.
+  const error = await expectCode(bc.post(COMPANY, approved({ salesTax: { accountId: accountId('60900') } })), 'duplicate');
+  expect(posted).toBe(true);
+  expect(company.posted).toHaveLength(1);
+  expect(error.details).toMatchObject({ number: company.posted[0]!.number, total: '232.80', approved: '216.40' });
 });
 
 describe('everything at once', () => {

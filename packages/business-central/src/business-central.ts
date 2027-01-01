@@ -95,7 +95,7 @@ export class BusinessCentral {
     return invoices.sort((a, b) => rank(a) - rank(b))[0] ?? null;
   }
 
-  #list<T>(
+  async *#list<T>(
     companyId: string,
     path: string,
     schema: z.ZodType<T>,
@@ -106,7 +106,7 @@ export class BusinessCentral {
       ...(changedSince ? [`$filter=${encodeURIComponent(`lastModifiedDateTime gt ${changedSince.toISOString()}`)}`] : []),
       ...(expand ? [`$expand=${expand}`] : []),
     ].join('&');
-    return this.#connection.pages<T>(`companies(${requireId(companyId, 'company')})/${path}${query ? `?${query}` : ''}`, schema);
+    yield* this.#connection.pages<T>(`companies(${requireId(companyId, 'company')})/${path}${query ? `?${query}` : ''}`, schema);
   }
 }
 
