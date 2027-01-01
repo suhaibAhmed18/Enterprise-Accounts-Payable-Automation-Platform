@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type Me, PERMISSIONS, type SignInStep } from '@apex/shared';
 import type { Grant } from '@apex/shared';
+import { sql } from 'kysely';
 import { Actor, SYSTEM } from '../../core/actor.js';
 import type { Config } from '../../core/config.js';
 import { newToken, sha256, Vault } from '../../core/crypto.js';
@@ -33,24 +34,31 @@ export class AuthService {
   ) {}
 
   async signIn(email: string, password: string, from: Visitor): Promise<{ token: string; step: SignInStep }> {
-    const keys = [`user ${email}`, `ip ${from.ip}`];
-    await this.attempts.mayTry(...keys);
-    const settings = await this.work.read.selectFrom('settings').selectAll().executeTakeFirstOrThrow();
     const user = await this.work.read.selectFrom('users').selectAll().where('email', '=', email).executeTakeFirst();
+    // Counted apart where somebody has signed in before. Otherwise a stranger with five wrong passwords every quarter of an hour
+    // could keep anybody out whose address they know.
+    const keys = [(await this.hasComeFrom(user?.id, from.ip)) ? `user ${email} ${from.ip}` : `user ${email}`, `ip ${from.ip}`];
+    await this.attempts.mayTry(...keys);
+    await this.attempts.take(keys[0]!, 5);
+    const settings = await this.work.read.selectFrom('settings').selectAll().executeTakeFirstOrThrow();
     const fits = await checkPassword(user?.active ? user.passwordHash : null, password);
     if (!user || !fits) {
-      await this.attempts.failed(keys[0]!, 5);
       await this.attempts.failed(keys[1]!, 40);
       throw WRONG();
     }
-    if (!(await this.mayUsePassword(this.work.read, user.id))) throw new Problem(403, 'use_sso', 'Your organization signs in through its company account. Use the button for it.');
     await this.attempts.worked(keys[0]!);
+    if (!(await this.mayUsePassword(this.work.read, user.id))) throw new Problem(403, 'use_sso', 'Your organization signs in through its company account. Use the button for it.');
     const complete = !user.codesOnAt;
     const token = await this.work.run(new Actor('person', user.id, user.name, [], from.ip), async (ctx) => {
       if (complete) ctx.audit({ action: 'person.signed_in', entity: 'person', entityId: user.id, label: user.name });
       return this.sessions.open(ctx.trx, { userId: user.id, complete, ...from });
     });
     return { token, step: { next: !complete ? 'code' : settings.codesRequired ? 'set-up-codes' : 'done' } };
+  }
+
+  private async hasComeFrom(userId: string | undefined, ip: string | null): Promise<boolean> {
+    const { rows } = await sql`select 1 from app.audit_log where actor_id = ${userId ?? null} and action = 'person.signed_in' and ip = ${ip}::inet and at > now() - interval '30 days' limit 1`.execute(this.work.read);
+    return rows.length > 0;
   }
 
   /** Administrators keep their password as the way back in when the company sign-in is broken. */
@@ -62,17 +70,14 @@ export class AuthService {
   async secondStep(actor: Actor, code: string, from: Visitor): Promise<string> {
     if (!actor.session || actor.session.complete) throw signInFirst();
     const key = `code ${actor.id}`;
-    await this.attempts.mayTry(key);
+    await this.attempts.take(key, 5);
     const token = await this.work.run(actor, async (ctx) => {
       if (!(await this.useCode(ctx, actor.person, code))) return null;
       await ctx.trx.deleteFrom('sessions').where('id', '=', actor.session!.id).execute();
       ctx.audit({ action: 'person.signed_in', entity: 'person', entityId: actor.id, label: actor.name, data: { withCode: true } });
       return this.sessions.open(ctx.trx, { userId: actor.person, complete: true, ...from });
     });
-    if (!token) {
-      await this.attempts.failed(key, 5);
-      throw WRONG_CODE();
-    }
+    if (!token) throw WRONG_CODE();
     await this.attempts.worked(key);
     return token;
   }
@@ -125,17 +130,14 @@ export class AuthService {
   /** Before a sensitive step. Counts for the next 15 minutes. */
   async confirm(actor: Actor, given: { password?: string; code?: string }): Promise<{ minutes: number }> {
     const key = `confirm ${actor.id}`;
-    await this.attempts.mayTry(key);
     // Whoever came through the company account confirms there. An old password from before must not be a way around it.
     const { signedInWith } = await this.work.read.selectFrom('sessions').select('signedInWith').where('id', '=', actor.session!.id).executeTakeFirstOrThrow();
     if (signedInWith !== 'password') throw invalid('You signed in with your company account. Confirm there that it is you.');
+    await this.attempts.take(key, 5);
     const user = await this.work.read.selectFrom('users').select(['passwordHash', 'codesOnAt']).where('id', '=', actor.person).executeTakeFirstOrThrow();
     const byCode = given.code !== undefined && user.codesOnAt !== null;
     const good = byCode ? await this.work.run(actor, (ctx) => this.useCode(ctx, actor.person, given.code!)) : given.password !== undefined && (await checkPassword(user.passwordHash, given.password));
-    if (!good) {
-      await this.attempts.failed(key, 5);
-      throw byCode ? WRONG_CODE() : wrong('password', 'This password is not right.');
-    }
+    if (!good) throw byCode ? WRONG_CODE() : wrong('password', 'This password is not right.');
     await this.attempts.worked(key);
     await this.work.read.updateTable('sessions').set({ confirmedAt: new Date() }).where('id', '=', actor.session!.id).execute();
     return { minutes: FRESH_MINUTES };
@@ -207,7 +209,7 @@ export class AuthService {
       await ctx.trx.updateTable('users').set({ passwordHash: hash }).where('id', '=', row.id).execute();
       // Whoever had the old password is out.
       await ctx.trx.deleteFrom('sessions').where('userId', '=', row.id).execute();
-      await ctx.trx.deleteFrom('attempts').where('key', '=', `user ${row.email}`).execute();
+      await ctx.trx.deleteFrom('attempts').where('key', 'in', [`user ${row.email}`, `user ${row.email} ${from.ip}`]).execute();
       ctx.audit({ action: row.purpose === 'invite' ? 'person.joined' : 'person.new_password', entity: 'person', entityId: row.id, label: row.name });
       if (row.purpose === 'reset') ctx.mail(row.email, 'Your password was changed', 'The password of your Apex AP account was just changed.\n\nIf this was not you, tell your administrator now.');
       const { codesRequired } = await ctx.trx.selectFrom('settings').select('codesRequired').executeTakeFirstOrThrow();
@@ -221,12 +223,11 @@ export class AuthService {
   }
 
   async changePassword(actor: Actor, current: string, password: string): Promise<void> {
-    await this.attempts.mayTry(`confirm ${actor.id}`);
+    const key = `confirm ${actor.id}`;
+    await this.attempts.take(key, 5);
     const user = await this.work.read.selectFrom('users').select(['passwordHash', 'email', 'name']).where('id', '=', actor.person).executeTakeFirstOrThrow();
-    if (!(await checkPassword(user.passwordHash, current))) {
-      await this.attempts.failed(`confirm ${actor.id}`, 5);
-      throw wrong('current', 'This password is not right.');
-    }
+    if (!(await checkPassword(user.passwordHash, current))) throw wrong('current', 'This password is not right.');
+    await this.attempts.worked(key);
     mustBeGood(password, user);
     const hash = await hashPassword(password);
     await this.work.run(actor, async (ctx) => {
