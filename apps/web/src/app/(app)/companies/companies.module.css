@@ -1,0 +1,116 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px 24px;
+  margin-bottom: 22px;
+}
+
+.filters > :first-child {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.panel {
+  display: grid;
+  gap: 22px;
+  padding: 24px 22px 28px;
+  background: var(--pale);
+}
+
+/* ------------------------------------------------ branches and departments */
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 30px 24px;
+  padding-top: 10px;
+}
+
+.parts > * {
+  min-width: 0;
+}
+
+.partHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: var(--control);
+  padding-bottom: 8px;
+}
+
+.partHead h2 {
+  font-size: 21px;
+}
+
+.entries,
+.nothing {
+  border-top: 4px solid var(--ink);
+  background: var(--white);
+}
+
+.nothing {
+  padding: 15px 16px;
+  color: var(--soft);
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 10px 10px 16px;
+}
+
+.entry + .entry {
+  border-top: 2px solid var(--pale);
+}
+
+.entry > :first-child {
+  flex: 1 1 170px;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry > :first-child > span {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+/* ------------------------------------------------ forms */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 12px;
+}
+
+.part {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 4px solid var(--ink);
+  font-size: 21px;
+}
+
+.slider {
+  display: grid;
+  gap: 8px;
+}
+
+.slider > p {
+  font-size: 14.5px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding-inline: 14px;
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
