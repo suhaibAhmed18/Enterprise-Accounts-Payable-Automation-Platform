@@ -40,7 +40,8 @@ services:
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./certs:/certs:ro, proxy:/data]
     networks: [front]
     cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
+    # To answer on 80 and 443, and to read the key in certs/, which belongs to you and which nobody else may open.
+    cap_add: [NET_BIND_SERVICE, DAC_READ_SEARCH]
     security_opt: [no-new-privileges:true]
     logging: *logging
     depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
