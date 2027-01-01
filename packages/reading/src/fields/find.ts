@@ -1,0 +1,152 @@
+import type { PageTokens } from '../layout/tokens.js';
+import type { FieldName, Found, LayoutHints, ReadLine } from '../types.js';
+import { moneyText, parseAmount } from '../values/amount.js';
+import { readBank } from './bank.js';
+import { candidatesFor, choose, readCode, readDate, readTaxId, round, type Candidate } from './candidates.js';
+import { contextOf, type Context } from './context.js';
+import { readCurrency } from './currency.js';
+import { readParties } from './parties.js';
+import { readGoods, readLooseGoods, type Goods } from './table.js';
+import { readTotals, type Totals } from './totals.js';
+import { phraseOf } from './words.js';
+import type { Row } from '../layout/rows.js';
+
+export interface Findings {
+  fields: Partial<Record<FieldName, Found>>;
+  lines: ReadLine[];
+  problems: string[];
+}
+
+export interface FindOptions {
+  /** The words come from an image. */
+  recognized: boolean;
+  ourNames?: string[];
+  hints?: LayoutHints;
+}
+
+/** Turns the words of a document into the fields and lines of an invoice. */
+export function findFields(pages: PageTokens[], options: FindOptions): Findings {
+  const context = contextOf(pages, options.recognized, options.ourNames ?? []);
+  const problems: string[] = [];
+  let goods = readGoods(context);
+  if (!goods.items.length) goods = readLooseGoods(context);
+  const totals = readTotals(context, goods);
+  const parties = readParties(context, goods.rows);
+
+  const fields: Findings['fields'] = { ...parties.fields, ...readBank(context), ...totals.fields };
+  const set = (name: FieldName, candidates: Candidate[]) => {
+    const chosen = choose(candidates);
+    if (!chosen) return;
+    const { chosen: _, ...value } = chosen;
+    fields[name] = value;
+  };
+  set('number', numbers(context, goods.rows));
+  set('date', dates(context, goods.rows));
+  set('dueDate', candidatesFor(context, 'dueDate', readDate, goods.rows));
+  set('orderNumber', candidatesFor(context, 'orderNumber', readCode, goods.rows).filter((c) => c.value !== fields.number?.value || c.score > 0.9));
+  set('supplierTaxId', candidatesFor(context, 'supplierTaxId', readTaxId, goods.rows).map((c) => (c.label && [...parties.buyers].includes(c.label.cell) ? { ...c, score: 0.2 } : c)));
+  const currency = readCurrency(context);
+  if (currency) fields.currency = currency;
+
+  settleDates(fields, problems);
+  const lines = settleLines(goods, totals, problems);
+  if (isCredit(context)) makeNegative(fields, lines, problems);
+  explainTotals(totals, problems);
+  return { fields, lines, problems };
+}
+
+/** Next to a label, or right under the title of the page. */
+function numbers(context: Context, goods: Set<Row>): Candidate[] {
+  const found = candidatesFor(context, 'number', readCode, goods);
+  // "No. 10345" is weak on its own and good right under or beside the title.
+  for (const candidate of found) {
+    if (!candidate.label || candidate.label.strength > 0.7) continue;
+    const near = context.labels.some((l) => (l.kind === 'title' || l.kind === 'creditTitle') && l.cell.page === candidate.label!.cell.page && Math.abs(l.cell.base - candidate.label!.cell.base) < 4 * l.cell.size && l.leads);
+    candidate.score *= near ? 1.5 : 0.7;
+  }
+  for (const kind of ['title', 'creditTitle'] as const) {
+    for (const candidate of candidatesFor(context, kind, readCode, goods)) {
+      // "Invoice 10345" and "Invoice: 10345", but not a number that only stands below a heading.
+      const direct = candidate.side === 'right' && candidate.label!.leads;
+      found.push({ ...candidate, score: direct ? 0.88 : 0.5 });
+    }
+  }
+  return found;
+}
+
+function dates(context: Context, goods: Set<Row>): Candidate[] {
+  const found = candidatesFor(context, 'date', readDate, goods);
+  if (found.some((c) => c.score > 0.5)) return found;
+  // A letter carries its date without a label.
+  for (const row of context.rows) {
+    if (goods.has(row) || row.page > 1) continue;
+    for (const cell of row.cells) {
+      if (context.labelsOf.get(row)!.some((l) => l.cell === cell || l.cell.index === cell.index - 1)) continue;
+      const date = readDate(cell.tokens);
+      if (date && date.tokens.length === cell.tokens.length) found.push({ value: date.value, score: 0.6, tokens: date.tokens, label: null, side: 'none' });
+    }
+  }
+  return found;
+}
+
+function settleDates(fields: Findings['fields'], problems: string[]): void {
+  const { date, dueDate } = fields;
+  if (!date || !dueDate) return;
+  const days = (Date.parse(dueDate.value) - Date.parse(date.value)) / 86_400_000;
+  if (days >= 0 && days <= 190) return;
+  date.confidence = round(date.confidence * 0.7);
+  dueDate.confidence = round(dueDate.confidence * 0.6);
+  if (days < 0) problems.push('The due date is before the invoice date.');
+}
+
+const say = (units: number) => moneyText(units).replace(/\B(?=(\d{3})+\.)/g, ',');
+
+/** The lines together against the subtotal. */
+function settleLines(goods: Goods, totals: Totals, problems: string[]): ReadLine[] {
+  const { items } = goods;
+  const known = items.filter((i) => i.amount);
+  const sum = known.reduce((total, i) => total + i.amount!.units, 0);
+  const complete = items.length > 0 && known.length === items.length;
+  const target = totals.goods;
+  const fits = complete && target !== null && Math.abs(Math.abs(sum) - Math.abs(target)) <= 150;
+  for (const { line, agrees, complete: whole } of items) {
+    if (fits || (totals.agrees && target === null)) line.confidence = round(agrees === false ? Math.min(line.confidence, 0.6) : Math.max(line.confidence, 0.94 * Math.min(1, line.confidence + 0.15)));
+    else if (target !== null) line.confidence = round(line.confidence * (agrees ? 0.9 : 0.75));
+    if (!line.description || !whole) line.confidence = Math.min(line.confidence, 0.6);
+  }
+  if (target !== null && known.length && !fits) problems.push(`The lines add up to ${say(sum)}, but the subtotal says ${say(target)}.`);
+  const wrong = items.filter((i) => i.agrees === false).length;
+  if (wrong) problems.push(wrong === 1 ? 'On one line the quantity times the price is not the amount.' : `On ${wrong} lines the quantity times the price is not the amount.`);
+  if (!items.length) problems.push('No lines were found.');
+  return items.map((i) => i.line);
+}
+
+function explainTotals(totals: Totals, problems: string[]): void {
+  if (!totals.fields.total) problems.push('No total was found.');
+  else if (totals.agrees === false) problems.push('The amounts on this invoice do not add up to its total.');
+}
+
+/** A credit memo by its title or by the label of its number. */
+function isCredit(context: Context): boolean {
+  return context.rows.some((row) =>
+    row.cells.some((cell) => {
+      const phrase = phraseOf(cell.tokens, context.recognized);
+      return /^(?:sales |customer |vendor |supplier )?(?:credit (?:memo|note|memorandum|invoice)|cr memo)$/.test(phrase) ? cell.size >= context.size : /^credit (?:memo|note) (?:number|no|#|date)/.test(phrase);
+    }),
+  );
+}
+
+/** Many credit memos print plain amounts. They come out negative, so they can never be paid by mistake. */
+function makeNegative(fields: Findings['fields'], lines: ReadLine[], problems: string[]): void {
+  const total = fields.total ? parseAmount(fields.total.value)!.units : 0;
+  if (total < 0) return;
+  const flip = (text: string) => (text.startsWith('-') ? text.slice(1) : Number(text) === 0 ? text : `-${text}`);
+  for (const name of ['subtotal', 'freight', 'tax', 'total'] as const) if (fields[name]) fields[name].value = flip(fields[name].value);
+  for (const line of lines) {
+    if (line.amount && !line.amount.startsWith('-')) {
+      line.amount = flip(line.amount);
+      if (line.quantity && !line.quantity.startsWith('-')) line.quantity = flip(line.quantity);
+    }
+  }
+  problems.push('This is a credit memo, so its amounts are shown as negative.');
+}
