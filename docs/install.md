@@ -45,6 +45,8 @@ The second command prints a link for choosing your password. Then, in this order
 4. **Approval rules**: written by one finance controller, published by the other.
 5. Send yourself an invoice and follow it.
 
+People who approve on the way can put it on the home screen of their phone: open it in the browser, then choose Add to Home Screen. It opens like an app, and there is nothing to install or to update.
+
 To look around first, run `docker compose exec api node dist/cli.js demo` in an empty installation. It adds an invented group of companies with 22 invoices. Start with a new database afterwards.
 
 ## Connect Business Central
