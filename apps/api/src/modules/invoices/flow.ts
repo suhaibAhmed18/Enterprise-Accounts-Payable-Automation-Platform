@@ -70,6 +70,8 @@ export class Flow {
       if (v.state !== 'checks') await ctx.trx.updateTable('invoices').set({ state: 'checks' }).where('id', '=', id).execute();
       return;
     }
+    // The page does not say when it is due, but we agreed on something with this supplier.
+    if (!v.dueDate) await sql`update app.invoices i set due_date = i.invoice_date + s.terms_days from app.suppliers s where i.id = ${id} and s.id = i.supplier_id and s.terms_days is not null`.execute(ctx.trx);
     await this.approvals.ensure(ctx, v.id, accepted.length > 0);
   }
 

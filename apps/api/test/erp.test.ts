@@ -116,6 +116,25 @@ describe('posting', () => {
     await service.run(id, false);
     expect(await s.see(id)).toMatchObject({ state: 'posted', problems: [] });
   });
+  it('sends what was approved before the company was connected', async () => {
+    const other = await s.w.company('Northfield Late');
+    const id = await s.add({ supplierName: 'Somebody Local', number: 'LATE-1', date: '2027-01-05', total: '50.00', lines: [['Repair', '1', '50.00']] }, s.amy, other);
+    const supplier = (await s.marcus.post('suppliers', { name: 'Somebody Local', termsDays: 14 })).id;
+    await s.amy.put(`invoices/${id}`, await s.form(id, { supplierId: supplier }));
+    const v = await s.see(id);
+    expect(v).toMatchObject({ state: 'approval', dueDate: '2027-01-19' });
+    await s.tom.post(`invoices/${id}/approve`, { version: v.version });
+    await s.w.drain();
+    expect(await s.see(id)).toMatchObject({ state: 'posting', problems: [], postings: [] });
+    await admin.put(`companies/${other}/erp`, { connectionId: connection, erpCompanyId: sampleId('Harbor Logistics', 'company') });
+    await s.w.drain();
+    // It was tried by itself. Over there nobody knows this supplier yet, and that is now somebody's problem.
+    expect((await s.see(id)).problems).toMatchObject([{ kind: 'export', facts: { code: 'setup' } }]);
+    const tries = (await s.see(id)).postings.length;
+    await admin.post(`companies/${other}/erp/sync`);
+    await s.w.drain();
+    expect((await s.see(id)).postings).toHaveLength(tries);
+  });
   it('waits for freight and unknown suppliers to be set up', async () => {
     const id = await approved({ subtotal: '500.00', freight: '10.00', tax: null, total: '510.00', lines: [['With freight', '1', '500.00']] });
     await s.w.drain();
