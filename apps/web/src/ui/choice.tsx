@@ -69,12 +69,13 @@ export function Radios({ label, hint, error, disabled, options, value, onChange 
       >
         <Fieldset.Legend className={s.label}>{label}</Fieldset.Legend>
         {options.map((x) => (
-          <label key={x.value} className={s.choice}>
+          // Each choice is an item of its own. Without that, a screen reader says the name of the first one for all of them.
+          <Field.Item key={x.value} disabled={disabled || x.disabled} render={<label className={s.choice} />}>
             <Radio.Root value={x.value} disabled={disabled || x.disabled} className={s.radio}>
               <Radio.Indicator className={s.dot} />
             </Radio.Root>
             <Words label={x.label} note={x.note} />
-          </label>
+          </Field.Item>
         ))}
       </Fieldset.Root>
       {error ? (

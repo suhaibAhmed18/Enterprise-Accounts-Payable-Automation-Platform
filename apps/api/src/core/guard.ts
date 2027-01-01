@@ -17,6 +17,13 @@ export const cookieName = (secure: boolean) => (secure ? '__Host-apex' : 'apex')
 /** The roles of the person in the table that the query calls `u`. */
 export const grantsOfU = sql<Grant[]>`coalesce((select jsonb_agg(jsonb_build_object('role', g.role, 'companyId', g.company_id) order by g.role) from app.grants g where g.user_id = u.id), '[]')`;
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+/**
+ * The only address that another website may post to. With SAML the page of the provider makes the browser bring the answer, so it
+ * has neither our header nor our origin. That is safe here, and only here, because this address does not act for anybody: it
+ * ignores cookies, takes one signed answer to a question that we asked ourselves, and signs nobody in. That happens one step
+ * later, at an address of ours that wants to see the cookie of the browser that asked. The whole route is compared, not a part of it.
+ */
+const SAML_ANSWER = '/api/auth/sso/saml';
 
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -37,7 +44,7 @@ export class AccessGuard implements CanActivate {
     }
 
     // Other websites can make a browser send our cookie, but not this header, and not our origin.
-    if (!SAFE.has(req.method)) {
+    if (!SAFE.has(req.method) && !(req.method === 'POST' && req.routeOptions.url === SAML_ANSWER)) {
       const origin = req.headers.origin;
       if (req.headers['x-apex'] !== '1' || (origin && origin !== this.config.origin)) throw forbidden('This request did not come from Apex AP.');
     }

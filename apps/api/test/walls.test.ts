@@ -22,11 +22,17 @@ describe('walls', () => {
     expect(routes.length).toBeGreaterThan(80);
     expect(routes.filter((r) => r.rule!.need === 'anyone').map((r) => `${r.method} ${r.path}`).sort()).toMatchInlineSnapshot(`
       [
+        "GET auth/sso/callback",
+        "GET auth/sso/finish",
+        "GET auth/sso/metadata",
+        "GET auth/sso/ways",
         "GET v1/openapi.json",
         "POST auth/forgot-password",
         "POST auth/link",
         "POST auth/new-password",
         "POST auth/sign-in",
+        "POST auth/sso/saml",
+        "POST auth/sso/start",
       ]
     `);
   });
@@ -73,7 +79,12 @@ describe('walls', () => {
     }
   });
   it('refuses a request that another website started', async () => {
-    for (const r of routes.filter((x) => x.method !== 'GET' && x.rule!.need !== 'key')) {
+    // The identity provider of a company sends people back with a form of its own. What it says is signed, and it opens nothing by itself.
+    const saml = routes.find((x) => x.path === 'auth/sso/saml')!;
+    const posted = await call(s.w.visitor(), saml, undefined, { origin: 'https://evil.example', 'x-apex': '' });
+    expect([posted.status, posted.headers['set-cookie']]).toEqual([303, undefined]);
+    expect(String(posted.headers.location)).toMatch(/^http:\/\/localhost:4620\/sign-in/);
+    for (const r of routes.filter((x) => x.method !== 'GET' && x.rule!.need !== 'key' && x !== saml)) {
       expect((await call(s.marcus, r, undefined, { origin: 'https://evil.example' })).status, r.name).toBe(403);
       expect((await call(s.marcus, r, undefined, { 'x-apex': '' })).status, r.name).toBe(403);
     }

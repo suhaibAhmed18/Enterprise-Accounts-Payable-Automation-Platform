@@ -67,15 +67,26 @@
   color: var(--cobalt);
 }
 
-.or {
+.ways {
   display: grid;
   gap: 10px;
+}
+
+.ways > button {
+  width: 100%;
+  min-height: 54px;
+  font-size: 17px;
+}
+
+.or {
+  display: grid;
+  gap: 16px;
   padding-top: 20px;
   border-top: 2px solid var(--pale);
 }
 
-.or > a {
-  width: 100%;
+.orTitle {
+  font-size: 20px;
 }
 
 .qr {

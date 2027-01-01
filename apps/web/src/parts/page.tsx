@@ -53,7 +53,7 @@ export function Facts({ items }: { items: [label: string, value: ReactNode][] })
   return (
     <dl className={s.facts}>
       {items
-        .filter(([, v]) => v !== null && v !== undefined && v !== '')
+        .filter(([, v]) => v !== null && v !== undefined && v !== false && v !== '')
         .map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>

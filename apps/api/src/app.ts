@@ -17,6 +17,10 @@ import { PublicApi } from './modules/public/v1.js';
 
 /** Addresses where somebody could try out passwords, codes or links. They have a counter of their own. */
 const GUESSABLE = /^\/api\/auth\/(sign-in|code|forgot-password|new-password|link|confirm)\b(?!s)/;
+/** Nothing can be guessed here, but every start is kept for a while. Enough for an office that begins its day at the same minute. */
+const STARTS = /^\/api\/auth\/sso\/start\b/;
+const kindOf = (url: string) => (GUESSABLE.test(url) ? 'sign-in' : STARTS.test(url) ? 'start' : 'rest');
+const PER_MINUTE = { 'sign-in': 60, start: 300, rest: 6000 };
 
 export async function buildApp(config: Config, log: Log, parts: Parts = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ trustProxy: config.PROXIES || false, bodyLimit: 1024 * 1024, genReqId: () => randomUUID(), logger: false } as object);
@@ -36,8 +40,8 @@ export async function buildApp(config: Config, log: Log, parts: Parts = {}): Pro
     global: true,
     timeWindow: 60_000,
     // A whole office can share one address, so these are generous. Guessing passwords is slowed down by Attempts.
-    max: (req) => (GUESSABLE.test(req.url) ? 60 : 6000),
-    keyGenerator: (req) => `${req.ip} ${GUESSABLE.test(req.url) ? 'sign-in' : 'rest'}`,
+    max: (req) => PER_MINUTE[kindOf(req.url)],
+    keyGenerator: (req) => `${req.ip} ${kindOf(req.url)}`,
     enableDraftSpec: true,
   });
   const fastify = app.getHttpAdapter().getInstance();

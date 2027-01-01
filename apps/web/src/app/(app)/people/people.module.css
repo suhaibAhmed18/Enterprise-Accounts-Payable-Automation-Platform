@@ -23,6 +23,26 @@
   gap: 2px;
 }
 
+.accounts {
+  border-top: 2px solid var(--ink);
+}
+
+.accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: 14px;
+}
+
+.accounts li > div {
+  display: grid;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .grants {
   display: grid;
   gap: 10px;

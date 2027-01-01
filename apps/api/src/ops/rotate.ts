@@ -1,11 +1,13 @@
 import pg from 'pg';
 import type { Config } from '../core/config.js';
 import { equal, Vault } from '../core/crypto.js';
+import { providerSecret } from '../modules/sso/provider.js';
 
 /** Every secret in the database: its table, its columns, and what it is bound to. */
 const SEALED: { table: string; columns: string[]; context: (row: Record<string, string>) => string; also?: string }[] = [
   { table: 'users', columns: ['codes_secret'], context: (r) => `codes ${r.id}` },
   { table: 'connections', columns: ['secret'], context: (r) => `connection ${r.id}` },
+  { table: 'sign_in_providers', columns: ['secret'], context: (r) => providerSecret(r.id!) },
   { table: 'mailboxes', columns: ['secret'], context: (r) => `mailbox ${r.id}` },
   { table: 'suppliers', columns: ['tax_id'], context: (r) => `supplier-tax ${r.id}` },
   { table: 'bank_accounts', columns: ['routing', 'account'], context: (r) => `bank ${r.supplier_id}`, also: 'supplier_id' },
@@ -27,7 +29,7 @@ export async function rotate(config: Config, ownerUrl: string, say: (line: strin
   await db.connect();
   try {
     await db.query('begin');
-    await db.query('lock table app.users, app.connections, app.mailboxes, app.suppliers, app.bank_accounts, app.bank_changes, app.invoices, app.audit_marks in share row exclusive mode');
+    await db.query('lock table app.users, app.connections, app.sign_in_providers, app.mailboxes, app.suppliers, app.bank_accounts, app.bank_changes, app.invoices, app.audit_marks in share row exclusive mode');
     let moved = 0;
     for (const { table, columns, context, also } of SEALED) {
       for (let after = '00000000-0000-0000-0000-000000000000'; ; ) {
@@ -53,6 +55,8 @@ export async function rotate(config: Config, ownerUrl: string, say: (line: strin
     await db.query('alter table app.audit_marks enable trigger marks_no_change');
     // Recovery codes are kept as fingerprints, which nobody can turn back into codes.
     const codes = await db.query('delete from app.recovery_codes');
+    // Somebody who is signing in at this moment starts again.
+    await db.query('delete from app.sign_in_attempts');
     const people = (await db.query<{ n: string }>('select count(*) as n from app.users where codes_on_at is not null and active')).rows[0]!.n;
     await db.query("insert into app.audit_log (actor_kind, actor_name, action, entity, data) values ('system', 'Apex AP', 'settings.key_changed', 'settings', $1)", [JSON.stringify({ moved, marks: marks.length })]);
     await db.query('commit');

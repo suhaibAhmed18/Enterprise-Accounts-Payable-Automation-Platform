@@ -68,6 +68,8 @@ export class Worker {
     const k = this.db.k;
     await k.deleteFrom('sessions').where((e) => e.or([e('expiresAt', '<', new Date()), e('seenAt', '<', sql<Date>`now() - interval '1 day'`)])).execute();
     await k.deleteFrom('mailTokens').where('expiresAt', '<', new Date()).execute();
+    await k.deleteFrom('signInAttempts').where('expiresAt', '<', new Date()).execute();
+    await k.deleteFrom('samlAssertions').where('expiresAt', '<', new Date()).execute();
     await k.deleteFrom('attempts').where('lastAt', '<', sql<Date>`now() - interval '2 days'`).execute();
     await k.deleteFrom('apiAnswers').where('createdAt', '<', sql<Date>`now() - interval '7 days'`).execute();
     await k.deleteFrom('mails').where('createdAt', '<', sql<Date>`now() - interval '90 days'`).execute();

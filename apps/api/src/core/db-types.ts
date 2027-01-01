@@ -287,6 +287,17 @@ export interface Grants {
   userId: string;
 }
 
+export interface Identities {
+  address: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  issuer: string;
+  lastUsedAt: Timestamp | null;
+  providerId: string;
+  subject: string;
+  userId: string;
+}
+
 export interface InvoiceHands {
   invoiceId: string;
   userId: string;
@@ -472,6 +483,11 @@ export interface RuleVersions {
   version: number;
 }
 
+export interface SamlAssertions {
+  expiresAt: Timestamp;
+  keyHash: Buffer;
+}
+
 export interface Sessions {
   agent: string | null;
   complete: boolean;
@@ -480,6 +496,7 @@ export interface Sessions {
   expiresAt: Timestamp;
   id: Generated<string>;
   ip: string | null;
+  providerId: string | null;
   seenAt: Generated<Timestamp>;
   signedInWith: Generated<string>;
   tokenHash: Buffer;
@@ -494,6 +511,39 @@ export interface Settings {
   passwordSignIn: Generated<boolean>;
   timeZone: Generated<string>;
   updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface SignInAttempts {
+  answer: Buffer | null;
+  browserHash: Buffer;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Generated<Timestamp>;
+  id: string;
+  next: Generated<string>;
+  providerId: string;
+  purpose: string;
+  sealed: Buffer;
+  sessionId: string | null;
+  stage: Generated<string>;
+  stateHash: Buffer;
+  userId: string | null;
+}
+
+export interface SignInProviders {
+  active: Generated<boolean>;
+  addCompanyId: string | null;
+  addPeople: Generated<boolean>;
+  addRole: string | null;
+  adminUsedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  domains: string[];
+  id: Generated<string>;
+  kind: string;
+  name: string;
+  secret: Buffer | null;
+  settings: Json;
+  testedAt: Timestamp | null;
   version: Generated<number>;
 }
 
@@ -569,6 +619,7 @@ export interface DB {
   departments: Departments;
   files: Files;
   grants: Grants;
+  identities: Identities;
   invoiceHands: InvoiceHands;
   invoiceLines: InvoiceLines;
   invoices: Invoices;
@@ -582,8 +633,11 @@ export interface DB {
   problems: Problems;
   recoveryCodes: RecoveryCodes;
   ruleVersions: RuleVersions;
+  samlAssertions: SamlAssertions;
   sessions: Sessions;
   settings: Settings;
+  signInAttempts: SignInAttempts;
+  signInProviders: SignInProviders;
   supplierCompanies: SupplierCompanies;
   suppliers: Suppliers;
   users: Users;
