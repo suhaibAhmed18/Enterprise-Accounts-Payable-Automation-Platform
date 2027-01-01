@@ -1,21 +1,27 @@
 'use client';
 import { GROUPS, type ProblemGroup, showMoney } from '@apex/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
+import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
+import { useSession } from '@/lib/session';
 import { sayAge } from '@/lib/time';
+import { GiveMany } from '@/parts/invoice/many';
 import type { Problem } from '@/parts/invoice/types';
 import { InvoiceWork } from '@/parts/invoice/work';
 import { Art } from '@/parts/art';
+import { Mini } from '@/parts/mini';
+import { Roll } from '@/parts/roll';
 import { Failed, Loading } from '@/parts/page';
+import { forEach, Item, PickBar, PickButton, usePicks } from '@/parts/queue';
 import q from '@/parts/queue.module.css';
-import { Press, Switch } from '@/ui';
+import { Button, Press, Switch, useGlide, useMessages } from '@/ui';
 
 interface Stuck {
-  rows: { id: string; number: string | null; total: string | null; currency: string; supplierName: string | null; fileName: string | null; since: string; more: number; problem: Problem }[];
+  rows: { id: string; number: string | null; total: string | null; currency: string; companyId: string; supplierName: string | null; fileName: string | null; since: string; more: number; problem: Problem }[];
   total: number;
   totalUsd: string;
   groups: Record<ProblemGroup, number>;
@@ -23,11 +29,34 @@ interface Stuck {
 
 export default function Exceptions() {
   const { id } = useParams<{ id?: string[] }>();
-  const [group, setGroup] = useState<ProblemGroup | null>(null);
-  const [mine, setMine] = useState(false);
+  const [kind, setKind] = useAddress('kind', '');
+  const group = kind in GROUPS ? (kind as ProblemGroup) : null;
+  const setGroup = (g: ProblemGroup | null) => setKind(g ?? '');
+  const [own, setOwn] = useAddress('mine', '');
+  const mine = own === 'yes';
+  const setMine = (on: boolean) => setOwn(on ? 'yes' : '');
+  const { can } = useSession();
+  const mayPass = can('invoices.edit') || can('invoices.settle') || can('invoices.answer');
   const list = useQuery({ queryKey: ['stuck', group, mine], queryFn: () => api.get<Stuck>(`invoices/stuck${query({ group, mine: mine || null, size: 100 })}`), placeholderData: keepPreviousData, refetchInterval: 60_000 });
   const rows = list.data?.rows ?? [];
   const open = id?.[0] ?? null;
+  const glide = useRef<HTMLOListElement>(null);
+  useGlide(glide);
+  const picks = usePicks(rows.map((r) => r.id));
+  const chosen = rows.filter((r) => picks.has(r.id));
+  const [giving, setGiving] = useState(false);
+  const [reminding, setReminding] = useState(false);
+  const messages = useMessages();
+  const client = useQueryClient();
+  const remind = async () => {
+    setReminding(true);
+    const { done, failed } = await forEach(chosen, (r) => api.post(`invoices/${r.id}/problems/${r.problem.id}/remind`));
+    setReminding(false);
+    if (done.length) messages.done(`${done.length} ${done.length === 1 ? 'reminder' : 'reminders'} sent`);
+    if (failed.length) messages.failed(`${failed.length} could not be sent`, failed[0]!.why);
+    picks.stop();
+    void client.invalidateQueries({ queryKey: ['stuck'] });
+  };
   // On a wide screen the longest wait is open already. Once settled, an invoice stays on the screen until another is chosen.
   const shown = open ?? rows[0]?.id ?? null;
   const all = Object.values(list.data?.groups ?? {}).reduce((a, b) => a + b, 0);
@@ -38,7 +67,8 @@ export default function Exceptions() {
       <section className={q.list} aria-labelledby="stuck">
         <div className={q.head}>
           <h1 id="stuck">Stuck invoices</h1>
-          <p>{list.data ? `${list.data.total} ${list.data.total === 1 ? 'invoice' : 'invoices'}, ${showMoney(list.data.totalUsd)}` : 'Counting'}</p>
+          <Mini title="Stuck invoices" />
+          <p>{list.data ? <Roll>{`${list.data.total} ${list.data.total === 1 ? 'invoice' : 'invoices'}, ${showMoney(list.data.totalUsd)}`}</Roll> : 'Counting'}</p>
           <div className={q.groups} role="group" aria-label="Kind of trouble">
             <Press className={q.group} aria-pressed={group === null} onClick={() => setGroup(null)}>All</Press>
             {(Object.keys(GROUPS) as ProblemGroup[]).map((g) => (
@@ -47,26 +77,23 @@ export default function Exceptions() {
               </Press>
             ))}
           </div>
-          <div className={q.groups}><Switch label="Only what I have" checked={mine} onChange={setMine} /></div>
+          <div className={q.line}><Switch label="Only what I have" checked={mine} onChange={setMine} />{rows.length > 1 && mayPass && <PickButton picks={picks} />}</div>
         </div>
         {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.wait}><Loading what="invoices" rows={8} /></div> : rows.length === 0 ? (
           <div className={q.note}><Art scene="clear" /><p>{mine ? 'Nothing is waiting for you.' : group ? 'Nothing of this kind is stuck.' : all === 0 ? 'Nothing is stuck. Every invoice is on its way.' : ''}</p></div>
         ) : (
-          <ol>
+          <ol ref={glide}>
             {rows.map((r) => (
-              <li key={r.id}>
-                <Link className={q.item} href={`/exceptions/${r.id}`} scroll={false} aria-current={r.id === shown ? 'true' : undefined} style={{ '--tone': `var(--${r.problem.tone})` } as CSSProperties}>
-                  <span className={q.square} aria-hidden="true" />
-                  <b>{r.problem.name}{r.more > 0 && ` and ${r.more} more`}</b>
-                  <span>{r.total ? showMoney(r.total, r.currency) : ''}</span>
-                  <small>{r.supplierName ?? r.fileName ?? 'Unknown supplier'}</small>
-                  <small>{r.problem.owner.name === 'You' ? 'You, ' : ''}{sayAge(r.since)}</small>
-                </Link>
-              </li>
+              <Item key={r.id} id={r.id} href={`/exceptions/${r.id}`} open={r.id === shown} tone={r.problem.tone} picks={picks} name={<>{r.problem.name}{r.more > 0 && ` and ${r.more} more`}</>} value={r.total ? showMoney(r.total, r.currency) : ''} left={r.supplierName ?? r.fileName ?? 'Unknown supplier'} right={`${r.problem.owner.name === 'You' ? 'You, ' : ''}${sayAge(r.since)}`} />
             ))}
           </ol>
         )}
+        <PickBar picks={picks}>
+          <Button look="main" disabled={!picks.count} onClick={() => setGiving(true)}>Pass on</Button>
+          <Button disabled={!picks.count} busy={reminding} onClick={() => void remind()}>Remind</Button>
+        </PickBar>
       </section>
+      {giving && <GiveMany rows={chosen.map((r) => ({ id: r.id, companyId: r.companyId, problemId: r.problem.id }))} onClose={() => { setGiving(false); picks.stop(); }} />}
       <div className={q.right}>
         <h1 className={q.title}>Stuck invoice</h1>
         <Link className={q.back} href="/exceptions"><ChevronLeft size={22} aria-hidden="true" /> Stuck invoices</Link>

@@ -1,3 +1,4 @@
+import { judgePassword } from '@apex/shared';
 import { Algorithm, hash, verify } from '@node-rs/argon2';
 import { wrong } from '../../core/problem.js';
 
@@ -12,13 +13,8 @@ export async function checkPassword(stored: string | null, password: string): Pr
   return stored !== null && fits;
 }
 
-const COMMON = ['password', 'passwort', '123456', 'qwerty', 'letmein', 'welcome', 'iloveyou', 'admin', 'abc123', 'apexap', 'invoice'];
 /** Refuses what attackers try first. */
 export function mustBeGood(password: string, about: { email: string; name: string }): void {
-  const p = password.toLowerCase();
-  const plain = p.replace(/[^a-z0-9]/g, '');
-  const stripped = COMMON.reduce((rest, c) => rest.replaceAll(c, ''), plain).replace(/\d+/g, '');
-  if (new Set(p).size < 5 || stripped.length < 4) throw wrong('password', 'This password is easy to guess. Four unrelated words make a good one.');
-  const own = [about.email.split('@')[0]!, ...about.name.toLowerCase().split(/\s+/)].filter((w) => w.length > 3);
-  if (own.some((w) => p.includes(w) && p.length - w.length < 8)) throw wrong('password', 'Leave your own name out of the password.');
+  const { level, say } = judgePassword(password, about);
+  if (level === 0) throw wrong('password', say);
 }

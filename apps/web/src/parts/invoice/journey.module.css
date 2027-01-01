@@ -1,0 +1,45 @@
+.journey {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.journey > li {
+  position: relative;
+  padding-top: 13px;
+}
+
+.journey > li::before,
+.journey > li::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7px;
+  background: var(--ink);
+}
+
+/* Still to come: only the outline. */
+.journey > li::before {
+  opacity: 0.2;
+}
+
+.journey > li::after {
+  transform-origin: left;
+  scale: 0 1;
+  transition: scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.journey > li[data-is='done']::after {
+  scale: 1 1;
+}
+
+.journey > li[data-is='now']::after {
+  scale: 0.5 1;
+}
+
+.journey > li[data-is='now'] {
+  font-weight: 700;
+}

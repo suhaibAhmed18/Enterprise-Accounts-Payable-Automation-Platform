@@ -514,3 +514,16 @@
     padding: 18px 24px 24px 16px;
   }
 }
+
+.many {
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+
+.many > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--hair);
+}

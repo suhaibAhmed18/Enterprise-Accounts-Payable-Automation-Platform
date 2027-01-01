@@ -241,3 +241,63 @@
     translate: -28px 0;
   }
 }
+
+/* ------------------------------------------------ several at once */
+.item {
+  width: 100%;
+  text-align: left;
+}
+
+.tick {
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 -5px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--white);
+}
+
+.tick[data-on='true'] {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px 14px;
+  background: var(--white);
+  border-top: 4px solid var(--ink);
+}
+
+.barActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 999px) {
+  .bar {
+    bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+
+  .barActs > button {
+    flex: 1 1 auto;
+  }
+}

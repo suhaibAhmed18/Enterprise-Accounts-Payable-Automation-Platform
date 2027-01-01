@@ -10,7 +10,7 @@ import { FormDialog } from '@/parts/form';
 import { Ledger } from '@/parts/ledger';
 import list from '@/parts/list.module.css';
 import { Empty, Failed, Flag, Loading, Section } from '@/parts/page';
-import { Button, Checkbox, Confirm, NumberField, PasswordField, Segments, Select, TextField } from '@/ui';
+import { Button, Checkbox, Confirm, NumberField, More, PasswordField, Segments, Select, TextField } from '@/ui';
 import s from './connections.module.css';
 import type { Mailbox, MailMessage } from './types';
 
@@ -116,7 +116,9 @@ function MailboxForm({ mailbox: m, onClose }: { mailbox?: Mailbox; onClose: () =
           <PasswordField label="Password" value={secret} onChange={setSecret} error={fields.secret} autoComplete="off" hint={kept} />
         </>
       )}
-      <TextField label="Folder" value={folder} onChange={setFolder} error={fields.folder} autoComplete="off" />
+      <More label="Another folder than the inbox" open={folder !== 'INBOX'} wrong={Boolean(fields.folder)}>
+<TextField label="Folder" value={folder} onChange={setFolder} error={fields.folder} autoComplete="off" />
+      </More>
       {m && <Checkbox label="Read this mailbox" note="Switch it off to stop for a while." checked={active} onChange={setActive} />}
     </FormDialog>
   );

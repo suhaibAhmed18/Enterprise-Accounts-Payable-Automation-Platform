@@ -1,16 +1,23 @@
+'use client';
 import type { Rule } from '@apex/shared';
-import type { ReactNode } from 'react';
+import { GripVertical } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
+import { useGlide } from '@/ui';
+import { useReorder } from './reorder';
 import s from './rules.module.css';
 import { type Choices, sayStep, sayWhen, type Trouble } from './words';
 
 /** Rules as sentences. They are numbered, because the first one that fits counts. */
-export function RuleList({ rules, choices, trouble = [], actions, counts, top }: { rules: Rule[]; choices: Choices; trouble?: Trouble[]; actions?: (rule: Rule, index: number) => ReactNode; counts?: Map<string, number>; /** Directly below the title of the page. */ top?: boolean }) {
+export function RuleList({ rules, choices, trouble = [], actions, counts, top, onMove }: { rules: Rule[]; choices: Choices; trouble?: Trouble[]; actions?: (rule: Rule, index: number) => ReactNode; counts?: Map<string, number>; /** Directly below the title of the page. */ top?: boolean; /** Lets people change the order. */ onMove?: (from: number, to: number) => void }) {
+  const list = useRef<HTMLOListElement>(null);
+  useGlide(list);
+  const { held, handle } = useReorder(onMove ?? (() => {}));
   const Name = top ? 'h2' : 'h3';
   return (
-    <ol className={s.rules}>
+    <ol ref={list} className={s.rules}>
       {rules.map((r, i) => (
-        <li key={r.id}>
-          <div className={s.number} aria-hidden="true">{i + 1}</div>
+        <li key={r.id} data-id={r.id} data-held={held === i || undefined}>
+          <div className={s.number} aria-hidden="true">{i + 1}{onMove && rules.length > 1 && <span className={s.grip} {...handle(i)}><GripVertical size={22} /></span>}</div>
           <div className={s.rule}>
             <Name>{r.name}</Name>
             <p>{sayWhen(r, choices)}.</p>

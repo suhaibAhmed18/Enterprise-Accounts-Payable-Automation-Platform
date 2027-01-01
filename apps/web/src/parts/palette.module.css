@@ -1,0 +1,141 @@
+.behind {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(12 20 64 / 0.62);
+  transition: opacity 0.12s;
+}
+
+.behind[data-starting-style],
+.behind[data-ending-style] {
+  opacity: 0;
+}
+
+.around {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: min(13dvh, 120px) 20px 20px;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 640px);
+  max-height: 68dvh;
+  background: var(--white);
+  outline: 0;
+  transition: opacity 0.12s, translate 0.16s ease-out;
+}
+
+.box[data-starting-style],
+.box[data-ending-style] {
+  opacity: 0;
+  translate: 0 -10px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  border-bottom: 4px solid var(--ink);
+}
+
+.field svg {
+  flex: none;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 66px;
+  border: 0;
+  background: none;
+  font-size: 19px;
+  outline: 0;
+}
+
+.list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list > li {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 20px;
+  cursor: pointer;
+}
+
+.list > li > span,
+.list > li > em {
+  font-size: 15px;
+  font-style: normal;
+  color: var(--soft);
+}
+
+.list > li > b {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list > li > em {
+  grid-column: 3;
+}
+
+.list > li > svg {
+  grid-column: 4;
+  visibility: hidden;
+}
+
+.list > li[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.list > li[aria-selected='true'] > span,
+.list > li[aria-selected='true'] > em {
+  color: inherit;
+}
+
+.list > li[aria-selected='true'] > svg {
+  visibility: visible;
+}
+
+.none {
+  padding: 22px 20px 26px;
+  color: var(--soft);
+}
+
+@media (max-width: 720px) {
+  .around {
+    padding: 0;
+  }
+
+  .box {
+    width: 100%;
+    max-height: calc(100dvh - var(--keyboard, 0px));
+  }
+
+  .field {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .list > li {
+    grid-template-columns: 66px minmax(0, 1fr) auto;
+    min-height: 52px;
+  }
+
+  .list > li > svg {
+    display: none;
+  }
+}

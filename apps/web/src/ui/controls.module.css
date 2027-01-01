@@ -519,7 +519,16 @@
   height: 20px;
   margin: 2px;
   background: var(--ink);
-  transition: translate 0.14s ease-out, background-color 0.14s;
+  transition: translate 0.2s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.12s ease-out, background-color 0.14s;
+}
+
+/* It is pushed flat while it is pressed, and springs back on the other side. */
+.choice:active .switch:not([data-disabled]) .knob {
+  width: 27px;
+}
+
+.choice:active .switch[data-checked]:not([data-disabled]) .knob {
+  translate: 19px 0;
 }
 
 .switch[data-checked],
@@ -808,4 +817,51 @@
 
 .slide[aria-busy='true'] {
   cursor: progress;
+}
+
+.calm {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.calm::before {
+  background: var(--cobalt);
+}
+
+/* ------------------------------------------------ rare settings, one press further */
+.extra {
+  border-top: 2px solid var(--pale);
+  border-bottom: 2px solid var(--pale);
+}
+
+.extraHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.extraHead svg {
+  transition: rotate 0.2s;
+}
+
+.extraHead[data-panel-open] svg {
+  rotate: 180deg;
+}
+
+.extraBody {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.extraBody[data-starting-style],
+.extraBody[data-ending-style] {
+  height: 0;
+}
+
+.extraBody > div {
+  padding: 6px 4px 20px;
 }

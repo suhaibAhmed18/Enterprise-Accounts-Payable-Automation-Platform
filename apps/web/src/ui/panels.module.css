@@ -200,6 +200,10 @@
   height: 100%;
 }
 
+.page canvas[data-soft='true'] {
+  filter: blur(5px);
+}
+
 /* Lies under the text and multiplies, so that the print stays as it is. */
 .mark {
   position: absolute;
@@ -287,6 +291,7 @@
 
 .page canvas {
   display: block;
+  transition: filter 0.22s;
 }
 
 .viewerNote {

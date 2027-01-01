@@ -34,7 +34,7 @@ export function CopyButton({ value, label, short }: { value: string; /** What is
 
 const HOLD = 900;
 /** For what cannot be undone. Whoever lets go early has done nothing. */
-export function HoldButton({ children, onDone }: { children: string; onDone: () => void }) {
+export function HoldButton({ children, calm, onDone }: { children: string; /** In the color of going on, when nothing is lost by it. */ calm?: boolean; onDone: () => void }) {
   const [held, setHeld] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const ended = useRef(0);
@@ -49,7 +49,7 @@ export function HoldButton({ children, onDone }: { children: string; onDone: () 
   return (
     <button
       type="button"
-      className={`${s.button} ${s.hold}`}
+      className={`${s.button} ${s.hold} ${calm ? s.calm : ''}`}
       data-held={held}
       style={{ '--hold': `${HOLD}ms` } as CSSProperties}
       onPointerDown={(e) => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); begin(); } }}

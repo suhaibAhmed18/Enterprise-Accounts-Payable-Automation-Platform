@@ -9,6 +9,7 @@ import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Check, CircleAlert, Minus } from 'lucide-react';
 import { useRef } from 'react';
+import { feel } from '@/lib/phone';
 import s from './controls.module.css';
 import type { FieldProps } from './field';
 import { useMark } from './glide';
@@ -48,7 +49,7 @@ export function Checkbox({ label, note, checked, some, onChange, disabled, inval
 export function Switch({ label, note, checked, onChange, disabled }: OnOff) {
   return (
     <label className={s.choice}>
-      <BaseSwitch.Root checked={checked} onCheckedChange={onChange} disabled={disabled} className={s.switch}>
+      <BaseSwitch.Root checked={checked} onCheckedChange={(on) => { feel(8); onChange(on); }} disabled={disabled} className={s.switch}>
         <BaseSwitch.Thumb className={s.knob} />
       </BaseSwitch.Root>
       <Words label={label} note={note} />
@@ -101,7 +102,7 @@ export function Segments({ label, options, value, onChange }: { label: string } 
       ref={box}
       aria-label={label}
       value={value === null ? [] : [value]}
-      onValueChange={(v) => v[0] && onChange(v[0])}
+      onValueChange={(v) => { if (v[0]) { feel(6); onChange(v[0]); } }}
       className={s.segments}
     >
       {options.map((x) => (

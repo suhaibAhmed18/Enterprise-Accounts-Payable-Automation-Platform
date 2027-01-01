@@ -7,7 +7,7 @@ import { useSession } from '@/lib/session';
 import { FormDialog } from '@/parts/form';
 import { useChoices } from '@/parts/invoice/dialogs';
 import list from '@/parts/list.module.css';
-import { Checkbox, NumberField, SearchSelect, TextArea, TextField } from '@/ui';
+import { Checkbox, More, NumberField, SearchSelect, TextArea, TextField } from '@/ui';
 import { STATES } from '../companies/states';
 import type { Supplier } from './types';
 
@@ -42,6 +42,7 @@ export function SupplierForm({ supplier: s, onClose }: { supplier?: Supplier; on
       {Boolean(similar.data?.length) && <p className={`${list.notice} lit`} role="status">Similar names are on file: {similar.data!.slice(0, 3).map((x) => x.name).join(', ')}. Two records for one supplier hide invoices that were sent twice.</p>}
       <TextField label="Email address" optional value={email} onChange={setEmail} error={fields.email} inputMode="email" autoComplete="off" hint="Questions about invoices go here." />
       <TextField label="Phone" optional value={phone} onChange={setPhone} error={fields.phone} inputMode="tel" autoComplete="off" hint="Called before a new bank account counts, so it should come from a contract or an earlier order." />
+      <More label="Address, tax ID and terms" open={Boolean(s?.street || s?.city || s?.taxIdLast4)} wrong={['street', 'city', 'state', 'zip', 'taxId', 'termsDays'].some((k) => fields[k])}>
       <TextField label="Street" optional value={street} onChange={setStreet} error={fields.street} autoComplete="off" />
       <div className={list.pair}>
         <TextField label="City" optional value={city} onChange={setCity} error={fields.city} autoComplete="off" />
@@ -50,6 +51,7 @@ export function SupplierForm({ supplier: s, onClose }: { supplier?: Supplier; on
       <SearchSelect label="State" optional value={state} onChange={setState} error={fields.state} options={STATES} nothing="No state with this name." />
       <TextField label="Tax ID" optional value={taxId} onChange={setTaxId} error={fields.taxId} inputMode="numeric" autoComplete="off" hint={s?.taxIdLast4 ? `On file, ends ${s.taxIdLast4}. Leave this empty to keep it.` : 'Nine digits, like 12-3456789. Kept encrypted.'} />
       <NumberField label="Days to pay" optional value={terms} onChange={setTerms} min={0} max={365} error={fields.termsDays} hint="Used when an invoice does not say when it is due." />
+      </More>
       <Checkbox label="Invoices need no order" note="For rent, cleaning, power and other things that nobody orders." checked={noOrder} onChange={setNoOrder} disabled={!can('suppliers.confirm')} />
     </FormDialog>
   );

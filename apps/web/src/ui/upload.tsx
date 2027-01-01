@@ -1,10 +1,12 @@
 'use client';
 import { Progress } from '@base-ui/react/progress';
 import { Check, CircleAlert, FileText, Upload as UploadIcon, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type PointerEvent, useId, useRef, useState } from 'react';
 import { cx } from '@/lib/cx';
 import { type FileRule, showSize } from '@/lib/files';
+import { feel } from '@/lib/phone';
 import { IconButton } from './button';
+import { useGlide } from './glide';
 import p from './panels.module.css';
 
 interface DropProps extends FileRule {
@@ -59,6 +61,18 @@ export function DropArea({ label, endings, maxMB, onFiles, disabled }: DropProps
   );
 }
 
+/** A finger pushes a row to the left. Past a third of its width it goes, before that it comes back. The cross beside it does the same. */
+const pushAway = (gone: () => void) => {
+  let from: { x: number; y: number; el: HTMLElement } | null = null;
+  const back = () => { if (from) { from.el.style.transition = 'translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)'; from.el.style.translate = ''; } from = null; };
+  return {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { if (e.pointerType === 'touch') { from = { x: e.clientX, y: e.clientY, el: e.currentTarget }; e.currentTarget.style.transition = 'none'; } },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (!from) return; const way = e.clientX - from.x; if (Math.abs(e.clientY - from.y) > 24 && Math.abs(way) < 24) return back(); from.el.style.translate = `${Math.min(0, way)}px 0`; },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => { if (!from) return; const far = from.x - e.clientX > from.el.clientWidth / 3; if (far) { feel(12); from = null; gone(); } else back(); },
+    onPointerCancel: back,
+  };
+};
+
 export interface FileRow {
   id: string;
   name: string;
@@ -69,10 +83,12 @@ export interface FileRow {
 }
 
 export function FileList({ files, onRemove }: { files: FileRow[]; onRemove: (id: string) => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  useGlide(list);
   return (
-    <ul className={p.files}>
+    <ul ref={list} className={p.files}>
       {files.map((f) => (
-        <li key={f.id} className={cx(p.file, f.error && p.refused)}>
+        <li key={f.id} data-id={f.id} className={cx(p.file, f.error && p.refused)} {...pushAway(() => onRemove(f.id))}>
           <span className={p.fileMark} aria-hidden="true">
             {f.error ? <CircleAlert size={22} /> : f.progress === 100 ? <Check size={22} strokeWidth={3} /> : <FileText size={22} />}
           </span>

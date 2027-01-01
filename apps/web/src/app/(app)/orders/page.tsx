@@ -3,6 +3,7 @@ import { type Page as Rows, showMoney } from '@apex/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -16,10 +17,12 @@ import { ORDER_STATES, type OrderRow } from './types';
 
 export default function Orders() {
   const { me, can } = useSession();
-  const [search, setSearch] = useState('');
-  const [state, setState] = useState('open');
-  const [companyId, setCompanyId] = useState('all');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useAddress('search', '');
+  const [state, setState] = useAddress('state', 'open');
+  const [companyId, setCompanyId] = useAddress('company', 'all');
+  const [at, setAt] = useAddress('page', '1');
+  const page = Math.max(1, Number(at) || 1);
+  const setPage = (n: number) => setAt(String(n));
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const rows = useQuery({ queryKey: ['orders', search, state, companyId, page], queryFn: () => api.get<Rows<OrderRow>>(`orders${query({ search, page, state: state === 'all' ? null : state, companyId: companyId === 'all' ? null : companyId })}`), placeholderData: keepPreviousData });

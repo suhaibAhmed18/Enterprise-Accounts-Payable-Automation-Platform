@@ -10,7 +10,7 @@ import { FormDialog } from '@/parts/form';
 import { useChoices } from '@/parts/invoice/dialogs';
 import list from '@/parts/list.module.css';
 import { Empty, Failed, Flag, Loading, Section } from '@/parts/page';
-import { Button, PasswordField, SearchSelect, Select, TextField } from '@/ui';
+import { Button, More, PasswordField, SearchSelect, Select, TextField } from '@/ui';
 import s from './connections.module.css';
 import type { Connection, ErpCompany } from './types';
 
@@ -137,7 +137,9 @@ function CompanyForm({ company: c, connections, onClose }: { company: ErpCompany
               <SearchSelect label="Account for sales tax" optional value={taxAccountId} onChange={setTaxAccountId} options={accounts} nothing="No account with this number or name." hint="The tax that suppliers charge is booked here, so that the total is the same as on the invoice." />
               <SearchSelect label="Account for freight" optional value={freightAccountId} onChange={setFreightAccountId} options={accounts} nothing="No account with this number or name." hint="For freight that stands below the lines of an invoice." />
               <Select label="Cost centers come from" value={dimension} onChange={setDimension} options={[{ value: NONE, label: 'Nowhere, we do not use them' }, ...(dimensions.data ?? (c.costDimension ? [{ id: '', code: c.costDimension, name: c.costDimension }] : [])).map((d) => ({ value: d.code, label: d.name || d.code }))]} hint="A dimension in Business Central, usually Department." />
-              <TextField label="Tax group without tax" optional value={exemptGroup} onChange={setExemptGroup} error={fields.exemptGroup} autoComplete="off" hint="Only needed when Business Central adds sales tax to purchases by itself. Enter the code of a group that it does not tax." />
+              <More label="Rarely needed" open={Boolean(c.exemptGroup)} wrong={Boolean(fields.exemptGroup)}>
+<TextField label="Tax group without tax" optional value={exemptGroup} onChange={setExemptGroup} error={fields.exemptGroup} autoComplete="off" hint="Only needed when Business Central adds sales tax to purchases by itself. Enter the code of a group that it does not tax." />
+      </More>
             </>
           ) : <p>Save this first. Once the accounts have arrived, come back and choose the ones for sales tax and freight.</p>}
         </>

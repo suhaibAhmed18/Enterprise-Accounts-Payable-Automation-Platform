@@ -68,3 +68,48 @@
     stroke-dashoffset: 64;
   }
 }
+
+.finished {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 26px 20px 30px;
+}
+
+.finished h2 {
+  font-size: 30px;
+}
+
+.finished p {
+  color: var(--soft);
+}
+
+/* The block fills from below, then the tick draws itself. */
+.fill {
+  fill: var(--cobalt);
+  animation: fill 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.big {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 12;
+  stroke-dasharray: 82;
+  animation: big 0.36s 0.34s ease-out both;
+}
+
+@keyframes fill {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes big {
+  from {
+    stroke-dashoffset: 82;
+  }
+}

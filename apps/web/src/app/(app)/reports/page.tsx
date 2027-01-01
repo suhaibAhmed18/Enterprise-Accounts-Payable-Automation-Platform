@@ -3,6 +3,7 @@ import { showMoney } from '@apex/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
+import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
 import { toDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -33,9 +34,11 @@ const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString(
 export default function Reports() {
   const { me, can } = useSession();
   const companies = me.companies.filter((c) => can('reports.view', c.id));
-  const [period, setPeriod] = useState('90');
-  const [days, setDays] = useState<Days>(PERIODS['90']!());
-  const [companyId, setCompanyId] = useState('all');
+  const [period, setPeriod] = useAddress('period', '90');
+  const [from, setFrom] = useAddress('from', '');
+  const [to, setTo] = useAddress('to', '');
+  const days: Days = period === 'own' && from && to ? { from, to } : (PERIODS[period] ?? PERIODS['90']!)();
+  const [companyId, setCompanyId] = useAddress('company', 'all');
   const [measure, setMeasure] = useState<'amount' | 'arrived'>('amount');
   const scope = { from: days.from, to: days.to, companyId: companyId === 'all' ? null : companyId };
   const report = useQuery({ queryKey: ['reports', scope], queryFn: () => api.get<Report>(`reports${query(scope)}`), placeholderData: keepPreviousData });
@@ -43,8 +46,8 @@ export default function Reports() {
   const t = r?.total;
   return (
     <Page title="Reports" intro="How invoices move through your companies, and what holds them up.">
-      <Filters set={companyId === 'all' ? 0 : 1} find={<Select label="Period" value={period} onChange={(p) => { setPeriod(p); if (PERIODS[p]) setDays(PERIODS[p]()); }} options={[{ value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }, { value: 'own', label: 'Other days' }]} />}>
-        <DateRangeField label="Invoices that arrived" value={days} onChange={(d) => { setDays(d); setPeriod('own'); }} />
+      <Filters set={companyId === 'all' ? 0 : 1} find={<Select label="Period" value={period} onChange={(p) => { setPeriod(p); setFrom(p === 'own' ? days.from : ''); setTo(p === 'own' ? days.to : ''); }} options={[{ value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }, { value: 'own', label: 'Other days' }]} />}>
+        <DateRangeField label="Invoices that arrived" value={days} onChange={(d) => { setPeriod('own'); setFrom(d.from); setTo(d.to); }} />
         {companies.length > 1 && <Select label="Company" value={companyId} onChange={setCompanyId} options={[{ value: 'all', label: 'All companies' }, ...companies.map((c) => ({ value: c.id, label: c.name }))]} />}
       </Filters>
       {report.isError ? <Failed error={report.error} again={() => void report.refetch()} /> : !r || !t ? <Loading what="the report" /> : t.arrived === 0 ? <Empty title="Nothing arrived in this time">Choose a longer period, or another company.</Empty> : (

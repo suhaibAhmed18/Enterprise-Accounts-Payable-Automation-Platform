@@ -5,6 +5,7 @@ import { type FormEvent, useState } from 'react';
 import { sayAction } from '@/app/(app)/audit/words';
 import { ApiError, api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
+import { useDraft } from '@/lib/draft';
 import { useSave } from '@/lib/save';
 import { useTime } from '@/lib/time';
 import { Failed } from '@/parts/page';
@@ -88,8 +89,9 @@ function Details({ v }: { v: Invoice }) {
 
 function Talk({ v }: { v: Invoice }) {
   const sayTime = useTime();
-  const [text, setText] = useState('');
-  const { save, busy, fields } = useSave(() => api.post(`invoices/${v.id}/comments`, { text }), { then: () => setText(''), refresh: ['invoice'] });
+  const draft = useDraft(`comment ${v.id}`, () => '');
+  const { value: text, set: setText } = draft;
+  const { save, busy, fields } = useSave(() => api.post(`invoices/${v.id}/comments`, { text }), { then: () => { setText(''); draft.drop(); }, refresh: ['invoice'] });
   return (
     <Scroll label="Comments" height="100%">
       <div className={s.details}>

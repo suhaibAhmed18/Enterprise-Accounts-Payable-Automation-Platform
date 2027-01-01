@@ -4,6 +4,7 @@ import { Button } from '@/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Art, type Scene } from './art';
+import { Mini } from './mini';
 import s from './page.module.css';
 
 interface PageProps {
@@ -28,6 +29,7 @@ export function Page({ title, intro, up, actions, children }: PageProps) {
             </Link>
           )}
           <h1>{title}</h1>
+          <Mini title={title} />
           {intro && <div className={s.intro}>{intro}</div>}
         </div>
         {actions && <div className={s.actions}>{actions}</div>}

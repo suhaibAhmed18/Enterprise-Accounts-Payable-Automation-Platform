@@ -1,0 +1,31 @@
+.at {
+  display: block;
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.mini {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 35;
+  padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
+  background: var(--cobalt);
+  color: var(--white);
+  font: 900 18px/1.25 var(--head);
+  letter-spacing: -0.01em;
+  translate: 0 -100%;
+  visibility: hidden;
+  transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.2s;
+}
+
+.mini[data-on='true'] {
+  translate: 0 0;
+  visibility: visible;
+  transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 1000px) {
+  .mini {
+    display: none;
+  }
+}

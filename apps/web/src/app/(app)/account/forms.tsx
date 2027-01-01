@@ -1,11 +1,11 @@
 'use client';
-import { MIN_PASSWORD } from '@apex/shared';
 import { useState } from 'react';
 import type { Person } from '@/app/(app)/people/page';
 import { api } from '@/lib/api';
 import { toDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
+import { NewPasswordField } from '@/parts/strength';
 import { withChosen, useColleagues } from '@/parts/colleagues';
 import { Button, DateField, Dialog, PasswordField, SearchSelect } from '@/ui';
 import s from './account.module.css';
@@ -87,7 +87,7 @@ export function PasswordForm({ onClose }: { onClose: () => void }) {
         {/* Password managers look for the name that belongs to the password. */}
         <p className="hidden-text">{me.email}</p>
         <PasswordField label="Password now" value={current} onChange={setCurrent} autoComplete="current-password" error={fields.current} />
-        <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" error={fields.password} hint={`At least ${MIN_PASSWORD} characters. Four unrelated words are easy to remember and hard to guess.`} />
+        <NewPasswordField value={password} onChange={setPassword} about={me} error={fields.password} />
       </form>
     </Dialog>
   );

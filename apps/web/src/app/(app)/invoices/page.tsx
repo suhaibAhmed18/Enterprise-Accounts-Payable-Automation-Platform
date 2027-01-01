@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { isSmall } from '@/lib/phone';
@@ -29,13 +30,17 @@ export default function Invoices() {
   const sayTime = useTime();
   // On a phone an invoice gets the whole screen instead of a place inside the list.
   const router = useRouter();
-  const [search, setSearch] = useState('');
-  const [state, setState] = useState('open');
-  const [companyId, setCompanyId] = useState('all');
-  const [sort, setSort] = useState('received');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useAddress('search', '');
+  const [state, setState] = useAddress('state', 'open');
+  const [companyId, setCompanyId] = useAddress('company', 'all');
+  const [sort, setSort] = useAddress('sort', 'received');
+  const [at, setAt] = useAddress('page', '1');
+  const page = Math.max(1, Number(at) || 1);
+  const setPage = (n: number) => setAt(String(n));
   const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [add, setAdd] = useAddress('add', '');
+  const adding = add === 'yes' && can('invoices.edit');
+  const setAdding = (on: boolean) => setAdd(on ? 'yes' : '');
   const list = useQuery({
     queryKey: ['invoices', search, state, companyId, sort, page],
     queryFn: () => api.get<Rows<Row> & { totals: Record<string, string> }>(`invoices${query({ search, state: state === 'all' ? null : state, companyId: companyId === 'all' ? null : companyId, sort, page })}`),

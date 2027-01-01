@@ -3,6 +3,7 @@ import type { Page as Rows } from '@apex/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Filters } from '@/parts/filters';
@@ -15,9 +16,11 @@ import type { SupplierRow } from './types';
 
 export default function Suppliers() {
   const { can } = useSession();
-  const [search, setSearch] = useState('');
-  const [show, setShow] = useState('all');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useAddress('search', '');
+  const [show, setShow] = useAddress('show', 'all');
+  const [at, setAt] = useAddress('page', '1');
+  const page = Math.max(1, Number(at) || 1);
+  const setPage = (n: number) => setAt(String(n));
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const rows = useQuery({ queryKey: ['suppliers', search, show, page], queryFn: () => api.get<Rows<SupplierRow>>(`suppliers${query({ search, page, bankChange: show === 'bank' || null, blocked: show === 'blocked' || null })}`), placeholderData: keepPreviousData });

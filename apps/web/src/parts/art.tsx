@@ -1,7 +1,17 @@
+import type { ReactNode } from 'react';
 import s from './art.module.css';
 
 /** Flat sheets of paper in the colors of the frame. Yellow, coral and sky stay out, because they always mean trouble. */
 export type Scene = 'clear' | 'nothing' | 'search';
+
+/** The end of a stack of work. People remember how something ended, so this is worth a moment. */
+export const Finished = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className={s.finished} role="status">
+    <svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><path className={s.fill} d="M0 0h96v96H0z" /><path className={s.big} d="M22 50l18 18 35-41" /></svg>
+    <h2>{title}</h2>
+    <p>{children}</p>
+  </div>
+);
 const Lines = ({ x, y }: { x: number; y: number }) => <path className={s.line} d={`M${x + 11} ${y + 15}h26M${x + 11} ${y + 25}h36M${x + 11} ${y + 35}h36`} />;
 
 export function Art({ scene }: { scene: Scene }) {

@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/lib/session';
 import { Filters } from '@/parts/filters';
+import { GettingStarted } from '@/parts/getting-started';
 import { Ledger } from '@/parts/ledger';
 import { Empty, Failed, Flag, Loading, Page } from '@/parts/page';
 import { Button, SearchField, Segments } from '@/ui';
@@ -31,6 +32,7 @@ export default function Companies() {
 
   return (
     <Page title="Companies" intro="The companies of your group, with their branches, departments and the limits for checking invoices." actions={mayAdd && all.length > 0 && add}>
+      <GettingStarted />
       {org.isError ? (
         <Failed error={org.error} again={() => void org.refetch()} />
       ) : !org.data ? (

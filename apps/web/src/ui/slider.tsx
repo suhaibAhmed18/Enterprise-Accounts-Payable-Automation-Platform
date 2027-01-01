@@ -1,5 +1,6 @@
 'use client';
 import { Slider as Base } from '@base-ui/react/slider';
+import { feel } from '@/lib/phone';
 import s from './controls.module.css';
 
 interface Common {
@@ -18,7 +19,7 @@ export function Slider({ label, min, max, step, format, disabled, value, onChang
     <Base.Root
       className={s.slider}
       value={value}
-      onValueChange={(v) => onChange(v as number)}
+      onValueChange={(v) => { if (v !== value) feel(4); onChange(v as number); }}
       {...{ min, max, step, format, disabled }}
       locale="en-US"
     >

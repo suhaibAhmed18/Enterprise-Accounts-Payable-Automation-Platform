@@ -11,6 +11,7 @@ import { Button, Confirm, Press } from '@/ui';
 import { CallForm } from '../call-form';
 import { Accept, AddSupplier, Approve, Ask, ChooseOrder, ChooseSupplier, Give, Reason, SendAgain } from './dialogs';
 import s from './invoice.module.css';
+import { Journey } from './journey';
 import type { Invoice, Problem } from './types';
 
 const refresh = ['invoice', 'invoices', 'stuck', 'approvals', 'suppliers', 'home'];
@@ -61,6 +62,7 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
   const twin = p.kind === 'duplicate' ? (p.facts.twin as { id: string } | undefined) : undefined;
   return (
     <section className={`${s.panel} lit`} style={{ '--tone': `var(--${p.tone})` } as CSSProperties} aria-labelledby="trouble">
+      <Journey state={v.state} />
       {v.problems.length > 1 && (
         <div className={s.others} role="group" aria-label="Problems of this invoice">
           {v.problems.map((x) => (
@@ -144,6 +146,7 @@ function Calm({ v, onEdit }: { v: Invoice; onEdit: () => void }) {
     : WAITING[v.state as 'reading'][0];
   return (
     <section className={`${s.panel} ${s.calm}`} aria-labelledby="calm">
+      <Journey state={v.state} />
       <p className={s.kind}>{INVOICE_STATES[v.state]}</p>
       <h2 id="calm">{head}</h2>
       {v.state === 'approval' && <p>Everything was checked: the math, the sales tax, {v.orderFound ? `order ${v.orderFound}, ` : ''}the bank details, and whether it was sent before.{v.solved.some((x) => x.state === 'accepted') ? ' A difference was accepted, see below.' : ''}</p>}

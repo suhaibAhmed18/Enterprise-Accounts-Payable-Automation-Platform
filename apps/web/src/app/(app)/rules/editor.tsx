@@ -3,11 +3,13 @@ import { type Condition, type Rule, showMoney, type Step, troubleIn } from '@ape
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { useDraft } from '@/lib/draft';
 import { useSave } from '@/lib/save';
+import { DraftNote } from '@/parts/draft-note';
 import { FormDialog } from '@/parts/form';
 import { useSuppliers } from '@/parts/suppliers';
 import { Page } from '@/parts/page';
-import { Button, IconButton, MoneyField, MultiSelect, Segments, Select, TextArea, TextField } from '@/ui';
+import { Button, IconButton, MoneyField, MultiSelect, Segments, Select, TextArea, TextField, useMessages } from '@/ui';
 import { RuleList } from './rule-list';
 import s from './rules.module.css';
 import { approverOptions, type Choices, FIELDS, fromKey, keyOf, listOf, many, optionsOf, type Trouble } from './words';
@@ -18,23 +20,28 @@ const newId = () => { made += 1; return `r${Date.now().toString(36)}${made}`; };
 
 /** Changes stay on this page until they are saved as a draft. Somebody else publishes them. */
 export function RuleEditor({ choices: given, start, note: firstNote, version, onClose }: { choices: Choices; start: Rule[]; note: string | null; version: number; onClose: () => void }) {
-  const [rules, setRules] = useState(start);
-  const [note, setNote] = useState(firstNote ?? '');
+  const draft = useDraft(`rules ${version}`, () => ({ rules: start, note: firstNote ?? '' }));
+  const { rules, note } = draft.value;
+  const setRules = (next: Rule[] | ((now: Rule[]) => Rule[])) => draft.set((now) => ({ ...now, rules: typeof next === 'function' ? next(now.rules) : next }));
+  const setNote = (text: string) => draft.set((now) => ({ ...now, note: text }));
   const [editing, setEditing] = useState<{ rule: Rule; at: number | null } | null>(null);
+  const messages = useMessages();
   // Suppliers are looked up while somebody types, so the names of new ones are remembered here.
   const [found, setFound] = useState<{ id: string; name: string }[]>([]);
   const choices = { ...given, suppliers: [...given.suppliers, ...found] };
   const [tried, setTried] = useState<{ rules: Rule[]; result: Tried } | null>(null);
   const tryOut = useSave(() => api.post<Tried>('rules/try', { rules }), { then: (result) => setTried({ rules, result }), refresh: [] });
-  const save = useSave(() => api.put('rules/draft', { rules, note, version }), { done: 'Draft saved. Another finance controller publishes it', then: onClose, refresh: ['rules'] });
+  const save = useSave(() => api.put('rules/draft', { rules, note, version }), { done: 'Draft saved. Another finance controller publishes it', then: () => { draft.drop(); onClose(); }, refresh: ['rules'] });
   const complete = rules.length > 0 && rules.every((r) => r.steps.length > 0);
   const trouble = troubleIn(rules);
   const move = (from: number, to: number) => setRules((now) => { const next = [...now]; const [r] = next.splice(from, 1); next.splice(to, 0, r!); return next; });
   const result = tried?.rules === rules ? tried.result : null;
   return (
     <Page title="Change the rules" intro="From top to bottom, the first rule that fits an invoice counts. The last one has to fit everything that is left.">
+      <DraftNote back={draft.back} again={draft.again} />
       <RuleList
         top
+        onMove={move}
         rules={rules}
         choices={choices}
         trouble={result?.trouble ?? trouble}
@@ -44,7 +51,7 @@ export function RuleEditor({ choices: given, start, note: firstNote, version, on
             <IconButton look="quiet" label={`Move "${r.name}" up`} icon={<ArrowUp size={20} />} disabled={i === 0} onClick={() => move(i, i - 1)} />
             <IconButton look="quiet" label={`Move "${r.name}" down`} icon={<ArrowDown size={20} />} disabled={i === rules.length - 1} onClick={() => move(i, i + 1)} />
             <Button aria-label={`Change "${r.name}"`} onClick={() => setEditing({ rule: r, at: i })}>Change</Button>
-            <IconButton look="quiet" label={`Delete "${r.name}"`} icon={<Trash2 size={20} />} disabled={rules.length === 1} onClick={() => setRules(rules.filter((_, n) => n !== i))} />
+            <IconButton look="quiet" label={`Delete "${r.name}"`} icon={<Trash2 size={20} />} disabled={rules.length === 1} onClick={() => { setRules(rules.filter((_, n) => n !== i)); messages.done(`"${r.name}" deleted`, { undo: () => setRules((now) => [...now.slice(0, i), r, ...now.slice(i)]) }); }} />
           </>
         )}
       />
@@ -65,7 +72,7 @@ export function RuleEditor({ choices: given, start, note: firstNote, version, on
         <TextArea label="What you changed" optional value={note} onChange={setNote} hint="Helps the person who publishes it, and the auditor later." />
         <div className="row">
           <Button look="main" busy={save.busy} disabled={!complete || trouble.some((t) => t.serious)} onClick={() => void save.save()}>Save as a draft</Button>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={() => { draft.drop(); onClose(); }}>Cancel</Button>
         </div>
       </div>
       {editing && <RuleForm rule={editing.rule} isNew={editing.at === null} choices={choices} onClose={() => setEditing(null)} onSave={(rule, names) => {

@@ -146,19 +146,30 @@ function Page({ doc, number, zoom, turn, mark }: { doc: PDFDocumentProxy; number
       const scale = (width * zoom) / page.getViewport({ scale: 1, rotation }).width;
       const view = page.getViewport({ scale, rotation });
       const sharp = Math.min(window.devicePixelRatio || 1, 2);
-      el.width = Math.floor(view.width * sharp);
-      el.height = Math.floor(view.height * sharp);
-      el.style.width = `${Math.floor(view.width)}px`;
-      const drawing = page.render({ canvas: el, viewport: view, transform: sharp === 1 ? undefined : [sharp, 0, 0, sharp, 0, 0] });
+      // Drawn beside the screen first, so that what stands there stays until the new one is ready.
+      const draw = (size: number) => {
+        const sheet = document.createElement('canvas');
+        sheet.width = Math.max(1, Math.floor(view.width * size));
+        sheet.height = Math.max(1, Math.floor(view.height * size));
+        const job = page.render({ canvas: sheet, viewport: view, transform: size === 1 ? undefined : [size, 0, 0, size, 0, 0] });
+        return { job, show: async (soft: boolean) => { await job.promise; if (gone) return; el.width = sheet.width; el.height = sheet.height; el.style.width = `${Math.floor(view.width)}px`; el.style.height = `${Math.floor(view.height)}px`; el.getContext('2d')!.drawImage(sheet, 0, 0); el.dataset.soft = String(soft); } };
+      };
+      if (!el.dataset.soft) {
+        const rough = draw(0.22);
+        stop = () => rough.job.cancel();
+        await rough.show(true);
+        if (gone) return;
+      }
+      const fine = draw(sharp);
       // Real text on top of the picture, so it can be read aloud, searched and copied.
       layer.replaceChildren();
       layer.style.setProperty('--total-scale-factor', String(scale));
       const text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: view });
       stop = () => {
-        drawing.cancel();
+        fine.job.cancel();
         text.cancel();
       };
-      await Promise.all([drawing.promise, text.render()]);
+      await Promise.all([fine.show(false), text.render()]);
     })().catch((e: Error) => {
       if (!gone && e.name !== 'RenderingCancelledException' && e.name !== 'AbortException') throw e;
     });

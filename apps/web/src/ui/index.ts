@@ -5,6 +5,7 @@ export { Confirm, Dialog, type Tone } from './dialog';
 export { PasswordField, SearchField, TextArea, TextField } from './field';
 export { Menu, type MenuEntry } from './menu';
 export { MoneyField, NumberField } from './number';
+export { More } from './more';
 export { CopyButton, HoldButton, Slide } from './press';
 export { Scroll } from './scroll';
 export { MultiSelect, type Option, type OptionGroup, SearchSelect, Select } from './select';

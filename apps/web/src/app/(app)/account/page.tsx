@@ -7,11 +7,12 @@ import type { Person } from '@/app/(app)/people/page';
 import { api } from '@/lib/api';
 import { sayDay, toDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
+import { LOOKS, setLook, useLook } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useTime } from '@/lib/time';
 import { CodesSetup } from '@/parts/codes-setup';
 import { Facts, Failed, Flag, Loading, Page, Section } from '@/parts/page';
-import { Button, Confirm } from '@/ui';
+import { Button, Confirm, Segments } from '@/ui';
 import s from './account.module.css';
 import { sayDevice } from './devices';
 import { AbsenceForm, PasswordForm } from './forms';
@@ -59,6 +60,7 @@ export default function Account() {
         <p>Is something not right? An administrator can change it.</p>
       </div>
       <div className={s.columns}>
+        <Section title="Colors"><Look /></Section>
         <Section title="Being away">{person.isError ? <Failed error={person.error} again={() => void person.refetch()} /> : person.data ? <Away person={person.data} /> : <Loading what="your absence" />}</Section>
         <Section title="Password">
           <Password />
@@ -195,4 +197,10 @@ function DeviceRow({ device: d }: { device: Device }) {
       )}
     </li>
   );
+}
+
+/** Kept in this browser only. */
+function Look() {
+  const look = useLook();
+  return <Segments label="Colors" value={look} onChange={(v) => setLook(v as keyof typeof LOOKS)} options={Object.entries(LOOKS).map(([value, label]) => ({ value, label }))} />;
 }

@@ -1,17 +1,20 @@
 'use client';
 import type { Permission } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, Moon, ScrollText, Stamp, Sun, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
+import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, Moon, ScrollText, Search, Stamp, Sun, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ComponentType, type CSSProperties, type ReactNode, useState } from 'react';
+import { type ComponentType, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { dropDrafts } from '@/lib/draft';
 import { isDark, setLook, useLook } from '@/lib/look';
 import { useKeyboardSpace, useOnline } from '@/lib/phone';
 import { useSession } from '@/lib/session';
 import { tabsFor } from '@/lib/start';
 import { Press, Sheet } from '@/ui';
 import { Logo } from './logo';
+import { Palette } from './palette';
+import { Pull } from './pull';
 import s from './shell.module.css';
 
 interface Place { href: string; label: string; need: Permission; icon?: ComponentType<{ size?: number; 'aria-hidden'?: 'true' }> }
@@ -47,6 +50,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const online = useOnline();
   const waiting = useWaiting();
   const [more, setMore] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setFinding((on) => !on); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   const look = useLook();
   useKeyboardSpace();
   const close = () => setMore(false);
@@ -80,7 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Press onClick={() => setLook(isDark(look) ? 'light' : 'dark')}>
           {look === 'dark' ? 'Light colors' : 'Dark colors'} {look === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
         </Press>
-        <Press onClick={() => void api.post('auth/sign-out').finally(() => location.assign('/sign-in'))}>Sign out</Press>
+        <Press onClick={() => { dropDrafts(); void api.post('auth/sign-out').finally(() => location.assign('/sign-in')); }}>Sign out</Press>
       </div>
     </>
   );
@@ -94,9 +104,13 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className={s.home} aria-label="Apex AP, start page">
           <Logo />
         </Link>
+        <Press className={s.find} aria-keyshortcuts="Control+K Meta+K" onClick={() => setFinding(true)}>
+          <Search size={19} aria-hidden="true" /> <span>Find</span> <kbd>Ctrl K</kbd>
+        </Press>
         <div className={s.menu}>{everything('setup')}</div>
       </header>
-      <main className={s.main} id="content" tabIndex={-1}>
+      <main ref={main} className={s.main} id="content" tabIndex={-1}>
+        <Pull area={main} />
         {!online && (
           <p className={`${s.offline} lit`} role="status">
             <WifiOff size={20} aria-hidden="true" /> You are offline. What you see may be old, and nothing can be saved.
@@ -117,6 +131,7 @@ export function Shell({ children }: { children: ReactNode }) {
           More
         </Press>
       </nav>
+      <Palette open={finding} onOpenChange={setFinding} places={[...WORK, ...SETUP].filter((l) => can(l.need)).concat({ href: '/account', label: 'My account', need: 'org.view' })} />
       <Sheet title="Apex AP" open={more} onOpenChange={setMore}>
         <div className={s.menu}>{everything('setup-more')}</div>
       </Sheet>

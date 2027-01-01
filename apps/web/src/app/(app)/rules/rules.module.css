@@ -201,3 +201,28 @@
     padding-inline: 14px;
   }
 }
+
+/* ------------------------------------------------ changing the order */
+.grip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 46px;
+  margin-top: 8px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  background: var(--cobalt);
+}
+
+.rules > li[data-held] {
+  position: relative;
+  z-index: 2;
+  outline: 3px solid var(--cobalt);
+}
+
+.rules > li[data-held] .grip {
+  cursor: grabbing;
+}

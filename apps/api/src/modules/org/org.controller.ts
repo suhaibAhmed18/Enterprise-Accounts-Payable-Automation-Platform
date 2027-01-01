@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Injectable, Param, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { BranchBody, CompanyBody, DepartmentBody, id, text } from '@apex/shared';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
@@ -86,6 +87,17 @@ export class OrgService {
     }
   }
 
+  /** How far the setup has come, for administrators who start with an empty installation. */
+  async start() {
+    return (await sql<{ companies: number; people: number; controllers: number; connected: boolean; mailboxes: number; rules: boolean; invoices: number }>`select
+      (select count(*)::int from app.companies where active) as companies,
+      (select count(*)::int from app.users where active) as people,
+      (select count(distinct g.user_id)::int from app.grants g join app.users u on u.id = g.user_id and u.active where g.role = 'controller' and g.company_id is null) as controllers,
+      exists (select 1 from app.companies where active and connection_id is not null) as connected,
+      (select count(*)::int from app.mailboxes where active) as mailboxes,
+      exists (select 1 from app.rule_versions where state = 'live') as rules,
+      (select count(*)::int from (select 1 from app.invoices limit 1) x) as invoices`.execute(this.work.read)).rows[0]!;
+  }
   /** What the backup last did. Null when no backup was ever made. */
   async backups() {
     const last = (kind: 'backup' | 'check', good: boolean | null) => this.work.read.selectFrom('backups').select(['startedAt', 'endedAt', 'good', 'note', 'bytes']).where('kind', '=', kind).$if(good !== null, (q) => q.where('good', '=', good!)).orderBy('startedAt', 'desc').limit(1).executeTakeFirst().then((r) => r ?? null);
@@ -140,6 +152,9 @@ export class OrgController {
   }
   @Get('settings') @Access('settings.edit') settings() {
     return this.org.settings();
+  }
+  @Get('start') @Access('settings.edit') start() {
+    return this.org.start();
   }
   @Get('settings/backups') @Access('settings.edit') backups() {
     return this.org.backups();

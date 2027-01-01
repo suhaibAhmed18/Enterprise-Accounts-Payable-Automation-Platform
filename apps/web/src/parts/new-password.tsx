@@ -1,11 +1,12 @@
 'use client';
-import { MIN_PASSWORD, type SignInStep } from '@apex/shared';
+import type { SignInStep } from '@apex/shared';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
 import { goOn } from '@/app/(sign-in)/sign-in/form';
 import s from '@/app/(sign-in)/sign-in.module.css';
 import { ApiError, api } from '@/lib/api';
-import { Button, PasswordField } from '@/ui';
+import { NewPasswordField } from '@/parts/strength';
+import { Button } from '@/ui';
 
 /** For both links in emails, the invitation and the forgotten password. */
 export function NewPassword() {
@@ -58,7 +59,7 @@ export function NewPassword() {
       <form onSubmit={submit} noValidate>
         {/* Password managers look for the name that belongs to the password. */}
         <p className="hidden-text">{who.email}</p>
-        <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters. Four unrelated words are easy to remember and hard to guess.`} error={problem?.fields.password} />
+        <NewPasswordField value={password} onChange={setPassword} about={who} error={problem?.fields.password} />
         <Button look="main" type="submit" busy={busy}>
           {who.purpose === 'invite' ? 'Save and start' : 'Save password'}
         </Button>

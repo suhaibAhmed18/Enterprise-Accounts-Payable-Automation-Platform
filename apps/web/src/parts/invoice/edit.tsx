@@ -1,14 +1,16 @@
 'use client';
 import { cents, dec, FIELD_NAMES, type InvoiceField, showMoney, sum } from '@apex/shared';
 import { Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef } from 'react';
 import { api } from '@/lib/api';
+import { useDraft } from '@/lib/draft';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
-import { Button, DateField, IconButton, SearchSelect, Select, TextField } from '@/ui';
+import { Button, DateField, IconButton, SearchSelect, Select, TextField, useGlide, useMessages } from '@/ui';
 import { useChoices } from './dialogs';
 import { formOf } from './form';
 import { plain, price, tidy } from '@/lib/numbers';
+import { DraftNote } from '../draft-note';
 import { useSuppliers } from '../suppliers';
 import s from './invoice.module.css';
 import type { Invoice } from './types';
@@ -20,10 +22,15 @@ type FormLine = Omit<Form['lines'][number], 'id'> & { id?: string; key: string }
 export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /** Shows the place of a field on the page. */ onLook: (field: string) => void }) {
   const { me, can } = useSession();
   const suppliers = useSuppliers();
-  const [f, setF] = useState<Form>(() => formOf(v));
+  const messages = useMessages();
+  const list = useRef<HTMLOListElement>(null);
+  useGlide(list);
+  const draft = useDraft(`invoice ${v.id} ${v.version}`, () => ({ f: formOf(v) as Form, lines: formOf(v).lines.map((l): FormLine => ({ ...l, key: l.id, quantity: tidy(l.quantity), unitPrice: price(l.unitPrice) })) }));
+  const { f, lines } = draft.value;
+  const setF = (next: (now: Form) => Form) => draft.set((now) => ({ ...now, f: next(now.f) }));
+  const setLines = (next: FormLine[] | ((now: FormLine[]) => FormLine[])) => draft.set((now) => ({ ...now, lines: typeof next === 'function' ? next(now.lines) : next }));
   const choices = useChoices(f.companyId);
   const companies = me.companies.filter((c) => c.id === v.companyId || can('invoices.edit', c.id));
-  const [lines, setLines] = useState<FormLine[]>(() => formOf(v).lines.map((l) => ({ ...l, key: l.id, quantity: tidy(l.quantity), unitPrice: price(l.unitPrice) })));
   /** Departments, accounts and cost centers belong to one company. */
   const move = (companyId: string) => { set({ companyId, branchId: null, departmentId: null }); setLines((now) => now.map((l) => ({ ...l, accountId: null, costCenterId: null, orderLineId: null }))); };
   const set = (change: Partial<Form>) => setF((now) => ({ ...now, ...change }));
@@ -45,7 +52,7 @@ export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /*
         lines: lines.map(({ key: _, ...l }) => ({ ...l, quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), amount: plain(l.amount) })),
         confirmed: true,
       }),
-    { done: 'Saved and checked', then: onDone, refresh: ['invoice', 'invoices', 'stuck', 'approvals', 'home'] },
+    { done: 'Saved and checked', then: () => { draft.drop(); onDone(); }, refresh: ['invoice', 'invoices', 'stuck', 'approvals', 'home'] },
   );
   const numbers = lines.filter((l) => /^-?[\d,]+(\.\d+)?$/.test(l.amount)).map((l) => plain(l.amount));
   const field = (name: string) => fields[name];
@@ -56,6 +63,7 @@ export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /*
         <h2>{v.unsure.length ? 'Compare with the page' : 'Correct the invoice'}</h2>
         {v.readingProblem && <p>{v.readingProblem}</p>}
       </div>
+      <DraftNote back={draft.back} again={draft.again} />
       <div className={s.fields}>
         {companies.length > 1 && <div className={s.wide} {...look('company')}><Select label="Company" value={f.companyId} onChange={move} options={companies.map((c) => ({ value: c.id, label: c.name }))} error={field('companyId') ?? (v.unsure.includes('company') ? `The page seems to name another company${v.found.billTo ? `: ${v.found.billTo.value}` : ''}.` : undefined)} /></div>}
         <div className={s.wide} {...look('supplier')}>
@@ -71,14 +79,14 @@ export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /*
 
       <h3>Lines</h3>
       {doubt('lines') && <p className={s.doubt}>The table was hard to read. Compare each line with the page.</p>}
-      <ol className={s.lines}>
+      <ol ref={list} className={s.lines}>
         {lines.map((l, i) => (
-          <li key={l.key}>
+          <li key={l.key} data-id={l.key}>
             <div className={s.lineText}><TextField label={`Line ${i + 1}`} value={l.description} onChange={(description) => line(l.key, { description })} error={field(`lines.${i}.description`)} /></div>
             <TextField label="Quantity" value={l.quantity} onChange={(quantity) => count(l, { quantity })} error={field(`lines.${i}.quantity`)} inputMode="decimal" />
             <TextField label="Price" value={l.unitPrice} onChange={(unitPrice) => count(l, { unitPrice })} error={field(`lines.${i}.unitPrice`)} inputMode="decimal" />
             <TextField label="Amount" value={l.amount} onChange={(x) => line(l.key, { amount: x })} error={field(`lines.${i}.amount`)} inputMode="decimal" />
-            <IconButton look="quiet" label={`Remove line ${i + 1}`} icon={<Trash2 size={20} />} onClick={() => setLines(lines.filter((x) => x.key !== l.key))} />
+            <IconButton look="quiet" label={`Remove line ${i + 1}`} icon={<Trash2 size={20} />} onClick={() => { setLines(lines.filter((x) => x.key !== l.key)); messages.done(`Line ${i + 1} removed`, { undo: () => setLines((now) => [...now.slice(0, i), l, ...now.slice(i)]) }); }} />
             {(choices.data?.accounts.length ?? 0) > 0 && (
               <div className={s.coding}>
                 <SearchSelect label="Account" value={l.accountId} onChange={(accountId) => setLines(lines.map((x) => (x.key === l.key || (i === 0 && !x.accountId) ? { ...x, accountId } : x)))} options={choices.data!.accounts.map((a) => ({ value: a.id, label: `${a.number} ${a.name}` }))} placeholder="Number or name" />
@@ -102,7 +110,7 @@ export function Edit({ v, onDone, onLook }: { v: Invoice; onDone: () => void; /*
       </div>
       <div className={s.editFoot}>
         <Button look="main" type="submit" busy={busy}>{v.unsure.length ? 'Everything is right now' : 'Save'}</Button>
-        <Button onClick={onDone}>Cancel</Button>
+        <Button onClick={() => { draft.drop(); onDone(); }}>Cancel</Button>
       </div>
     </form>
   );

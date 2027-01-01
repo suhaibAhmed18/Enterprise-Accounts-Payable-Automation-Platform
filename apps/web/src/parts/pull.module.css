@@ -1,0 +1,40 @@
+.pull {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  height: var(--pull, 0px);
+  overflow: hidden;
+  background: var(--pale);
+}
+
+.pull[data-free='true'] {
+  transition: height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pull > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  background: linear-gradient(var(--cobalt), var(--cobalt)) no-repeat bottom / 100% calc(var(--full, 0) * 100%) var(--white);
+}
+
+.pull[data-is='ready'] > span,
+.pull[data-is='busy'] > span,
+.pull[data-is='done'] > span {
+  color: var(--white);
+}
+
+.pull[data-is='busy'] svg {
+  animation: turn 0.7s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}

@@ -33,6 +33,30 @@
   text-decoration: none;
 }
 
+.rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: env(safe-area-inset-top) 10px 0 0;
+  padding: 8px 12px;
+  font-weight: 500;
+}
+
+.find:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+
+.find kbd {
+  display: none;
+}
+
 .rail > .menu {
   display: none;
 }
@@ -229,12 +253,26 @@
     top: 0;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
     height: 100dvh;
     overflow-y: auto;
   }
 
+  .find {
+    margin: 0 8px 8px;
+    border: 2px solid rgb(255 255 255 / 0.4);
+  }
+
+  .find kbd {
+    display: block;
+    margin-left: auto;
+    font: 500 14px/1 var(--body);
+    color: #cdd6ff;
+  }
+
   .home {
-    padding: 26px 14px 20px 20px;
+    padding: 26px 14px 18px 20px;
   }
 
   .rail > .menu {
