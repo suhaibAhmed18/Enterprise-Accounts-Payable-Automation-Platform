@@ -53,6 +53,8 @@ export class PostingService {
 
   private async build(v: NonNullable<Awaited<ReturnType<PostingService['begin']>>>): Promise<OutgoingInvoice> {
     const k = this.work.read;
+    const { name, blockedReason } = await k.selectFrom('suppliers').select(['name', 'blockedReason']).where('id', '=', v.supplierId!).executeTakeFirstOrThrow();
+    if (blockedReason !== null) throw new NotReady(`${name} was blocked after this invoice was approved, so it was not sent. Unblock the supplier if it should be posted after all.`);
     const [supplier, lines, tax, freight, file] = await Promise.all([
       k.selectFrom('supplierCompanies').select('erpId').where('supplierId', '=', v.supplierId!).where('companyId', '=', v.companyId).executeTakeFirst(),
       k.selectFrom('invoiceLines as l').leftJoin('accounts as a', 'a.id', 'l.accountId').leftJoin('costCenters as c', 'c.id', 'l.costCenterId').select(['l.description', 'l.quantity', 'l.unitPrice', 'l.amount', 'a.erpId as account', 'a.name as accountName', 'c.erpId as center', 'c.erpDimensionId as dimension']).where('l.invoiceId', '=', v.id).orderBy('l.lineNo').execute(),

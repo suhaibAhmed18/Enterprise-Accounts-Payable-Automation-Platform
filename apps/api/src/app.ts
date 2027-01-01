@@ -8,6 +8,7 @@ import { type LoggerService, RequestMethod } from '@nestjs/common';
 import { ModulesContainer, NestFactory, Reflector } from '@nestjs/core';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyRequest } from 'fastify';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, type Parts } from './app.module.js';
 import { ACCESS, type AccessRule } from './core/access.js';
@@ -19,7 +20,8 @@ import { PublicApi } from './modules/public/v1.js';
 const GUESSABLE = /^\/api\/auth\/(sign-in|code|forgot-password|new-password|link|confirm)\b(?!s)/;
 /** Nothing can be guessed here, but every start is kept for a while. Enough for an office that begins its day at the same minute. */
 const STARTS = /^\/api\/auth\/sso\/start\b/;
-const kindOf = (url: string) => (GUESSABLE.test(url) ? 'sign-in' : STARTS.test(url) ? 'start' : 'rest');
+/** By the route and not by what was typed, because "/sign-in" can also be written as "/%73ign-in". */
+const kindOf = ({ routeOptions: { url = '' } }: FastifyRequest) => (GUESSABLE.test(url) ? 'sign-in' : STARTS.test(url) ? 'start' : 'rest');
 const PER_MINUTE = { 'sign-in': 60, start: 300, rest: 6000 };
 
 export async function buildApp(config: Config, log: Log, parts: Parts = {}): Promise<NestFastifyApplication> {
@@ -40,8 +42,8 @@ export async function buildApp(config: Config, log: Log, parts: Parts = {}): Pro
     global: true,
     timeWindow: 60_000,
     // A whole office can share one address, so these are generous. Guessing passwords is slowed down by Attempts.
-    max: (req) => PER_MINUTE[kindOf(req.url)],
-    keyGenerator: (req) => `${req.ip} ${kindOf(req.url)}`,
+    max: (req) => PER_MINUTE[kindOf(req)],
+    keyGenerator: (req) => `${req.ip} ${kindOf(req)}`,
     enableDraftSpec: true,
   });
   const fastify = app.getHttpAdapter().getInstance();

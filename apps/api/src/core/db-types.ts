@@ -320,6 +320,7 @@ export interface InvoiceLines {
 export interface Invoices {
   approvedAt: Timestamp | null;
   bankAccount: Buffer | null;
+  bankBy: string | null;
   bankLast4: string | null;
   bankMac: Buffer | null;
   bankRouting: Buffer | null;

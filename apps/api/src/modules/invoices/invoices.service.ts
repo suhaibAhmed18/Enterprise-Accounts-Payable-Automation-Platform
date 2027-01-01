@@ -6,7 +6,7 @@ import type { Actor } from '../../core/actor.js';
 import type { Config } from '../../core/config.js';
 import { Vault } from '../../core/crypto.js';
 import type { Trx } from '../../core/db.js';
-import { FileStore, type FileType } from '../../core/files.js';
+import { cleanName, FileStore, type FileType } from '../../core/files.js';
 import { asPdf } from '../../core/page.js';
 import { changedMeanwhile, conflict, forbidden, invalid, notFound, wrong } from '../../core/problem.js';
 import { CONFIG } from '../../core/tokens.js';
@@ -41,7 +41,7 @@ export class InvoicesService {
     const kept = await this.files.add(ctx.trx, file.name, file.bytes, by);
     const { id } = await ctx.trx.insertInto('invoices').values({ companyId: from.companyId, source: from.source, messageId: from.messageId ?? null, sender: from.sender ?? null, fileId: kept.id, enteredBy: by, branchId: from.branchId ?? null, departmentId: from.departmentId ?? null, companyGiven: !(from.byPage ?? from.source === 'email') }).returning('id').executeTakeFirstOrThrow();
     if (by) await this.touched(ctx.trx, id, by);
-    ctx.audit({ action: 'invoice.arrived', entity: 'invoice', entityId: id, companyId: from.companyId, label: file.name, data: { source: from.source, file: file.name, ...(from.sender ? { sender: from.sender } : {}) } });
+    ctx.audit({ action: 'invoice.arrived', entity: 'invoice', entityId: id, companyId: from.companyId, label: cleanName(file.name), data: { source: from.source, file: cleanName(file.name), ...(from.sender ? { sender: from.sender } : {}) } });
     ctx.job('read', { invoiceId: id });
     return { id, name: file.name };
   }
@@ -163,7 +163,7 @@ export class InvoicesService {
       k.selectFrom('invoiceHands').select('userId').where('invoiceId', '=', id).execute(),
     ]);
     const bankChange = v.bankMac && v.supplierId ? await k.selectFrom('bankChanges as b').leftJoin('users as u', 'u.id', 'b.calledBy').select(['b.id', 'b.state', 'b.last4', 'b.calledBy as calledById', 'u.name as calledBy', 'b.calledAt', 'b.calledNumber', 'b.calledPerson', 'b.enteredBy as enteredById']).where('b.supplierId', '=', v.supplierId).where('b.mac', '=', v.bankMac).orderBy('b.openedAt', 'desc').executeTakeFirst() : undefined;
-    const { bankRouting: _, bankAccount: __, bankMac: ___, reading, numberKey: ____, ...rest } = v;
+    const { bankRouting: _, bankAccount: __, bankMac: ___, bankBy: _____, reading, numberKey: ____, ...rest } = v;
     const name = { supplierName: v.supplier ?? v.supplierName, currency: v.currency, companyId: v.companyId, erpKind: v.erpKind };
     const task = approval?.state === 'open' ? approval.steps.find((s) => s.state === 'open')?.tasks.find((t) => t.state === 'open' && t.userId === who.id) : undefined;
     return {
@@ -218,12 +218,17 @@ export class InvoicesService {
       const { lines, confirmed, version: _, bank, companyId, date, ...fields } = body;
       if (companyId !== v.companyId) who.must('invoices.edit', companyId, 'You cannot move an invoice into a company that you do not work for.');
       if (body.supplierId && !(await ctx.trx.selectFrom('suppliers').select('id').where('id', '=', body.supplierId).executeTakeFirst())) throw wrong('supplierId', 'This supplier no longer exists.');
-      const values = { ...fields, companyId, invoiceDate: date, numberKey: body.number ? numberKey(body.number) : null, version: v.version + 1, ...(confirmed ? { unsure: [] } : {}), ...(companyId !== v.companyId ? { orderId: null } : {}) };
+      const values = { ...fields, companyId, invoiceDate: date, numberKey: body.number ? numberKey(body.number) : null, version: v.version + 1, ...(confirmed ? { unsure: [] } : {}), ...(companyId !== v.companyId ? { orderId: null } : {}),
+        // Without these nobody can be asked to approve it, and the database would refuse it where it stands.
+        ...(!body.number || !date || body.total === null || !body.supplierId ? { state: 'checks' as const } : {}) };
       const bankValues = bank === undefined ? {} : bank === null ? { bankRouting: null, bankAccount: null, bankMac: null, bankLast4: null } : { bankRouting: this.vault.seal(bank.routing, `invoice-bank ${id}`), bankAccount: this.vault.seal(bank.account, `invoice-bank ${id}`), bankMac: this.suppliers.bankMac(bank), bankLast4: bank.account.slice(-4) };
       const diff = changes(v as Record<string, unknown>, { ...fields, companyId, invoiceDate: date, ...(bank !== undefined ? { bankLast4: bank?.account.slice(-4) ?? null } : {}) });
+      // Another account can end with the same four digits.
+      const otherBank = bank !== undefined && (v.bankMac?.toString('hex') ?? null) !== (bankValues.bankMac?.toString('hex') ?? null);
+      if (otherBank) diff.bankLast4 ??= [v.bankLast4, bank?.account.slice(-4) ?? null];
       const before = await ctx.trx.selectFrom('invoiceLines').selectAll().where('invoiceId', '=', id).orderBy('lineNo').execute();
       const lineDiff = await this.saveLines(ctx, id, companyId, before, lines);
-      await ctx.trx.updateTable('invoices').set({ ...values, ...bankValues }).where('id', '=', id).execute();
+      await ctx.trx.updateTable('invoices').set({ ...values, ...bankValues, ...(otherBank ? { bankBy: bank ? who.person : null } : {}) }).where('id', '=', id).execute();
       // Comparing and confirming without a change is not a hand in the numbers.
       if (Object.keys(diff).length || lineDiff) await this.touched(ctx.trx, id, who.person);
       if (Object.keys(diff).length || lineDiff || (confirmed && v.unsure.length)) ctx.audit({ action: confirmed && v.unsure.length ? 'invoice.confirmed' : 'invoice.changed', entity: 'invoice', entityId: id, companyId, label: body.number ?? v.number, data: { ...diff, ...(lineDiff ? { lines: lineDiff } : {}), ...(confirmed && v.unsure.length ? { compared: v.unsure } : {}) } });

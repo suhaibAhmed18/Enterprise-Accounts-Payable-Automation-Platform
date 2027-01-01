@@ -52,6 +52,8 @@ export class OrdersService {
   async save(who: Actor, orderId: string | null, body: Body_) {
     who.see('orders.edit', body.companyId, 'This company');
     return this.work.run(who, async (ctx) => {
+      const accounts = [...new Set(body.lines.flatMap((l) => l.accountId ?? []))];
+      if (accounts.length && (await ctx.trx.selectFrom('accounts').select('id').where('companyId', '=', body.companyId).where('id', 'in', accounts).execute()).length !== accounts.length) throw invalid('An account does not belong to this company. Choose it again.');
       if (orderId) {
         const before = await ctx.trx.selectFrom('orders').select(['companyId', 'erpId']).where('id', '=', orderId).forUpdate().executeTakeFirst();
         if (!before || before.companyId !== body.companyId) throw notFound('This order');

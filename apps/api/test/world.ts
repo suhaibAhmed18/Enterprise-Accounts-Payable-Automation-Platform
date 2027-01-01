@@ -15,7 +15,7 @@ import { codeAt, stepNow } from '../src/modules/auth/codes.js';
 import { hashPassword } from '../src/modules/auth/passwords.js';
 import type { Reader } from '../src/modules/invoices/reading.js';
 import { Worker } from '../src/worker.js';
-import { urlOf } from './setup.js';
+import { PREFIX, urlOf } from './setup.js';
 
 /** Reads what a test wrote into the file, so that every test knows exactly what stands on the page. */
 export const fakeReader: Reader = {
@@ -105,12 +105,12 @@ export interface World {
 }
 
 export async function startWorld(env: Record<string, string> = {}): Promise<World> {
-  const name = `apex_t_${randomBytes(6).toString('hex')}`;
+  const name = `${PREFIX}_${randomBytes(6).toString('hex')}`;
   const admin = new pg.Client(urlOf('postgres', 'postgres'));
   await admin.connect();
   for (let i = 0; ; i += 1) {
     // Only one copy of a template can be made at a time.
-    try { await admin.query(`create database ${name} template apex_template owner apex_owner`); break; } catch (err) { if (i > 100) throw err; await new Promise((r) => setTimeout(r, 60 + Math.random() * 100)); }
+    try { await admin.query(`create database ${name} template ${PREFIX}_template owner apex_owner`); break; } catch (err) { if (i > 100) throw err; await new Promise((r) => setTimeout(r, 60 + Math.random() * 100)); }
   }
   const config = readConfig({
     NODE_ENV: 'test', APP_URL: 'http://localhost:4620', DATABASE_URL: urlOf('apex_app', name), DATABASE_POOL: '8', MASTER_KEY: randomBytes(32).toString('base64'),

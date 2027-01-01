@@ -107,8 +107,8 @@ export class PeopleService {
         const diff = changes({ ...before, grants: before.grants.map(named).sort() }, { ...fields, grants: grants.map(named).sort() });
         if (!Object.keys(diff).length) return { id: personId };
         if (personId === who.id && (diff.grants || diff.approvalLimit)) throw forbidden('Nobody changes their own roles or limit. Ask another administrator.');
-        // With this address somebody could take over the account, so it needs the same rights as the account itself.
-        if (diff.email && !before.grants.every((g) => who.may('people.edit', g.companyId))) throw forbidden('This person also works for companies that you do not look after. Ask an administrator of all companies.');
+        // With this address somebody could take over the account, and the limit counts in all of their companies.
+        if ((diff.email || diff.approvalLimit) && !before.grants.every((g) => who.may('people.edit', g.companyId))) throw forbidden('This person also works for companies that you do not look after. Ask an administrator of all companies.');
         await ctx.trx.updateTable('users').set(fields).where('id', '=', personId).execute();
         if (diff.grants) {
           await ctx.trx.deleteFrom('grants').where('userId', '=', personId).execute();
@@ -178,7 +178,10 @@ export class PeopleService {
   async setAbsence(who: Actor, personId: string, body: z.output<typeof AbsenceBody> | null) {
     const person = await this.load(this.work.read, personId);
     if (personId !== who.id && !person.grants.some((g) => who.may('people.edit', g.companyId))) throw notFound('This person');
+    // A stand-in decides in every company of the person, so arranging that for somebody else takes the rights over all of them.
+    if (personId !== who.id && !person.grants.every((g) => who.may('people.edit', g.companyId))) throw forbidden('This person also works for companies that you do not look after. Ask them, or an administrator of all companies.');
     if (body?.standInId === personId) throw wrong('standInId', 'Choose somebody else.');
+    if (personId !== who.id && body?.standInId === who.id) throw wrong('standInId', 'You cannot make yourself the stand-in of somebody else. Choose another person.');
     if (body?.standInId) {
       const other = await this.work.read.selectFrom('users').select('active').where('id', '=', body.standInId).executeTakeFirst();
       if (!other?.active) throw wrong('standInId', 'This person does not work here any more.');

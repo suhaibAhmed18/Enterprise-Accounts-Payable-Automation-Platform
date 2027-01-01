@@ -40,8 +40,8 @@ export type Step = z.output<typeof Step>;
 export type Rule = z.output<typeof Rule>;
 
 export interface ApprovalFacts {
-  /** In the currency of the company. */
-  amount: string;
+  /** In the currency of the company. Null for an invoice in another one: nobody can compare that with a limit, so it counts as above every limit. */
+  amount: string | null;
   company: string;
   branch: string | null;
   department: string | null;
@@ -56,7 +56,7 @@ export interface ApprovalFacts {
 export function fits(c: Condition, f: ApprovalFacts): boolean {
   switch (c.field) {
     // Credits count with their size: minus 10,000 is not a small amount.
-    case 'amount': return c.is === 'above' ? dec(f.amount).abs().gt(c.value) : dec(f.amount).abs().lte(c.value);
+    case 'amount': return (f.amount === null || dec(f.amount).abs().gt(c.value)) === (c.is === 'above');
     case 'order': return f.hasOrder === (c.is === 'there');
     case 'accepted': return f.accepted === (c.is === 'yes');
     default: {
@@ -116,14 +116,14 @@ export interface Assigned {
   out: { userId: string; why: 'left' | 'not_here' | 'limit' | 'hands' | 'away' }[];
 }
 /** Turns the people who were meant into the people who can decide now. */
-export function assign(meant: readonly string[], people: ReadonlyMap<string, Candidate>, total: string, need: 'all' | 'one'): Assigned {
+export function assign(meant: readonly string[], people: ReadonlyMap<string, Candidate>, amount: ApprovalFacts['amount'], need: 'all' | 'one'): Assigned {
   const tasks = new Map<string, string | null>();
   const out: Assigned['out'] = [];
   const reason = (p: Candidate | undefined): Assigned['out'][number]['why'] | null => {
     if (!p || !p.active) return 'left';
     if (!p.belongs) return 'not_here';
     if (p.hands) return 'hands';
-    if (p.limit !== null && dec(total).abs().gt(p.limit)) return 'limit';
+    if (p.limit !== null && (amount === null || dec(amount).abs().gt(p.limit))) return 'limit';
     return null;
   };
   for (const userId of new Set(meant)) {

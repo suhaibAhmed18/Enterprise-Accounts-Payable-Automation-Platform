@@ -506,7 +506,10 @@ it('switches passwords off only after an administrator has come in through the p
   expect((await off()).status).toBe(409);
   const a = new Browser(own);
   await a.send('GET', idp.signIn(await a.start(id), member(TENANT, 'Only Admin', boss.email)));
+  expect((await clerk.send('GET', 'auth/me')).status).toBe(200);
   expect((await off()).status).toBe(200);
+  // Whoever is still in with a password is out, except for administrators.
+  expect([(await clerk.send('GET', 'auth/me')).status, (await boss.send('GET', 'auth/me')).status]).toEqual([401, 200]);
 
   expect((await c.send('GET', 'auth/sso/ways')).body).toEqual({ providers: [{ id, name: 'Northfield account' }], passwords: false });
   for (const [method, url, body] of [['POST', `sign-in-providers/${id}/switch-off`], ['DELETE', `sign-in-providers/${id}`], ['PUT', `sign-in-providers/${id}`, setup({ clientId: randomUUID() })]] as const) expect((await boss.send(method, url, body)).status).toBe(409);

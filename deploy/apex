@@ -1,6 +1,8 @@
 #!/bin/sh
 # Everything an administrator does with an installation.
 set -eu
+# What is written here holds secrets, also for the moment before it gets its final name.
+umask 077
 cd "$(dirname "$0")"
 
 help() {
@@ -28,7 +30,6 @@ set_line() { # name value
 case "${1:-}" in
   setup)
     [ -f .env ] && { echo ".env is there already. Edit it, then run ./apex start."; exit 1; }
-    umask 077
     cp .env.example .env
     set_line MASTER_KEY "$(openssl rand -base64 32)"
     for n in DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD; do set_line "$n" "$(secret)"; done

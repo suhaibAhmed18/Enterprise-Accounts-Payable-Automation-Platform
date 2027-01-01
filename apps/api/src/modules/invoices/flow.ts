@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { check, type CheckInput, type Finding, findByName, type InvoiceField, numberKey, pairLines, PROBLEM_KINDS, type ProblemKind } from '@apex/shared';
+import { check, type CheckInput, dec, type Finding, findByName, type InvoiceField, numberKey, pairLines, PROBLEM_KINDS, type ProblemKind } from '@apex/shared';
 import { sql } from 'kysely';
 import { SYSTEM } from '../../core/actor.js';
 import type { Trx } from '../../core/db.js';
@@ -29,6 +29,7 @@ export class Flow {
     private readonly vault: Vault,
     orders: OrdersService,
   ) {
+    approvals.recheck = (ctx, invoiceId) => this.advance(ctx, invoiceId);
     suppliers.recheck = (ctx, supplierId) => this.again(ctx, sql<boolean>`(i.supplier_id = ${supplierId} or i.supplier_id is null)`);
     orders.recheck = (ctx, orderId) => this.again(ctx, sql<boolean>`(i.order_id = ${orderId} or (i.order_id is null and i.order_number is not null and i.company_id = (select company_id from app.orders where id = ${orderId})))`);
   }
@@ -121,14 +122,14 @@ export class Flow {
     const buyer = v.orderId ? await ctx.trx.selectFrom('orders').select('buyerId').where('id', '=', v.orderId).executeTakeFirst() : undefined;
     for (const f of now.values()) {
       if (f.kind === 'bank' && v.supplierId && v.bankRouting && v.bankAccount)
-        await this.suppliers.openChange(ctx.trx, v.supplierId, { bankName: null, routing: this.vault.open(v.bankRouting, `invoice-bank ${v.id}`), account: this.vault.open(v.bankAccount, `invoice-bank ${v.id}`) }, { userId: null, invoiceId: v.id });
+        await this.suppliers.openChange(ctx.trx, v.supplierId, { bankName: null, routing: this.vault.open(v.bankRouting, `invoice-bank ${v.id}`), account: this.vault.open(v.bankAccount, `invoice-bank ${v.id}`) }, { userId: v.bankBy, invoiceId: v.id });
       await this.open(ctx, v, f, [buyer?.buyerId ?? null, v.enteredBy]);
       ctx.audit({ action: 'invoice.problem', entity: 'invoice', entityId: v.id, companyId: v.companyId, label: v.number ?? v.supplierName, data: { kind: f.kind } });
     }
   }
 
   private async gather(trx: Trx, v: InvoiceRow): Promise<CheckInput> {
-    const company = await trx.selectFrom('companies as c').leftJoin('connections as x', 'x.id', 'c.connectionId').leftJoin('branches as b', (j) => j.onRef('b.companyId', '=', 'c.id').on('b.id', '=', v.branchId)).select(['c.name', 'c.taxRate', 'c.priceTolerance', 'c.orderNeededAbove', 'x.kind', 'b.taxRate as branchRate']).where('c.id', '=', v.companyId).executeTakeFirstOrThrow();
+    const company = await trx.selectFrom('companies as c').leftJoin('connections as x', 'x.id', 'c.connectionId').leftJoin('branches as b', (j) => j.onRef('b.companyId', '=', 'c.id').on('b.id', '=', v.branchId)).select(['c.name', 'c.currency', 'c.taxRate', 'c.priceTolerance', 'c.orderNeededAbove', 'x.kind', 'b.taxRate as branchRate']).where('c.id', '=', v.companyId).executeTakeFirstOrThrow();
     const supplier = v.supplierId ? await trx.selectFrom('suppliers').select(['id', 'name', 'blockedReason', 'ordersNotNeeded']).where('id', '=', v.supplierId).executeTakeFirst() : undefined;
     const similar = !supplier && v.supplierName ? findByName(v.supplierName, await trx.selectFrom('suppliers').select(['id', 'name']).execute()).similar : [];
 
@@ -156,6 +157,11 @@ export class Flow {
 
     // ------------------------------------------ the lines, with the pairs and accounts we can work out ourselves
     const lines = await trx.selectFrom('invoiceLines').selectAll().where('invoiceId', '=', v.id).orderBy('lineNo').execute();
+    // Minus 100 at minus $50 asks for the same money as 100 at $50. Kept as it is, it would be below every price and quantity of an order.
+    for (const l of lines.filter((x) => dec(x.quantity).lt(0) && dec(x.unitPrice).lt(0))) {
+      Object.assign(l, { quantity: dec(l.quantity).neg().toString(), unitPrice: dec(l.unitPrice).neg().toString() });
+      await trx.updateTable('invoiceLines').set({ quantity: l.quantity, unitPrice: l.unitPrice }).where('id', '=', l.id).execute();
+    }
     const forCheck = lines.map((l) => ({ id: l.id, description: l.description, itemNumber: l.itemNumber, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount, orderLineId: l.orderLineId, hasAccount: l.accountId !== null }));
     const pairs = pairLines(forCheck, ordered);
     const usual = v.supplierId ? await trx.selectFrom('supplierCompanies').select(['accountId', 'costCenterId']).where('supplierId', '=', v.supplierId).where('companyId', '=', v.companyId).executeTakeFirst() : undefined;
@@ -190,7 +196,7 @@ export class Flow {
     const known = !v.bankMac || accounts.some((a) => a.mac.equals(v.bankMac!));
     return {
       invoice: { number: v.number, date: v.invoiceDate, orderNumber: v.orderNumber, currency: v.currency, subtotal: v.subtotal, freight: v.freight, tax: v.tax, taxRate: v.taxRate, total: v.total, supplierName: supplier?.name ?? v.supplierName, unsure: v.unsure as InvoiceField[], bankLast4: v.bankLast4, lines: forCheck },
-      company: { name: company.name, taxRate: company.branchRate ?? company.taxRate, priceTolerance: company.priceTolerance, orderNeededAbove: company.orderNeededAbove, needsAccounts: company.kind === 'business_central' },
+      company: { name: company.name, currency: company.currency, taxRate: company.branchRate ?? company.taxRate, priceTolerance: company.priceTolerance, orderNeededAbove: company.orderNeededAbove, needsAccounts: company.kind === 'business_central' },
       supplier: supplier ? { id: supplier.id, name: supplier.name, blocked: supplier.blockedReason, ordersNotNeeded: supplier.ordersNotNeeded } : null,
       similarSuppliers: similar,
       newBank: supplier && !known ? { last4: v.bankLast4!, onFile: accounts.map((a) => a.last4) } : null,

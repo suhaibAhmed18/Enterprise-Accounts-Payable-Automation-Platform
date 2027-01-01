@@ -24,10 +24,10 @@ export class Mailer {
       // Without a mail server, which only happens in development, links can be read in the log.
       if (this.#transport) await this.#transport.sendMail({ from: this.config.MAIL_FROM, to: mail.toAddress, subject: mail.subject, text: mail.body, messageId: `<${mail.id}@${new URL(this.config.APP_URL).hostname}>`, headers: { 'Auto-Submitted': 'auto-generated' } });
       else this.log.info({ to: mail.toAddress, subject: mail.subject, body: mail.body }, 'mail (no SMTP_URL is set)');
-      // The text holds links that open accounts. Once it is sent, nobody needs it here.
+      // The text holds links that open accounts. Once it is sent or given up, nobody needs it here.
       await this.db.k.updateTable('mails').set({ state: 'sent', sentAt: new Date(), error: null, body: '' }).where('id', '=', mailId).execute();
     } catch (err) {
-      await this.db.k.updateTable('mails').set({ state: lastTry ? 'failed' : 'waiting', error: (err as Error).message.slice(0, 500) }).where('id', '=', mailId).execute();
+      await this.db.k.updateTable('mails').set({ state: lastTry ? 'failed' : 'waiting', error: (err as Error).message.slice(0, 500), ...(lastTry ? { body: '' } : {}) }).where('id', '=', mailId).execute();
       throw err;
     }
   }

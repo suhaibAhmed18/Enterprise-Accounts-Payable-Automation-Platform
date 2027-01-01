@@ -73,3 +73,16 @@ it('blocks a supplier, and everything of theirs waits', async () => {
   expect((await s.see(id)).problems).toMatchObject([{ kind: 'supplier_blocked' }]);
   expect((await s.marcus.send('PUT', `suppliers/${s.cascade}`, { ...me, companies: [] })).body.error.code).toBe('changed');
 });
+
+it('does not let somebody confirm an account that they typed into an invoice themselves', async () => {
+  const supplierId = await s.supplier('Harbor Tools');
+  const id = await s.add({ ...bill(), supplierName: 'Harbor Tools' });
+  await s.marcus.put(`invoices/${id}`, await s.form(id, { bank: NEW }));
+  expect(await s.kinds(id)).toEqual(['bank']);
+  const [c] = (await s.marcus.get(`suppliers/${supplierId}`)).bankChanges;
+  expect(c).toMatchObject({ enteredBy: 'Marcus Bell', state: 'open' });
+  await s.amy.post(`suppliers/bank-changes/${c.id}/called`, call);
+  expect((await s.marcus.send('POST', `suppliers/bank-changes/${c.id}/confirm`)).status).toBe(403);
+  await s.priya.post(`suppliers/bank-changes/${c.id}/confirm`);
+  expect(await s.kinds(id)).toEqual([]);
+});

@@ -1,12 +1,13 @@
 import { pino } from 'pino';
 import { buildApp } from './app.js';
 import { readConfig } from './core/config.js';
+import { forLog } from './core/errors.js';
 import { Jobs } from './core/jobs.js';
 import { Worker } from './worker.js';
 
 const role = process.env.ROLE ?? 'all';
 const config = readConfig();
-const log = pino({ level: config.LOG_LEVEL, base: { role }, redact: ['*.password', '*.token', '*.secret', 'req.headers.cookie', 'req.headers.authorization'] });
+const log = pino({ level: config.LOG_LEVEL, base: { role }, serializers: { err: forLog }, redact: ['*.password', '*.token', '*.secret', 'req.headers.cookie', 'req.headers.authorization'] });
 
 process.on('unhandledRejection', (err) => log.error({ err }, 'unhandled rejection'));
 

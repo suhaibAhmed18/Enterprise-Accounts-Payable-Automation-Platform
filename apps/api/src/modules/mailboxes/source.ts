@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
+import { oneLine } from '../../core/files.js';
 import { Problem } from '../../core/problem.js';
+import { Reach } from '../../core/reach.js';
 
 export interface MailboxSettings {
   host: string;
@@ -20,14 +22,24 @@ export interface Mail {
   from: string | null;
   subject: string | null;
   files: { name: string; type: string; bytes: Buffer; inline: boolean }[];
+  /** Why nobody can know what is in it. */
+  problem?: string;
 }
 const MAX_MESSAGE = 60 * 1024 * 1024;
+const text = (t: string | null | undefined) => (t === null || t === undefined ? null : oneLine(t));
+async function whole(content: AsyncIterable<Buffer>): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  for await (const p of content) parts.push(p);
+  return Buffer.concat(parts);
+}
 
 /** Reads a mailbox over IMAP. Separate from what is done with the mails, so that both can be tested. */
 @Injectable()
 export class MailSource {
   /** Passwords never travel in the open. Only the tests switch this off, for a server inside the same process. */
   protected encrypted = true;
+
+  constructor(private readonly reach: Reach) {}
 
   private async token(s: MailboxSettings): Promise<string> {
     const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(s.tenantId ?? '')}/oauth2/v2.0/token`, {
@@ -43,7 +55,7 @@ export class MailSource {
 
   private async open(s: MailboxSettings): Promise<ImapFlow> {
     const auth = s.signIn === 'microsoft' ? { user: s.username, accessToken: await this.token(s) } : { user: s.username, pass: s.secret };
-    const client = new ImapFlow({ host: s.host, port: s.port, secure: this.encrypted && s.port === 993, doSTARTTLS: !this.encrypted ? false : s.port === 993 ? undefined : true, auth, logger: false, connectionTimeout: 20_000, socketTimeout: 120_000 } as never);
+    const client = new ImapFlow({ host: s.host, port: s.port, secure: this.encrypted && s.port === 993, doSTARTTLS: !this.encrypted ? false : s.port === 993 ? undefined : true, auth, tls: { lookup: this.reach.lookup }, logger: false, connectionTimeout: 20_000, socketTimeout: 120_000 } as never);
     client.on('error', () => {});
     try {
       await client.connect();
@@ -76,16 +88,21 @@ export class MailSource {
       for (const uid of uids) {
         const head = await client.fetchOne(String(uid), { size: true, envelope: true }, { uid: true });
         if (!head) continue;
-        const from = head.envelope?.from?.[0]?.address ?? null;
-        const key = head.envelope?.messageId ?? `${validity} ${uid}`;
-        if ((head.size ?? 0) > MAX_MESSAGE) { yield { validity, mail: { uid, key, from, subject: head.envelope?.subject ?? null, files: [] } }; continue; }
+        const from = text(head.envelope?.from?.[0]?.address);
+        const key = text(head.envelope?.messageId) ?? `${validity} ${uid}`;
+        const unread = { uid, key, from, subject: text(head.envelope?.subject), files: [] };
+        if ((head.size ?? 0) > MAX_MESSAGE) { yield { validity, mail: { ...unread, problem: 'This email is larger than 60 MB. Open it in the mailbox.' } }; continue; }
         const { content } = await client.download(String(uid), undefined, { uid: true });
         // Somebody deleted it in the meantime.
         if (!content) continue;
-        const mail = await simpleParser(content, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true });
+        // First all of it, so that what goes wrong afterwards is the fault of the mail and not of the connection. Anybody can send a mail
+        // that is built to break programs, and it must not stop the ones behind it.
+        const bytes = await whole(content);
+        const mail = await simpleParser(bytes, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true }).catch(() => null);
+        if (!mail) { yield { validity, mail: { ...unread, problem: 'This email is built in a way that could not be read. Open it in the mailbox.' } }; continue; }
         yield {
           validity,
-          mail: { uid, key, from, subject: mail.subject ?? null, files: mail.attachments.map((a) => ({ name: a.filename ?? 'attachment', type: a.contentType, bytes: a.content, inline: Boolean(a.related) || a.contentDisposition === 'inline' })) },
+          mail: { uid, key, from, subject: text(mail.subject), files: mail.attachments.map((a) => ({ name: a.filename ?? 'attachment', type: a.contentType, bytes: a.content, inline: Boolean(a.related) || a.contentDisposition === 'inline' })) },
         };
         await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }).catch(() => {});
       }

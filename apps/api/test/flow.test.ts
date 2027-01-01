@@ -153,6 +153,13 @@ describe('changing', () => {
     expect(v.history.map((h: { action: string }) => h.action)).toContain('invoice.approval_restarted');
     expect((await s.tom.send('POST', `invoices/${id}/approve`, { version: v.version - 1 })).body.error.code).toBe('changed');
   });
+  it('can take out what the approval needs, and then the approval waits', async () => {
+    for (const change of [{ number: null }, { date: null }, { total: null }, { supplierId: null, supplierName: 'Somebody New' }]) {
+      const id = await s.add(fresh());
+      expect((await s.amy.send('PUT', `invoices/${id}`, await s.form(id, change))).status, JSON.stringify(change)).toBe(200);
+      expect(await s.see(id), JSON.stringify(change)).toMatchObject({ state: 'checks', problems: [{ kind: 'supplierId' in change ? 'supplier_unknown' : 'missing' }] });
+    }
+  });
   it('is over once it is approved or rejected', async () => {
     const id = await s.add(fresh());
     await s.tom.post(`invoices/${id}/approve`, { version: (await s.see(id)).version });

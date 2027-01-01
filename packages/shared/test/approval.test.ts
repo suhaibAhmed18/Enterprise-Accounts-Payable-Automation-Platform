@@ -14,6 +14,9 @@ describe('choosing a rule', () => {
     expect(pickRule(rules, facts({ amount: '5000.01' }))!.id).toBe('big');
     expect(pickRule(rules, facts({ amount: '-9000.00' }))!.id).toBe('big');
     expect(pickRule(rules, facts({ accepted: true }))!.id).toBe('accepted');
+    // An amount in another currency counts as above every limit.
+    expect(pickRule(rules, facts({ amount: null }))!.id).toBe('big');
+    expect(pickRule([rule('small', [upTo('5000.00')]), rule('rest', [])], facts({ amount: null }))!.id).toBe('rest');
     expect(pickRule(rules, facts({ costCenters: [uuid(40), uuid(41)] }))!.id).toBe('rest');
     expect(pickRule(rules, facts({ department: null }))!.id).toBe('rest');
   });
@@ -44,6 +47,9 @@ describe('who can decide now', () => {
   it('leaves out people who left, touched the invoice, or have a lower limit', () => {
     const p = people({ id: 'a', active: false }, { id: 'b', hands: true }, { id: 'c', limit: '999.99' }, { id: 'd', belongs: false }, { id: 'e' });
     expect(assign(['a', 'b', 'c', 'd', 'e', 'x'], p, '1000.00', 'one')).toEqual({ tasks: [{ userId: 'e', insteadOf: null }], out: [{ userId: 'a', why: 'left' }, { userId: 'b', why: 'hands' }, { userId: 'c', why: 'limit' }, { userId: 'd', why: 'not_here' }, { userId: 'x', why: 'left' }] });
+  });
+  it('asks only people without a limit about another currency', () => {
+    expect(assign(['a', 'b'], people({ id: 'a', limit: '5000' }, { id: 'b' }), null, 'one')).toEqual({ tasks: [{ userId: 'b', insteadOf: null }], out: [{ userId: 'a', why: 'limit' }] });
   });
   it('sends it to the stand-in, who needs the same rights', () => {
     const away = { until: '2027-01-18', standIn: 'b' };

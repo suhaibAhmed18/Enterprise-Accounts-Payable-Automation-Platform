@@ -22,8 +22,13 @@ export function typeOf(bytes: Uint8Array): FileType | null {
   // Some programs write a few bytes in front of the header.
   return Buffer.from(bytes.subarray(0, 1024)).includes('%PDF-') ? 'application/pdf' : null;
 }
+/**
+ * For words that strangers chose: one line, and nothing that hides what it really says. PostgreSQL refuses a zero character or half
+ * of an emoji with everything that comes along, and a line break would let somebody write their own paragraph into our mails.
+ */
+export const oneLine = (text: string): string => text.replace(/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').toWellFormed();
 /** Keeps what people recognize, and nothing that could be a path or a trick. */
-export const cleanName = (name: string): string => name.normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150) || 'invoice';
+export const cleanName = (name: string): string => oneLine(name).normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150).toWellFormed() || 'invoice';
 
 /** In a folder of this server, or in a bucket of any S3-compatible storage. */
 @Injectable()

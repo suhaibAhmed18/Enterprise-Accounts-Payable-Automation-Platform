@@ -71,6 +71,38 @@ it('lets a whole office work from one address, and stops a flood of sign-ins', a
   expect(answers.slice(0, 60).every((s) => s === 204)).toBe(true);
   expect(answers.at(-1)).toBe(429);
   expect((await p.send('GET', 'auth/me')).status).toBe(200);
+  // Another way to write the same address is still the same address.
+  const d = w.visitor();
+  const again = [];
+  for (let i = 0; i < 62; i += 1) again.push((await d.send('POST', '/api/auth/%66orgot-password', { email: 'nobody@northfield.test' })).status);
+  expect([again[0], again.at(-1)]).toEqual([204, 429]);
+});
+
+describe('guessing', () => {
+  it('a code is not easier with fifty tries at the same moment', async () => {
+    const p = await w.person('Careful Person', ['clerk']);
+    const { secret } = await p.post('auth/codes/start');
+    await p.post('auth/codes/finish', { code: w.codeFor(secret, -1) });
+    const thief = w.visitor();
+    await thief.post('auth/sign-in', { email: p.email, password: PASSWORD });
+    const tries = await Promise.all(Array.from({ length: 50 }, (_, i) => thief.send('POST', 'auth/code', { code: String(100_000 + i) })));
+    expect(tries.filter((r) => r.status === 422).length).toBeLessThanOrEqual(5);
+    expect(tries.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(45);
+  });
+  it('a password is not either', async () => {
+    const p = await w.person('Guessed Person', ['clerk']);
+    const wrong = await Promise.all(Array.from({ length: 20 }, (_, i) => w.visitor().send('POST', 'auth/sign-in', { email: p.email, password: `wrong ${i}` })));
+    expect(wrong.filter((r) => r.status === 401).length).toBeLessThanOrEqual(5);
+  });
+  it('keeps nobody out of the place where they always sign in', async () => {
+    const p = await w.person('Kept Out', ['controller']);
+    for (let i = 0; i < 6; i += 1) await w.visitor().send('POST', 'auth/sign-in', { email: p.email, password: `wrong ${i}` });
+    expect((await w.visitor().send('POST', 'auth/sign-in', { email: p.email, password: PASSWORD })).status).toBe(429);
+    const desk = Object.assign(w.visitor(), { ip: p.ip });
+    expect((await desk.send('POST', 'auth/sign-in', { email: p.email, password: PASSWORD })).status).toBe(200);
+    for (let i = 0; i < 5; i += 1) expect((await desk.send('POST', 'auth/sign-in', { email: p.email, password: `wrong ${i}` })).status).toBe(401);
+    expect((await desk.send('POST', 'auth/sign-in', { email: p.email, password: PASSWORD })).status).toBe(429);
+  });
 });
 
 describe('codes', () => {

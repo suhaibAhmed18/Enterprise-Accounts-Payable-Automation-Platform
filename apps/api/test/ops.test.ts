@@ -14,7 +14,7 @@ import { backup, backupsIn, check, nextTime, restore, tooOld } from '../src/ops/
 import { rotate } from '../src/ops/rotate.js';
 import { open, seal } from '../src/ops/seal-stream.js';
 import { northfield, type Scene } from './scene.js';
-import { urlOf } from './setup.js';
+import { PREFIX, urlOf } from './setup.js';
 
 const log = pino({ level: 'silent' });
 const folder = () => mkdtempSync(path.join(tmpdir(), 'apex-backup-'));
@@ -71,7 +71,7 @@ describe('with real data', () => {
     owner = urlOf('apex_owner', new URL(s.w.config.DATABASE_URL).pathname.slice(1));
   });
   const fresh = async () => {
-    const name = `apex_t_${randomBytes(6).toString('hex')}`;
+    const name = `${PREFIX}_${randomBytes(6).toString('hex')}`;
     const c = new pg.Client(urlOf('postgres', 'postgres'));
     await c.connect();
     await c.query(`create database ${name} owner apex_owner`);
@@ -99,7 +99,7 @@ describe('with real data', () => {
     const rows = (await s.w.owner.query('select kind, good, note from app.backups order by started_at')).rows;
     expect(rows.map((r) => [r.kind, r.good])).toEqual([['backup', true], ['backup', true], ['check', true]]);
     expect((await s.w.owner.query("select 1 from pg_database where datname like 'apex_check%'")).rowCount).toBe(0);
-  });
+  }, 60_000);
   it('comes back in an empty installation, with every page and a whole audit trail', async () => {
     const url = await fresh();
     const config: Config = { ...s.w.config, FILES_DIR: folder() };

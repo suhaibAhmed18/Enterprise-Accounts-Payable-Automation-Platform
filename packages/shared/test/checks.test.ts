@@ -8,7 +8,7 @@ const good = (change: (i: CheckInput) => void = () => {}): CheckInput => {
   const input: CheckInput = {
     invoice: { number: 'CR-48213', date: '2027-01-02', orderNumber: '10482', currency: 'USD', subtotal: '16180.00', freight: null, tax: '932.40', taxRate: '6', total: '17112.40', supplierName: 'Cascade Rack & Shelving', unsure: [], bankLast4: '3318',
       lines: [line('a', 'Pallet rack beam, 96 in', '250', '46.50'), line('b', 'Wire deck, 42 x 46 in', '180', '21.75'), line('c', 'Freight', '1', '640')] },
-    company: { name: 'Northfield', taxRate: '6', priceTolerance: '2', orderNeededAbove: '2500', needsAccounts: true },
+    company: { name: 'Northfield', currency: 'USD', taxRate: '6', priceTolerance: '2', orderNeededAbove: '2500', needsAccounts: true },
     supplier: { id: 's', name: 'Cascade Rack & Shelving', blocked: null, ordersNotNeeded: false },
     similarSuppliers: [], newBank: null, twins: [],
     order: { id: 'o', number: '10482', supplierId: 's', supplierName: 'Cascade Rack & Shelving', currency: 'USD', state: 'open', lines: [ordered('o1', 'Pallet rack beam 96"', '250', '46.50'), ordered('o2', 'Wire deck 42x46', '180', '21.75')] },
@@ -51,6 +51,17 @@ describe('prices and quantities', () => {
     const f = only((i) => { i.invoice.lines[2] = line('c', 'Installation service', '1', '640'); });
     expect(f).toMatchObject({ kind: 'not_ordered', field: 'line:c' });
   });
+  it('does not let a supplier get around the order with the word "delivery"', () => {
+    // The line is still the one that was ordered, so its price counts.
+    expect(only((i) => { i.invoice.lines = [line('a', 'Pallet rack beam, 96 in, incl. delivery', '250', '62.16')]; i.invoice.subtotal = '15540.00'; i.invoice.total = '16472.40'; })).toMatchObject({ kind: 'price', field: 'line:a' });
+    expect(only((i) => { i.invoice.lines = [line('c', 'Delivery as agreed', '1', '15540')]; i.invoice.subtotal = '15540.00'; i.invoice.total = '16472.40'; })).toMatchObject({ kind: 'not_ordered', field: 'line:c', facts: { amount: '15540.00' } });
+    expect(only((i) => { i.invoice.lines = [line('b', 'Wire deck, 42 x 46 in', '10', '21.75')]; i.invoice.subtotal = '217.50'; i.invoice.tax = '0'; i.invoice.freight = '217.51'; i.invoice.total = '435.01'; })).toMatchObject({ kind: 'not_ordered', field: 'freight', facts: { amount: '217.51' } });
+  });
+  it('counts the same line twice as two problems', () => {
+    const f = check(good((i) => { i.invoice.lines = [i.invoice.lines[0]!, line('x', 'Installation', '1', '1000'), line('y', 'Installation', '1', '1000'), line('z', 'Installation', '1', '1000')]; i.invoice.subtotal = '14625.00'; i.invoice.tax = '0'; i.invoice.total = '14625.00'; }));
+    expect(kinds(f)).toEqual(['not_ordered', 'not_ordered', 'not_ordered']);
+    expect(new Set(f.map((x) => x.key)).size).toBe(3);
+  });
   it('pairs by item number before words, and each order line once', () => {
     const pairs = pairLines([line('a', 'Blue widget', '1', '5', { itemNumber: 'W-2' }), line('b', 'Blue widget', '1', '5', { itemNumber: 'W-1' })], [ordered('x', 'Blue widget', '1', '5', { itemNumber: 'W1' }), ordered('y', 'Blue widget', '1', '5', { itemNumber: 'W2' })]);
     expect([pairs.get('a')!.id, pairs.get('b')!.id]).toEqual(['y', 'x']);
@@ -60,6 +71,22 @@ describe('prices and quantities', () => {
     const key = (price: string) => check(good((i) => { i.order!.lines[0]!.unitPrice = '40'; i.invoice.lines[0] = line('a', 'Pallet rack beam, 96 in', '250', price); })).find((f) => f.kind === 'price')!.key;
     expect(key('46.50')).toBe(key('46.5'));
     expect(key('46.50')).not.toBe(key('47.50'));
+  });
+});
+
+describe('a yes to a difference', () => {
+  const key = (kind: ProblemKind, change: (i: CheckInput) => void) => check(good(change)).find((f) => f.kind === kind)!.key;
+  const sized = (i: CheckInput, subtotal: string, tax = '0') => { i.invoice.lines = [line('a', 'Pallet rack beam, 96 in', '1', subtotal)]; i.invoice.subtotal = subtotal; i.invoice.tax = tax; i.invoice.total = (Number(subtotal) + Number(tax)).toFixed(2); };
+  it('does not count for a larger invoice', () => {
+    for (const change of [(i: CheckInput) => { i.order = null; i.invoice.orderNumber = null; }, (i: CheckInput) => { i.order!.currency = 'CAD'; }]) {
+      const kind = check(good(change))[0]!.kind;
+      expect(key(kind, (i) => { change(i); sized(i, '3000.00'); }), kind).not.toBe(key(kind, (i) => { change(i); sized(i, '98000.00'); }));
+    }
+    expect(key('tax', (i) => sized(i, '1000.00', '90.00'))).not.toBe(key('tax', (i) => sized(i, '100.00', '90.00')));
+  });
+  it('to the same amount is no yes to the same number', () => {
+    const twin = (sameNumber: boolean) => (i: CheckInput) => { i.twins = [{ id: 't', number: '1', date: null, total: '1', state: 'posted', sameFile: false, sameNumber }]; };
+    expect(key('duplicate', twin(false))).not.toBe(key('duplicate', twin(true)));
   });
 });
 
@@ -82,6 +109,9 @@ describe('orders', () => {
     expect(only(none).kind).toBe('order_missing');
     expect(check(good((i) => { none(i); i.company.orderNeededAbove = '17112.40'; }))).toEqual([]);
     expect(check(good((i) => { none(i); i.supplier!.ordersNotNeeded = true; }))).toEqual([]);
+    // Nobody knows whether 100 in another currency is more than the limit.
+    const foreign = only((i) => { none(i); i.invoice.currency = 'KWD'; i.company.orderNeededAbove = '20000'; });
+    expect(say(foreign).why).toContain('above $20,000.00, and on every one that is not in USD');
   });
   it('notices one that does not exist, belongs to somebody else, or was canceled', () => {
     expect(only((i) => { i.order = null; })).toMatchObject({ kind: 'order_unknown', facts: { number: '10482' } });

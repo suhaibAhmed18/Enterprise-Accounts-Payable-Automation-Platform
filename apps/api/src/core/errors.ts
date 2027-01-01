@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Inject } from '@nestjs/common';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { pino } from 'pino';
 import { invalid, Problem } from './problem.js';
 import { LOG, type Log } from './tokens.js';
 
@@ -13,6 +14,12 @@ export function fromIssues(issues: readonly StandardSchemaV1.Issue[]): Problem {
     fields[path] ??= issue.message;
   }
   return invalid(Object.values(fields)[0] ?? 'Check what you entered.', fields);
+}
+
+/** PostgreSQL shows the whole row that it refused, with names and amounts. That does not belong in a log. */
+export function forLog(err: Error): object {
+  const { detail: _, where: __, ...rest } = pino.stdSerializers.err(err) as unknown as Record<string, unknown>;
+  return rest;
 }
 
 const KNOWN: Record<number, string> = {
