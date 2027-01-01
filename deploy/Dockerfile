@@ -18,6 +18,7 @@ RUN pnpm -r build
 
 # Only what the API needs to run, in exactly the versions that were tested.
 FROM packages AS needed
+# PDF.js brings four fonts under the GPL. Nothing opens them, so they stay out.
 RUN pnpm install --frozen-lockfile --prod --filter "@apex/api..." \
   && find node_modules -path '*pdfjs-dist/standard_fonts/*Liberation*' -delete
 
@@ -49,6 +50,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=4620
 WORKDIR /app
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static ./apps/web/.next/static
+# The licences of what is packed into the website, which ask to come along.
+COPY --from=build /app/docs/third-party-licenses.txt ./
 USER node
 EXPOSE 4620
 ENTRYPOINT ["tini", "--"]

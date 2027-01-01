@@ -11,10 +11,13 @@ For the person who looks after the server. It takes about an hour, most of it in
 | Disk | 100 GB, and as much again somewhere else for backups | 500 GB |
 | `WORKERS` in the settings | 1 | 3 |
 
+These sizes are a place to start and not a promise. How long a page takes depends on your scans, so watch the first weeks.
+
 - Linux with Docker Engine 27 or newer and the Compose plugin. Nothing else has to be installed.
 - A name for it in your DNS, such as `ap.yourcompany.com`, and ports 80 and 443.
 - A mail server that lets it send mails.
-- It calls out to your mail server, and, if you use them, to Business Central, Microsoft Entra and your mailbox. It needs no other access to the internet while it runs. Building it fetches packages once.
+- It calls out to your mail server, and, if you use them, to Business Central, your mailbox, the provider of your company accounts, a storage for files, Let's Encrypt for the certificate, and the signatures of the virus scanner. It needs no other access to the internet while it runs. Building it fetches packages once.
+- An encrypted disk. Apex AP encrypts bank accounts, tax IDs, the stored pages of invoices and all backups. But the key for that, `MASTER_KEY`, lies on the same server, because the program needs it. When somebody takes the whole disk away, only the encryption of the disk itself helps.
 
 ## Install
 
@@ -43,7 +46,8 @@ The second command prints a link for choosing your password. Then, in this order
 2. **People**: invite your colleagues. Two finance controllers are needed, because nobody publishes rules they wrote themselves. Somebody with two roles that do not go together is pointed out.
 3. **Connections**: your ERP and the mailbox for invoices, see below.
 4. **Approval rules**: written by one finance controller, published by the other.
-5. Send yourself an invoice and follow it.
+5. **Settings**: enter the address for privacy questions. Read the pages about [privacy, terms of use and cookies](#what-people-read-about-privacy) before you invite people.
+6. Send yourself an invoice and follow it.
 
 People who approve on the way can put it on the home screen of their phone: open it in the browser, then choose Add to Home Screen. It opens like an app, and there is nothing to install or to update.
 
@@ -91,7 +95,7 @@ If nobody can sign in any more, `./apex admin` makes a new administrator who can
 
 A backup is made every night at 7:00 UTC, which is 2 or 3 in the morning in New York. Set `BACKUP_HOURS=7,19` for two a day. At worst, you lose what was done since the last one.
 
-- It holds the whole database and every page, encrypted with `MASTER_KEY`. Every night is kept for two weeks, one a week for two months, and one a month for a year.
+- It holds the whole database and every page, encrypted with `MASTER_KEY`. Of the database, every night is kept for two weeks, one a week for two months, and one a month for a year. Each page is kept once, and for as long as you keep the folder.
 - **Put it on another computer.** Set `BACKUP_FOLDER` to a mounted network disk. User 1000 has to be able to write there.
 - Every Sunday the newest backup is really restored into a database of its own and compared. Settings shows when that last worked, and administrators get a mail when a backup is missing or unusable.
 - `./apex backup` and `./apex check` do both right now.
@@ -125,12 +129,20 @@ It makes a backup, builds the new version, changes the database, and restarts. P
 | `./apex status` | What runs, and whether it is healthy |
 | `./apex logs worker` | Reading, mails, and the ERP |
 | `https://your-server/api/v1/openapi.json` | Answers when the program works. Watch it, and watch the free space on the disk |
-| The logs | One line for each request, as JSON, without names, amounts or secrets |
+| The logs | One line for each request, as JSON, without names, amounts or secrets. Errors of the proxy can hold network addresses. Each log is overwritten when it has grown to 200 MB |
 
 - **Virus scanner**: take the `#` from `COMPOSE_PROFILES` and `CLAMAV_HOST` in `.env`. It needs 3 GB of memory and fetches new signatures from the internet. Files are refused while it does not answer.
 - **Change MASTER_KEY**, for example when somebody who knew it leaves: `./apex rotate-key`. Keep the old key as long as you keep backups from before.
 - **A database of your own**: PostgreSQL 18 with two logins, as in [deploy/db/first-start.sh](../deploy/db/first-start.sh). Change the two addresses in `compose.yaml` and take out the service `db`. With point-in-time recovery there, you lose minutes instead of hours at worst.
 - **Files in an S3-compatible storage**: fill in the `S3_` lines.
+
+## What people read about privacy
+
+`/privacy`, `/terms` and `/cookies` open without signing in and speak in your name. They describe what the program does. Read them, and compare them with what you do around it: how long you keep logs and backups, which systems you connected, and what your own policies say. If something differs, write it into your own notice for employees and business partners.
+
+Do not add analytics, chat windows or other scripts of third parties, for example in a proxy in front. The security policy of the website blocks them, and the page about cookies would no longer be true.
+
+[docs/legal](legal/data-protection.md) says what is stored, how to answer somebody who asks for their data, and what to do when data got out.
 
 ## When something does not work
 
@@ -140,4 +152,4 @@ It makes a backup, builds the new version, changes the database, and restarts. P
 | No mails arrive | `./apex logs worker`. Check `SMTP_URL`, and that your mail server accepts mails from this server. |
 | "This request did not come from Apex AP" | The address in the browser is not `APP_HOST`. |
 | A supplier is missing | Connections: when were they last fetched? "Fetch now" does it at once. |
-| An invoice is not posted | Exceptions, "ERP export failed". It says what Business Central answered, and sending it again never posts it twice. |
+| An invoice is not posted | Exceptions, "ERP export failed". It says what Business Central answered. Apex AP looks for the invoice there first, so sending it again does not post it twice. |

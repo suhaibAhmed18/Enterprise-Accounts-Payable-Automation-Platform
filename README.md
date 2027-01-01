@@ -5,6 +5,7 @@ Invoice control for groups of companies, on their own server. It takes supplier 
 - **To install it**: [docs/install.md](docs/install.md)
 - **To connect another system**: [docs/api.md](docs/api.md)
 - **How it is built, and why**: [docs/design.md](docs/design.md)
+- **Privacy, risks, and drafts for selling it**: [docs/legal](docs/legal/risks.md). `node scripts/ready-to-sell.mjs` lists what the seller still has to fill in.
 
 ## Work on it
 

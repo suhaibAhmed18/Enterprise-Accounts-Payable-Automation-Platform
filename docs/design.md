@@ -11,7 +11,7 @@ other systems ──────────────────┴── AP
                                     └── mail, mailbox, Business Central
 ```
 
-One program, not many services. The API and the worker are the same code with another `ROLE`, and more workers can run side by side. Jobs wait in PostgreSQL and not in a queue of their own, so a change and the work that follows from it are saved together or not at all. The price is that the database does a little more. At 50,000 invoices a month that is far from a limit.
+One program, not many services. The API and the worker are the same code with another `ROLE`, and more workers can run side by side. Jobs wait in PostgreSQL and not in a queue of their own, so a change and the work that follows from it are saved together or not at all. The price is that the database does a little more. `scripts/load-test.mjs` measures it with half a million invoices.
 
 ## The way of an invoice
 
@@ -28,14 +28,14 @@ Every check looks at the whole invoice again after every change (`packages/share
 | Nobody publishes approval rules they wrote, and nobody takes over a decision or a place in a group by themselves | `rules.service.ts` and `approvals.service.ts`, while there is a second controller |
 | A decision counts only with the rights and checks of that very moment | `approve` in `approvals.service.ts` checks the whole invoice once more |
 | An invoice is posted once | The ERP's own guard, our reference on the draft, and one running attempt for each invoice in the database |
-| The audit trail cannot be changed | Each entry is sealed with the one before it by the database. The program's login cannot change it, and once a day the newest entry is signed with a key that the database does not have |
+| The program cannot change the audit trail, and a change by somebody else is noticed | Each entry is sealed with the one before it by the database. The program's login cannot change it, and once a day the newest entry is signed with a key that the database does not have. Whoever holds both the database and `MASTER_KEY` can write a new trail, so keep the key away from people who look after the database |
 | Being an administrator gives no right over invoices | The roles in `packages/shared/src/people.ts` |
 
 ## Safety
 
 - **Every address says who may call it**, or the server does not start. Permissions count for one company. `test/walls.test.ts` tries every address as every role, as a visitor, with a key, and from another website.
 - **Secrets** (bank accounts, tax IDs, passwords of connections, codes) are encrypted with AES-256-GCM, each bound to its row. They are never sent back to a browser.
-- **Files** are encrypted before they reach the folder or the bucket, each with a key of its own. The key lies sealed in the database, so a stolen disk or a bucket that was opened by mistake shows nothing.
+- **Files** are encrypted before they reach the folder or the bucket, each with a key of its own. The key lies sealed in the database, so a copy of the folder or a bucket that was opened by mistake shows nothing. Whoever takes the disk of the whole server has `MASTER_KEY` too, so that disk has to be encrypted by the system.
 - **Passwords** are kept with Argon2id, and wrong ones slow down further attempts. Codes from an app can be required. Before the most sensitive steps, people confirm again that it is them.
 - **Sessions** are random numbers in a cookie that scripts cannot read. The database holds only their fingerprint.
 - **Files from strangers** are judged by what is in them, can be scanned for viruses, and are opened in a thread with limits for time and memory. They are never shown as a page.
@@ -43,10 +43,11 @@ Every check looks at the whole invoice again after every change (`packages/share
 - **Addresses that administrators enter** may not point into the private network, unless the installation allows it.
 - **Two logins for the database**: the owner changes tables, the program only fills them.
 - **Errors** tell people what they can do. Everything else goes into the log, under a number.
+- **Little is kept.** Emails that were sent lose their text at once and go after 90 days, as do sender and subject of old mails. Days away and ended sessions go at night. Logs hold no email addresses and no values of the database. Colleagues do not see when somebody was last here. `apps/web/test/legal.test.ts` compares these times with what the page about privacy says.
 
 ## Reading without a cloud
 
-Pages are read on the server itself. A PDF has its text inside, and a scan goes through text recognition (Tesseract). Each value comes with a confidence. Below 80 percent a person compares it with the page, and the place is marked. What people correct is remembered for that supplier.
+Pages are read on the server itself, and no service of another company sees them for that. A PDF has its text inside, and a scan goes through text recognition (Tesseract). Each value comes with a confidence. Below 80 percent a person compares it with the page, and the place is marked. What people correct is remembered for that supplier.
 
 ## Limits
 

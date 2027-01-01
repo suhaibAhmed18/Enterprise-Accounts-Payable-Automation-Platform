@@ -1,6 +1,8 @@
 # Third-party software
 
-Made by `scripts/licenses.mjs`. The full text of each licence is in the package itself, inside the containers.
+Made by `scripts/licenses.mjs`, on win32. The full texts are in [third-party-licenses.txt](third-party-licenses.txt), and a copy is in the container of the website.
+
+Packages for one operating system, such as those that end in `win32-x64`, are replaced by the ones for Linux when the product is built on a server. There, `@img/sharp` brings the library libvips (LGPL-3.0-or-later) as a package of its own. `pdfjs-dist` also brings four Liberation fonts under the GPL, which the container of the API leaves out.
 
 Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Caddy (Apache-2.0), Node.js (MIT) and Debian, each as its own unchanged program. The virus scanner ClamAV (GPL-2.0) is optional and a separate program too.
 
