@@ -36,6 +36,8 @@ describe('mailboxes', () => {
     // Whoever points it at another server must know the password, or that server would be told it.
     const { secret: _, ...rest } = body();
     expect((await admin.send('PUT', `mailboxes/${id}`, { ...rest, host: 'localhost' })).body.error.fields).toHaveProperty('secret');
+    // With this way to sign in, the password of the mailbox would go to Microsoft, into a directory that somebody chose.
+    expect((await admin.send('PUT', `mailboxes/${id}`, { ...rest, signIn: 'microsoft', tenantId: 'somewhere-else', clientId: 'x' })).body.error.fields).toHaveProperty('secret');
   });
   it('makes an invoice of every attachment that can be one, once', async () => {
     const logo = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(3000)]);

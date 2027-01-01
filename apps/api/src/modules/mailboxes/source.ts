@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { keepable } from '../../core/files.js';
+import { oneLine } from '../../core/files.js';
 import { Problem } from '../../core/problem.js';
 import { Reach } from '../../core/reach.js';
 
@@ -26,7 +26,7 @@ export interface Mail {
   problem?: string;
 }
 const MAX_MESSAGE = 60 * 1024 * 1024;
-const text = (t: string | null | undefined) => (t === null || t === undefined ? null : keepable(t));
+const text = (t: string | null | undefined) => (t === null || t === undefined ? null : oneLine(t));
 async function whole(content: AsyncIterable<Buffer>): Promise<Buffer> {
   const parts: Buffer[] = [];
   for await (const p of content) parts.push(p);

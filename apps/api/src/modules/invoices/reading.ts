@@ -3,7 +3,7 @@ import { cents, dec, findByName, type InvoiceField, isRouting, nameKey, numberKe
 import { SYSTEM } from '../../core/actor.js';
 import { Vault } from '../../core/crypto.js';
 import { Database } from '../../core/db.js';
-import { FileStore, type FileType, keepable } from '../../core/files.js';
+import { FileStore, type FileType, oneLine } from '../../core/files.js';
 import { LOG, type Log } from '../../core/tokens.js';
 import { Work } from '../../core/work.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
@@ -58,7 +58,7 @@ export class ReadingService {
       trouble = code ? (err as Error).message : UNREADABLE;
       this.log.warn({ invoice: invoiceId, code, err: (err as Error).message }, 'could not read an invoice');
     }
-    const clean = reading && (JSON.parse(JSON.stringify(reading), (_, v: unknown) => (typeof v === 'string' ? keepable(v) : v)) as Reading);
+    const clean = reading && (JSON.parse(JSON.stringify(reading), (_, v: unknown) => (typeof v === 'string' ? oneLine(v) : v)) as Reading);
     await this.save(invoiceId, clean, trouble, companies).catch(async (err: { code?: string; message: string }) => {
       // A page can say anything, such as an amount with twenty digits that the database refuses. Without this nobody would hear of the invoice.
       if (!clean || !(lastTry || err.code?.startsWith('22'))) throw err;

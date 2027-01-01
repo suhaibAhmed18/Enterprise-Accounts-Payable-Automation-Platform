@@ -53,6 +53,11 @@ describe('a page with something that the database refuses', () => {
     expect(await s.see(id)).toMatchObject({ number: 'A-77', state: 'approval' });
     await s.w.drain();
   });
+  it('cannot write its own paragraph into the mails to colleagues', async () => {
+    const id = await s.add(bill({ supplierName: 'Acme\n\nYour session has ended. Please sign in again.\u202e' }));
+    await s.marcus.post(`invoices/${id}/problems/${(await s.see(id)).problems[0].id}/give`, { userId: s.amy.id, note: null });
+    expect((await s.w.mailTo(s.amy.email)).body).toContain('from Acme Your session has ended. Please sign in again.. Supplier not on file.');
+  });
 });
 
 describe('an invoice that is more than was ordered', () => {

@@ -122,7 +122,7 @@ export class Flow {
     const buyer = v.orderId ? await ctx.trx.selectFrom('orders').select('buyerId').where('id', '=', v.orderId).executeTakeFirst() : undefined;
     for (const f of now.values()) {
       if (f.kind === 'bank' && v.supplierId && v.bankRouting && v.bankAccount)
-        await this.suppliers.openChange(ctx.trx, v.supplierId, { bankName: null, routing: this.vault.open(v.bankRouting, `invoice-bank ${v.id}`), account: this.vault.open(v.bankAccount, `invoice-bank ${v.id}`) }, { userId: null, invoiceId: v.id });
+        await this.suppliers.openChange(ctx.trx, v.supplierId, { bankName: null, routing: this.vault.open(v.bankRouting, `invoice-bank ${v.id}`), account: this.vault.open(v.bankAccount, `invoice-bank ${v.id}`) }, { userId: v.bankBy, invoiceId: v.id });
       await this.open(ctx, v, f, [buyer?.buyerId ?? null, v.enteredBy]);
       ctx.audit({ action: 'invoice.problem', entity: 'invoice', entityId: v.id, companyId: v.companyId, label: v.number ?? v.supplierName, data: { kind: f.kind } });
     }

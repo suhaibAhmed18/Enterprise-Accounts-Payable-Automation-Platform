@@ -163,7 +163,7 @@ export class InvoicesService {
       k.selectFrom('invoiceHands').select('userId').where('invoiceId', '=', id).execute(),
     ]);
     const bankChange = v.bankMac && v.supplierId ? await k.selectFrom('bankChanges as b').leftJoin('users as u', 'u.id', 'b.calledBy').select(['b.id', 'b.state', 'b.last4', 'b.calledBy as calledById', 'u.name as calledBy', 'b.calledAt', 'b.calledNumber', 'b.calledPerson', 'b.enteredBy as enteredById']).where('b.supplierId', '=', v.supplierId).where('b.mac', '=', v.bankMac).orderBy('b.openedAt', 'desc').executeTakeFirst() : undefined;
-    const { bankRouting: _, bankAccount: __, bankMac: ___, reading, numberKey: ____, ...rest } = v;
+    const { bankRouting: _, bankAccount: __, bankMac: ___, bankBy: _____, reading, numberKey: ____, ...rest } = v;
     const name = { supplierName: v.supplier ?? v.supplierName, currency: v.currency, companyId: v.companyId, erpKind: v.erpKind };
     const task = approval?.state === 'open' ? approval.steps.find((s) => s.state === 'open')?.tasks.find((t) => t.state === 'open' && t.userId === who.id) : undefined;
     return {
@@ -222,10 +222,11 @@ export class InvoicesService {
       const bankValues = bank === undefined ? {} : bank === null ? { bankRouting: null, bankAccount: null, bankMac: null, bankLast4: null } : { bankRouting: this.vault.seal(bank.routing, `invoice-bank ${id}`), bankAccount: this.vault.seal(bank.account, `invoice-bank ${id}`), bankMac: this.suppliers.bankMac(bank), bankLast4: bank.account.slice(-4) };
       const diff = changes(v as Record<string, unknown>, { ...fields, companyId, invoiceDate: date, ...(bank !== undefined ? { bankLast4: bank?.account.slice(-4) ?? null } : {}) });
       // Another account can end with the same four digits.
-      if (bank !== undefined && (v.bankMac?.toString('hex') ?? null) !== (bankValues.bankMac?.toString('hex') ?? null)) diff.bankLast4 ??= [v.bankLast4, bank?.account.slice(-4) ?? null];
+      const otherBank = bank !== undefined && (v.bankMac?.toString('hex') ?? null) !== (bankValues.bankMac?.toString('hex') ?? null);
+      if (otherBank) diff.bankLast4 ??= [v.bankLast4, bank?.account.slice(-4) ?? null];
       const before = await ctx.trx.selectFrom('invoiceLines').selectAll().where('invoiceId', '=', id).orderBy('lineNo').execute();
       const lineDiff = await this.saveLines(ctx, id, companyId, before, lines);
-      await ctx.trx.updateTable('invoices').set({ ...values, ...bankValues }).where('id', '=', id).execute();
+      await ctx.trx.updateTable('invoices').set({ ...values, ...bankValues, ...(otherBank ? { bankBy: bank ? who.person : null } : {}) }).where('id', '=', id).execute();
       // Comparing and confirming without a change is not a hand in the numbers.
       if (Object.keys(diff).length || lineDiff) await this.touched(ctx.trx, id, who.person);
       if (Object.keys(diff).length || lineDiff || (confirmed && v.unsure.length)) ctx.audit({ action: confirmed && v.unsure.length ? 'invoice.confirmed' : 'invoice.changed', entity: 'invoice', entityId: id, companyId, label: body.number ?? v.number, data: { ...diff, ...(lineDiff ? { lines: lineDiff } : {}), ...(confirmed && v.unsure.length ? { compared: v.unsure } : {}) } });
