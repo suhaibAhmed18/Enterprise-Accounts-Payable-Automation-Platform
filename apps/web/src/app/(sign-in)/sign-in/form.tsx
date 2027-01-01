@@ -90,6 +90,7 @@ export function SignInForm({ ways }: { ways: Ways }) {
           I forgot my password
         </Link>
       )}
+      <p className={s.small}>A cookie keeps you signed in on this device, for up to seven days.</p>
     </>
   );
 }

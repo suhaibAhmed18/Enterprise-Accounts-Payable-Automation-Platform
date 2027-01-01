@@ -50,7 +50,7 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
     case 'order_missing': add(edit, 'Choose the order', () => setOpen('order')); add(p.canAccept, 'No order needed', () => setOpen('accept')); add(p.canWork, 'Ask the supplier', () => setOpen('ask')); break;
     case 'order_unknown': add(edit, 'Choose the order', () => setOpen('order')); add(p.canWork, 'Ask the supplier', () => setOpen('ask')); break;
     case 'duplicate': add(v.can.reject, 'Reject as a duplicate', () => setOpen('reject')); add(p.canAccept, 'Keep both', () => setOpen('accept')); break;
-    case 'bank': add(change?.state === 'open' && p.canWork, 'Record the call', () => setOpen('called')); break;
+    case 'bank': add(change?.state === 'open' && p.canWork, 'Write down the call', () => setOpen('called')); break;
     case 'approver': add(v.can.pass, 'Choose who decides', () => setOpen('pass')); break;
     case 'export': add(v.can.post, 'Send again', () => setOpen('send')); break;
     case 'supplier_blocked': add(v.can.reject, 'Reject invoice', () => setOpen('reject')); break;

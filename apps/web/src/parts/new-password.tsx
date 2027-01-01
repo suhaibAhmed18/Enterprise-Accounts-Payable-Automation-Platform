@@ -60,6 +60,11 @@ export function NewPassword() {
         {/* Password managers look for the name that belongs to the password. */}
         <p className="hidden-text">{who.email}</p>
         <NewPasswordField value={password} onChange={setPassword} about={who} error={problem?.fields.password} />
+        {who.purpose === 'invite' && (
+          <p className={s.small}>
+            What you decide here is kept with your name. Before you start, read the <Link href="/terms" target="_blank">terms of use</Link> and <Link href="/privacy" target="_blank">what is kept about you</Link>. Both open in a new tab.
+          </p>
+        )}
         <Button look="main" type="submit" busy={busy}>
           {who.purpose === 'invite' ? 'Save and start' : 'Save password'}
         </Button>

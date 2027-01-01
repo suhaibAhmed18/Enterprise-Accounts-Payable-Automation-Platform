@@ -52,8 +52,8 @@ export function PersonForm({ person, onClose }: { person?: Person; onClose: () =
     >
       <form id="person" noValidate onSubmit={submit} className="stack">
         <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" />
-        <TextField label="Email address" value={email} onChange={setEmail} error={fields.email} inputMode="email" autoComplete="off" hint={person ? undefined : 'The invitation goes there. They choose their own password.'} />
-        <TextField label="Title" optional value={title} onChange={setTitle} error={fields.title} />
+        <TextField label="Email address" value={email} onChange={setEmail} error={fields.email} inputMode="email" autoComplete="off" hint={person ? undefined : 'The invitation goes there. They choose their own password, and read which details about them are kept.'} />
+        <TextField label="Title" optional value={title} onChange={setTitle} error={fields.title} hint="Colleagues see the name, address, title, roles and limit, for example when they choose who decides." />
         <div className={s.grants}>
           {grants.map((g, i) => (
             <div key={`${i} ${grants.length}`} className={s.grant}>

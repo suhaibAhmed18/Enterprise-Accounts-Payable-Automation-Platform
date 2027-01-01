@@ -10,12 +10,12 @@ export function CallForm({ name, phone, change, onClose }: { name: string; phone
   const [number, setNumber] = useState(phone ?? '');
   const [person, setPerson] = useState('');
   const [note, setNote] = useState('');
-  const { save, busy, fields } = useSave(() => api.post(`suppliers/bank-changes/${change.id}/called`, { number, person, note }), { done: 'Call recorded. Now a second person confirms it', then: onClose, refresh: ['suppliers', 'supplier', 'invoice', 'invoices', 'stuck'] });
+  const { save, busy, fields } = useSave(() => api.post(`suppliers/bank-changes/${change.id}/called`, { number, person, note }), { done: 'Call written down. Now a second person confirms it', then: onClose, refresh: ['suppliers', 'supplier', 'invoice', 'invoices', 'stuck'] });
   return (
-    <FormDialog title={`What did ${name} say?`} tone="coral" main="Record the call" busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
-      <p><b>Only record this if they confirmed the account ending {change.last4}.</b> If they did not, refuse it.</p>
+    <FormDialog title={`What did ${name} say?`} tone="coral" main="Save what they said" busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
+      <p><b>Only save this if they confirmed the account ending {change.last4}.</b> If they did not, refuse it.</p>
       <TextField label="Number you called" value={number} onChange={setNumber} error={fields.number} inputMode="tel" hint="From your records or the website of the supplier. Never from the invoice or an email about the change." />
-      <TextField label="Who you spoke to" value={person} onChange={setPerson} error={fields.person} placeholder="Jean Miller, accounting" />
+      <TextField label="Who you spoke to" value={person} onChange={setPerson} error={fields.person} placeholder="Jean Miller, accounting" hint="Kept with the number, your name and the time, as proof of this call. The call itself is not recorded." />
       <TextArea label="Note" optional value={note} onChange={setNote} />
     </FormDialog>
   );

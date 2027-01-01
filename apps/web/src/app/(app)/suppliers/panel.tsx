@@ -100,7 +100,7 @@ function Waiting({ supplier: s, change: b, onCall }: { supplier: Supplier; chang
       </p>
       <div className="row">
         {second && <Confirm tone="coral" trigger={<Button look="main" busy={confirm.busy}>Confirm the new account</Button>} title={`Confirm the account ending ${b.last4}?`} confirm="Confirm the new account" onConfirm={() => void confirm.save()}><p>From now on, invoices of {s.name} with this account pass. You are the second person, so your name stands behind it.</p></Confirm>}
-        {can('suppliers.edit') && <Button look={second ? 'plain' : 'main'} onClick={onCall}>{b.state === 'called' ? 'Record another call' : 'Record the call'}</Button>}
+        {can('suppliers.edit') && <Button look={second ? 'plain' : 'main'} onClick={onCall}>{b.state === 'called' ? 'Write down another call' : 'Write down the call'}</Button>}
         {can('suppliers.edit') && <Confirm tone="coral" danger trigger={<Button busy={refuse.busy}>Refuse it</Button>} title="Refuse the new account?" confirm="Refuse the new account" cancel="Keep checking" onConfirm={() => void refuse.save()}><p>{s.name} keeps the account on file. Invoices that name the new one stay on hold.</p></Confirm>}
       </div>
     </div>

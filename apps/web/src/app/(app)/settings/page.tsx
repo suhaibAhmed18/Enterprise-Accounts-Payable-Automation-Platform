@@ -1,5 +1,6 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
@@ -18,6 +19,7 @@ interface Settings {
   timeZone: string;
   codesRequired: boolean;
   passwordSignIn: boolean;
+  privacyContact: string | null;
 }
 
 export default function SettingsPage() {
@@ -41,6 +43,7 @@ export default function SettingsPage() {
             items={[
               ['Name', settings.data.name],
               ['Time zone', sayZone(settings.data.timeZone)],
+              ['Address for privacy questions', settings.data.privacyContact],
               ['Codes at sign-in', settings.data.codesRequired ? 'Required for everybody' : 'Everybody decides for themselves'],
               ['Sign-in with a password', settings.data.passwordSignIn ? 'Allowed' : 'Only for administrators'],
             ]}
@@ -57,12 +60,13 @@ function SettingsForm({ now }: { now: Settings }) {
   const router = useRouter();
   const [name, setName] = useState(now.name);
   const [timeZone, setTimeZone] = useState<string | null>(now.timeZone);
+  const [privacyContact, setPrivacyContact] = useState(now.privacyContact ?? '');
   const [codesRequired, setCodesRequired] = useState(now.codesRequired);
   const [passwordSignIn, setPasswordSignIn] = useState(now.passwordSignIn);
   const [warning, setWarning] = useState(false);
   const zones = useMemo(() => timeZones(now.timeZone), [now.timeZone]);
   // Codes that become required can send this very person to the page where they are set up, so the session is asked again.
-  const { save, busy, fields } = useSave(() => api.put('settings', { name, timeZone: timeZone ?? '', codesRequired, passwordSignIn, version: now.version }), { done: 'Settings saved', refresh: ['settings'], then: () => router.refresh() });
+  const { save, busy, fields } = useSave(() => api.put('settings', { name, timeZone: timeZone ?? '', codesRequired, passwordSignIn, privacyContact, version: now.version }), { done: 'Settings saved', refresh: ['settings'], then: () => router.refresh() });
 
   const newCodes = codesRequired && !now.codesRequired;
   const noPasswords = !passwordSignIn && now.passwordSignIn;
@@ -79,6 +83,7 @@ function SettingsForm({ now }: { now: Settings }) {
           <div className="stack">
             <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" hint="The name of your group. New people see it in their invitation." />
             <SearchSelect label="Time zone" value={timeZone} onChange={setTimeZone} error={fields.timeZone} options={zones} placeholder="Type a city" nothing="No time zone with this city. Try a larger one nearby." hint="Decides when a day begins and ends, for example in the audit trail." />
+            <TextField label="Address for privacy questions" optional value={privacyContact} onChange={setPrivacyContact} error={fields.privacyContact} inputMode="email" autoComplete="off" hint={<>Everybody who is signed in sees it on <Link href="/privacy">the page about privacy</Link>. Visitors do not.</>} />
           </div>
         </section>
         <section className={s.block} aria-labelledby="signing-in">

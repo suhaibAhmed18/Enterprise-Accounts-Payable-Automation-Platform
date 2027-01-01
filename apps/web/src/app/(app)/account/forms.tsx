@@ -51,7 +51,7 @@ export function AbsenceForm({ person, onClose }: { person: Person; onClose: () =
           error={fields.standInId}
           options={withChosen(colleagues.data, person.absence?.standInId, person.absence?.standInName).filter((o) => o.value !== person.id)}
           nothing={colleagues.isPending ? 'Loading people' : 'Nobody with this name works here.'}
-          hint="They decide what would come to you. Without anybody, it waits until you are back."
+          hint="They decide what would come to you. Without anybody, it waits until you are back. Colleagues see the days, not a reason."
         />
       </form>
     </Dialog>

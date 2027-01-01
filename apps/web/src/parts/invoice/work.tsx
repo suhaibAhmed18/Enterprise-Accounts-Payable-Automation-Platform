@@ -98,10 +98,10 @@ function Talk({ v }: { v: Invoice }) {
   return (
     <Scroll label="Comments" height="100%">
       <div className={s.details}>
-        {v.comments.length === 0 && <p>Nobody has written anything yet. Comments stay inside your organization, the supplier never sees them.</p>}
+        {v.comments.length === 0 && <p>Nobody has written anything yet.</p>}
         <ol className={s.talk}>{v.comments.map((c) => <li key={c.id}><p><b>{c.by ?? 'Somebody who left'}</b> <span>{sayTime(c.createdAt)}</span></p><p>{c.text}</p></li>)}</ol>
         <form className="stack" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void save(); }}>
-          <TextArea label="Your comment" value={text} onChange={setText} error={fields.text} />
+          <TextArea label="Your comment" value={text} onChange={setText} error={fields.text} hint="Everybody who may see this invoice can read it. Apex AP does not send it to the supplier. It cannot be changed or deleted later." />
           <div><Button type="submit" busy={busy}>Add comment</Button></div>
         </form>
       </div>

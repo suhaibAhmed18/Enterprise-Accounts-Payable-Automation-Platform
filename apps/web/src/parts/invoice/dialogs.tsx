@@ -50,7 +50,7 @@ export function Approve({ v, onClose }: Base) {
   const inside = (
     <>
       <p>{v.supplierName}, invoice {v.number}, for {v.companyName}.</p>
-      <TextArea label="Comment" optional value={comment} onChange={setComment} />
+      <TextArea label="Comment" optional value={comment} onChange={setComment} hint="Everybody who may see this invoice can read it." />
     </>
   );
   if (finger)

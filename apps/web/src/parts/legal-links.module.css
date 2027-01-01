@@ -1,0 +1,18 @@
+.links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+/* Tall enough for a thumb. */
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  text-underline-offset: 4px;
+}
+
+.links a:hover {
+  color: var(--cobalt);
+}

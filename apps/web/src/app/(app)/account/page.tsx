@@ -11,6 +11,7 @@ import { LOOKS, setLook, useLook } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useTime } from '@/lib/time';
 import { CodesSetup } from '@/parts/codes-setup';
+import { LegalLinks } from '@/parts/legal-links';
 import { Facts, Failed, Flag, Loading, Page, Section } from '@/parts/page';
 import { Button, Confirm, Segments } from '@/ui';
 import s from './account.module.css';
@@ -31,7 +32,7 @@ export default function Account() {
   const person = useQuery({ queryKey: ['people', 'one', me.id], queryFn: () => api.get<Person>(`people/${me.id}`) });
   const nameOf = (companyId: string | null) => (companyId === null ? 'all companies' : (me.companies.find((c) => c.id === companyId)?.name ?? 'a company that is switched off'));
   return (
-    <Page title="Your account" intro="What Apex AP knows about you, how you sign in, and who stands in for you.">
+    <Page title="Your account" intro="Who you are here, how you sign in, and who stands in for you.">
       <div className={s.you}>
         <Facts
           items={[
@@ -57,7 +58,8 @@ export default function Account() {
             ],
           ]}
         />
-        <p>Is something not right? An administrator can change it.</p>
+        <p>Is something not right? An administrator can change it.{me.privacyContact && <> For questions about your data, write to <a href={`mailto:${me.privacyContact}`}>{me.privacyContact}</a>.</>}</p>
+        <LegalLinks />
       </div>
       <div className={s.columns}>
         <Section title="Colors"><Look /></Section>
@@ -202,5 +204,10 @@ function DeviceRow({ device: d }: { device: Device }) {
 /** Kept in this browser only. */
 function Look() {
   const look = useLook();
-  return <Segments label="Colors" value={look} onChange={(v) => setLook(v as keyof typeof LOOKS)} options={Object.entries(LOOKS).map(([value, label]) => ({ value, label }))} />;
+  return (
+    <div className={s.part}>
+      <Segments label="Colors" value={look} onChange={(v) => setLook(v as keyof typeof LOOKS)} options={Object.entries(LOOKS).map(([value, label]) => ({ value, label }))} />
+      <p>A cookie remembers your choice on this device for a year.</p>
+    </div>
+  );
 }
