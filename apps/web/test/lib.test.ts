@@ -1,4 +1,4 @@
-import { startOf } from '@/lib/start';
+import { startOf, tabsFor } from '@/lib/start';
 import { describe, expect, it } from 'vitest';
 import { readDay, sayDay, showDay, toDate, toDay } from '@/lib/dates';
 import { refuseFile, showSize } from '@/lib/files';
@@ -52,4 +52,10 @@ it('goes only to pages of ours after signing in', () => {
   const at = (next: string) => new URL(safeNext(next), 'https://ap.northfield.test').origin;
   for (const next of ['/\t/evil.test', '/\n/evil.test', '//evil.test', '/\\evil.test', 'https://evil.test', '/\u0009\\evil.test', '/ /evil.test']) expect(at(next), JSON.stringify(next)).toBe('https://ap.northfield.test');
   expect(safeNext('/invoices?search=rack%20%26%20co&page=2')).toBe('/invoices?search=rack%20%26%20co&page=2');
+});
+
+it('puts three places at the thumb that the person may open', () => {
+  expect(tabsFor(['lead'])).toEqual(['/exceptions', '/approvals', '/invoices']);
+  expect(tabsFor(['approver'])[0]).toBe('/approvals');
+  expect(tabsFor(['admin'])).toEqual(['/companies', '/people', '/connections']);
 });

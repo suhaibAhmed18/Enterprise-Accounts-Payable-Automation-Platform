@@ -1,0 +1,47 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.find {
+  flex: 1 1 280px;
+  max-width: 460px;
+}
+
+.rest {
+  display: contents;
+}
+
+.rest > * {
+  flex: 1 1 190px;
+  max-width: 330px;
+}
+
+.more {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .filters {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .find {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .rest {
+    display: none;
+  }
+
+  .more {
+    display: block;
+    flex: none;
+  }
+}

@@ -26,25 +26,26 @@
   outline-offset: -3px;
 }
 
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px 10px 20px;
-}
-
+/* The name of the product. On a phone it scrolls away, because the room belongs to the work. */
 .home {
-  padding: 6px 0;
+  display: block;
+  padding: calc(13px + env(safe-area-inset-top)) 20px 13px;
   text-decoration: none;
 }
 
-.menu {
+.rail > .menu {
   display: none;
-  padding: 4px 8px 16px;
 }
 
-.open {
-  display: block;
+.menu {
+  padding: 4px 8px 16px;
+  background: var(--cobalt);
+  color: var(--white);
+}
+
+.menu :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -3px;
 }
 
 .menu h2 {
@@ -56,9 +57,12 @@
 
 .menu a,
 .me button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  padding: 10px 12px;
+  min-height: 43px;
+  padding: 9px 12px;
   font-weight: 500;
   text-decoration: none;
 }
@@ -74,6 +78,23 @@
   font-weight: 700;
 }
 
+/* How much waits for this person. */
+.count {
+  min-width: 24px;
+  padding: 1px 6px;
+  background: var(--white);
+  color: var(--cobalt);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.menu a[aria-current] .count {
+  background: var(--cobalt);
+  color: var(--white);
+}
+
 .me {
   margin-top: 22px;
   padding-top: 8px;
@@ -85,10 +106,106 @@
   outline: none;
 }
 
+.offline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 20px;
+  background: var(--sun);
+  font-weight: 500;
+}
+
+.offline svg {
+  flex: none;
+}
+
+/* ------------------------------------------------ at the thumb */
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding: 0 4px env(safe-area-inset-bottom);
+  background: var(--cobalt);
+  color: var(--white);
+}
+
+.tabs > * {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 62px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.tabs > * > span {
+  position: relative;
+  display: block;
+  height: 24px;
+}
+
+.tabs .count {
+  position: absolute;
+  left: 19px;
+  top: -6px;
+  min-width: 20px;
+  padding: 0 4px;
+  font-size: 13px;
+  box-shadow: 0 0 0 2px var(--cobalt);
+}
+
+.tabs [aria-current] {
+  background: var(--white);
+  color: var(--cobalt);
+  font-weight: 700;
+}
+
+.tabs [aria-current] .count {
+  background: var(--cobalt);
+  color: var(--white);
+  box-shadow: 0 0 0 2px var(--white);
+}
+
+.tabs :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -4px;
+}
+
+.tabs [aria-current]:focus-visible {
+  outline-color: var(--cobalt);
+}
+
+@media (max-width: 999px) {
+  .main {
+    padding-bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+
+  /* Somebody works on one invoice: the whole screen is for it, and its decision stands where the tabs were. */
+  .app:has([data-open='true']) > .tabs,
+  .app:has([data-open='true']) > .rail {
+    display: none;
+  }
+
+  .app:has([data-open='true']) > .main {
+    padding-bottom: 0;
+  }
+}
+
 @media (min-width: 1000px) {
   .app {
     display: grid;
     grid-template-columns: 178px minmax(0, 1fr);
+  }
+
+  .tabs {
+    display: none;
   }
 
   .rail {
@@ -100,15 +217,11 @@
     overflow-y: auto;
   }
 
-  .bar {
-    padding: 20px 14px 14px 20px;
+  .home {
+    padding: 26px 14px 20px 20px;
   }
 
-  .toggle {
-    display: none;
-  }
-
-  .menu {
+  .rail > .menu {
     display: flex;
     flex: 1;
     flex-direction: column;

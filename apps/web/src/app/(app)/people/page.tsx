@@ -5,12 +5,12 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
 import { Empty, Failed, Flag, Loading, Page } from '@/parts/page';
 import { Button, SearchField, Segments } from '@/ui';
 import { PersonForm } from './form';
 import { PersonPanel } from './panel';
-import s from './people.module.css';
 
 export interface Person {
   id: string;
@@ -50,16 +50,15 @@ export default function People() {
         </Button>
       }
     >
-      <div className={s.filters}>
-        <SearchField label="Find a person" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Name or email address" />
+      <Filters set={active === 'true' ? 0 : 1} find={<SearchField label="Find a person" value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Name or email address" />}>
         <Segments label="Show" value={active} onChange={(v) => { setActive(v); setPage(1); }} options={[{ value: 'true', label: 'Working here' }, { value: 'false', label: 'Switched off' }]} />
-      </div>
+      </Filters>
       {list.isError ? (
         <Failed error={list.error} again={() => void list.refetch()} />
       ) : !list.data ? (
-        <Loading what="people" />
+        <Loading what="people" rows={9} />
       ) : list.data.rows.length === 0 ? (
-        <Empty title={search ? 'Nobody with this name' : 'Nobody here'}>{search ? 'Check the spelling, or look among the people who are switched off.' : 'People who leave are switched off, not deleted, because old approvals point to them.'}</Empty>
+        <Empty scene="search" title={search ? 'Nobody with this name' : 'Nobody here'}>{search ? 'Check the spelling, or look among the people who are switched off.' : 'People who leave are switched off, not deleted, because old approvals point to them.'}</Empty>
       ) : (
         <Ledger
           label="People"

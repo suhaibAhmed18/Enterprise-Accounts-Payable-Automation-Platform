@@ -7,7 +7,7 @@ import { ApiError, api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
 import { useTime } from '@/lib/time';
-import { Failed, Loading } from '@/parts/page';
+import { Failed } from '@/parts/page';
 import { Button, Scroll, Tabs, TextArea, Viewer } from '@/ui';
 import { Edit } from './edit';
 import s from './invoice.module.css';
@@ -30,7 +30,7 @@ export function InvoiceWork({ id, inside }: { id: string; /** Opened inside a ro
   const [tab, setTab] = useState('page');
   const v = invoice.data;
   if (invoice.isError) return <div className={s.alone}><Failed error={invoice.error} again={invoice.error instanceof ApiError && invoice.error.status === 404 ? undefined : () => void invoice.refetch()} /></div>;
-  if (!v) return <div className={s.alone}><Loading what="the invoice" /></div>;
+  if (!v) return <div className={`${s.work} ${inside ? s.inside : ''}`} role="status"><span className="hidden-text">Loading the invoice</span><div className={s.ghostPage}><i /></div><div className={s.ghostPanel}><i /><i /><i /></div></div>;
   const top = v.problems[0];
   const field = editing ? look : (top?.field ?? null);
   const name = `${v.supplierName ?? 'Invoice'} ${v.number ?? v.fileName ?? ''}`.trim();

@@ -476,3 +476,89 @@
 .blocked button:hover {
   background: none;
 }
+
+/* The check of a message draws itself. */
+.toast:not([data-type='error']) .toastMark path {
+  stroke-dasharray: 26;
+  animation: draw 0.3s 0.12s ease-out both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+}
+
+.menuSheet {
+  background: var(--cobalt);
+  color: var(--white);
+}
+
+.menuSheet .dialogHead {
+  background: var(--cobalt);
+}
+
+.menuSheet :focus-visible {
+  outline-color: var(--white);
+  outline-offset: -3px;
+}
+
+@media (max-width: 720px) {
+  .viewport {
+    place-items: end stretch;
+    padding: 40px 0 var(--keyboard, 0px);
+  }
+
+  .dialog {
+    width: 100%;
+    transition: opacity 0.12s, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dialog[data-starting-style],
+  .dialog[data-ending-style] {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+
+  .dialogHead {
+    padding: 18px 10px 15px 20px;
+  }
+
+  .dialogHead h2 {
+    font-size: 25px;
+  }
+
+  .dialogBody {
+    padding: 20px 20px 22px;
+  }
+
+  .dialogActions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    background: var(--white);
+    border-top: 3px solid var(--ink);
+  }
+
+  .dialogActions > button {
+    flex: 1 1 auto;
+    min-height: 52px;
+  }
+
+  .dialogActions > button:first-child {
+    flex-grow: 3;
+  }
+
+  /* Above the navigation or the decision, never on it. */
+  .toasts {
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+  }
+
+  .toast[data-starting-style],
+  .toast[data-ending-style] {
+    transform: translateY(18px);
+  }
+}

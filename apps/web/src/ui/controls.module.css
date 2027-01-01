@@ -61,6 +61,18 @@
   transform: translateY(1px);
 }
 
+@media (pointer: coarse) {
+  /* A finger covers what it presses, so the whole block answers. */
+  .button {
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s, scale 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .button:active {
+    scale: 0.97;
+    transform: none;
+  }
+}
+
 .button:disabled,
 .button[data-disabled]:not([aria-busy='true']) {
   background: #e6e9f3;

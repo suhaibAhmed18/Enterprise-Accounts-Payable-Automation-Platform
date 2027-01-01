@@ -2,10 +2,10 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useSession } from '@/lib/session';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
 import { Empty, Failed, Flag, Loading, Page } from '@/parts/page';
 import { Button, SearchField, Segments } from '@/ui';
-import s from './companies.module.css';
 import { CompanyForm } from './forms';
 import { place, showRate, useOrg } from './org';
 import { CompanyPanel } from './panel';
@@ -34,19 +34,18 @@ export default function Companies() {
       {org.isError ? (
         <Failed error={org.error} again={() => void org.refetch()} />
       ) : !org.data ? (
-        <Loading what="companies" />
+        <Loading what="companies" rows={9} />
       ) : all.length === 0 ? (
         <Empty title="No companies yet" action={mayAdd && add}>
           {mayAdd ? 'Start with the company that gets the most invoices. Everything else, such as people, rules and suppliers, belongs to a company.' : 'An administrator of all companies can add the first one.'}
         </Empty>
       ) : (
         <>
-          <div className={s.filters}>
-            <SearchField label="Find a company" value={search} onChange={setSearch} placeholder="Name, code or city" />
+          <Filters set={active === 'true' ? 0 : 1} find={<SearchField label="Find a company" value={search} onChange={setSearch} placeholder="Name, code or city" />}>
             <Segments label="Show" value={active} onChange={setActive} options={[{ value: 'true', label: 'In use' }, { value: 'false', label: 'Switched off' }]} />
-          </div>
+      </Filters>
           {rows.length === 0 ? (
-            <Empty title={wanted ? 'No company fits' : active === 'true' ? 'No company is in use' : 'No company is switched off'}>
+            <Empty scene="search" title={wanted ? 'No company fits' : active === 'true' ? 'No company is in use' : 'No company is switched off'}>
               {wanted ? 'Check the spelling, or look among the companies that are switched off.' : 'Companies are switched off, not deleted, because old invoices point to them.'}
             </Empty>
           ) : (

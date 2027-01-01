@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/api';
 import { Button } from '@/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Art, type Scene } from './art';
 import s from './page.module.css';
 
 interface PageProps {
@@ -65,18 +66,23 @@ export function Facts({ items }: { items: [label: string, value: ReactNode][] })
 }
 
 /** Nothing here yet, and the first step. */
-export const Empty = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
+export const Empty = ({ title, children, action, scene = 'nothing' }: { title: string; children?: ReactNode; action?: ReactNode; scene?: Scene }) => (
   <div className={s.empty}>
+    <Art scene={scene} />
     <h2>{title}</h2>
     {children && <p>{children}</p>}
     {action}
   </div>
 );
 
-export const Loading = ({ what }: { what: string }) => (
-  <p className={s.loading} role="status">
-    Loading {what}
-  </p>
+/** Shows the shape of what is coming, so that nothing jumps when it arrives. */
+export const Loading = ({ what, rows = 3 }: { what: string; rows?: number }) => (
+  <div className={s.loading} role="status">
+    <span className="hidden-text">Loading {what}</span>
+    {Array.from({ length: rows }, (_, i) => (
+      <i key={i} />
+    ))}
+  </div>
 );
 
 export function Failed({ error, again }: { error: unknown; again?: () => void }) {

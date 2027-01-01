@@ -266,6 +266,10 @@
   .spare {
     display: none;
   }
+
+  .tool {
+    width: 44px;
+  }
 }
 
 .desk {

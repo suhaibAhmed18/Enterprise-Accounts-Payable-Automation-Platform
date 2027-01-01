@@ -6,8 +6,9 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import { Providers } from './providers';
 
-export const metadata: Metadata = { title: { default: 'Apex AP', template: '%s, Apex AP' }, robots: { index: false, follow: false } };
-export const viewport: Viewport = { themeColor: '#1c36c9' };
+export const metadata: Metadata = { title: { default: 'Apex AP', template: '%s, Apex AP' }, robots: { index: false, follow: false }, appleWebApp: { capable: true, title: 'Apex AP', statusBarStyle: 'black-translucent' }, icons: { apple: '/icons/180.png' } };
+/** The keyboard makes the page smaller instead of covering its buttons. */
+export const viewport: Viewport = { themeColor: '#1c36c9', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;

@@ -1,25 +1,35 @@
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 14px;
-  align-items: end;
-  margin-bottom: 22px;
-}
-
 .one {
   display: grid;
-}
-
-.back {
-  display: inline-block;
-  padding: 14px 20px;
-  font-weight: 700;
-  text-underline-offset: 4px;
 }
 
 @media (min-width: 1000px) {
   .one {
     grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh;
+  }
+
+  /* Next to the navigation a second blue bar would be too much. */
+  .one > .up {
+    position: static;
+    padding: 12px 20px 12px 12px;
+    background: var(--white);
+    color: inherit;
+  }
+
+  .one > .up:focus-visible {
+    outline-color: var(--cobalt);
+  }
+}
+
+@media (max-width: 999px) {
+  .one {
+    animation: forward 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes forward {
+  from {
+    opacity: 0.4;
+    translate: 42px 0;
   }
 }
