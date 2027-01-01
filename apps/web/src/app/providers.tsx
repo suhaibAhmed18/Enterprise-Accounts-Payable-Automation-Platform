@@ -1,13 +1,10 @@
 'use client';
-import { neverGenerateCode } from '@apex/shared';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { ConfirmIdentity } from '@/parts/confirm-identity';
 import { Messages } from '@/ui';
-
-neverGenerateCode();
 
 export function Providers({ nonce, children }: { nonce?: string; children: ReactNode }) {
   const [client] = useState(
