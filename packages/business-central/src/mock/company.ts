@@ -184,7 +184,7 @@ export class MockCompany {
 
   invoice(id: string): MockInvoice {
     const found = this.invoices.find((invoice) => invoice.id === id);
-    if (!found) throw notFound('The invoice cannot be found.');
+    if (!found) throw notFound();
     return found;
   }
 

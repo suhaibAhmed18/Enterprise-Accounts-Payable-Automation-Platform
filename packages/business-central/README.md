@@ -50,7 +50,7 @@ The API shows the tax that Business Central calculates, but takes no tax amount.
 
 **Without an account, Business Central calculates.** This needs "Tax Liable" on for the vendor, the tax area of the company or the location, and the right rates. Send `salesTax.taxableGroup` and `salesTax.exemptGroup`, or the tax group of each account is used.
 
-Either way, the total of the draft is compared with the approved total before posting. If they differ by a cent, the draft is removed and `post` fails with `total_differs` and both amounts.
+Either way, the total of the draft is compared with the approved total before posting. If they differ by a cent, the draft is removed and `post` fails with `total_differs` and both amounts. An automatic invoice discount of the vendor can also be the reason. After posting, the total is compared once more, because a person could change the draft in the moment between. That would be reported as `duplicate`, with both totals.
 
 Limits: the tax line is not part of the sales tax reports of Business Central. Use tax, which you owe when a supplier charged no tax, is not calculated. Ask your tax adviser before you choose.
 

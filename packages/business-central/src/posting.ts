@@ -136,6 +136,8 @@ export class Posting {
       if (!(error instanceof BcError)) throw error;
       if (asking && error.lookAgain === 'unclear') progress.mayBeOurs = true;
       if (error.retry) throw error;
+      // The draft is gone: somebody deleted it, or another server that goes on with its own. Look again.
+      if (error.code === 'not_found') throw overtaken();
       return this.#refused(plan, draft, error, progress);
     }
     const { posted = await readInvoice(this.#connection, plan.companyId, draft.id), ours } = await this.#look(plan);

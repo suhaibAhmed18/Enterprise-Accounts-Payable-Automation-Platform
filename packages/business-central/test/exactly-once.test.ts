@@ -158,6 +158,20 @@ describe('many calls for the same invoice at the same time', () => {
   });
 });
 
+it.each(each.slice(1))('starts again when somebody deletes our draft just before write $step', async ({ index }) => {
+  const mock = await mockServer();
+  const company = mock.company(COMPANY);
+  let writes = 0;
+  const bc = connect(mock, {
+    fetch: (url, request) => {
+      if (request?.method !== 'GET' && !String(url).includes('/oauth2/') && writes++ === index) company.delete(company.drafts[0]!);
+      return fetch(url, request);
+    },
+  });
+  expect(await bc.post(COMPANY, approved())).toMatchObject({ alreadyThere: false });
+  expectBookedOnce(mock);
+});
+
 it('never deletes an invoice that is posted at the very moment when its draft is removed', async () => {
   const mock = await mockServer();
   const company = mock.company(COMPANY);
