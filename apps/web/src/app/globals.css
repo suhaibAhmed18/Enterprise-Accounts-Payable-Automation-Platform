@@ -127,6 +127,20 @@ button {
   }
 }
 
+/* Base UI would add these two by itself, in a style tag that our security policy refuses. */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Edge puts a button of its own into password fields, next to ours. */
+::-ms-reveal {
+  display: none;
+}
+
 /* A browser that fills in a saved value paints the field in its own color. This keeps ours. */
 input:autofill {
   -webkit-text-fill-color: var(--ink);

@@ -1,6 +1,9 @@
 // The shapes of what the website and other systems send. The API refuses everything else.
 import { z } from 'zod';
 
+/** Zod is faster when it may write code while it runs. Our website forbids that to everybody, so there it must not even try. */
+export const neverGenerateCode = () => z.config({ jitless: true });
+
 export const id = z.uuid('This is not a valid id.');
 export const text = (name: string, max = 200) =>
   z
