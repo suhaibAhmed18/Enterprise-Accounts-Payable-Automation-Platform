@@ -181,8 +181,8 @@ export class ErpService {
     await flush();
   }
 
-  /** Also used when another system sends its suppliers. */
-  async vendor(trx: Trx, companyId: string, v: Vendor): Promise<void> {
+  /** Also used when another system sends its suppliers. Then `who` is its key, which may only change what belongs to its own companies. */
+  async vendor(trx: Trx, companyId: string, v: Vendor, who: Actor = SYSTEM): Promise<void> {
     const link = await trx.selectFrom('supplierCompanies').select('supplierId').where('companyId', '=', companyId).where('erpId', '=', v.id).executeTakeFirst();
     const taxId = /^\d{2}-?\d{7}$/.test(v.taxId.trim()) ? v.taxId.replace(/\D/g, '').replace(/^(\d{2})/, '$1-') : null;
     const key = nameKey(v.name);
@@ -195,6 +195,10 @@ export class ErpService {
     }
     const clean = (t: string) => t.trim() || null;
     const values = { name: v.name.trim() || v.number, nameKey: key, email: clean(v.email)?.toLowerCase() ?? null, phone: clean(v.phone), street: clean([v.addressLine1, v.addressLine2].filter(Boolean).join(', ')), city: clean(v.city), state: /^[A-Za-z]{2}$/.test(v.state) ? v.state.toUpperCase() : null, zip: /^\d{5}(-\d{4})?$/.test(v.postalCode) ? v.postalCode : null };
+    if (id && !(await this.belongsTo(trx, id, who))) {
+      await trx.insertInto('supplierCompanies').values({ supplierId: id, companyId, erpId: v.id, erpNumber: v.number }).onConflict((o) => o.columns(['supplierId', 'companyId']).doUpdateSet({ erpId: v.id, erpNumber: v.number })).execute();
+      return;
+    }
     if (id) {
       const before = await trx.selectFrom('suppliers').select('blockedReason').where('id', '=', id).executeTakeFirstOrThrow();
       // A block that somebody set here stays. One that came from over there leaves with it.
@@ -203,6 +207,19 @@ export class ErpService {
     } else id = (await trx.insertInto('suppliers').values({ ...values, blockedReason: v.blocked === 'all' ? FROM_ERP : null }).returning('id').executeTakeFirstOrThrow()).id;
     if (taxId) await trx.updateTable('suppliers').set({ taxId: this.vault.seal(taxId, `supplier-tax ${id}`), taxIdMac: this.suppliers.taxMac(taxId), taxIdLast4: taxId.slice(-4) }).where('id', '=', id).execute();
     await trx.insertInto('supplierCompanies').values({ supplierId: id, companyId, erpId: v.id, erpNumber: v.number }).onConflict((o) => o.columns(['supplierId', 'companyId']).doUpdateSet({ erpId: v.id, erpNumber: v.number })).execute();
+  }
+
+  /**
+   * Whether only companies of this key work with a supplier. The phone number of a supplier is the one that people call about a new
+   * bank account, so the key of one company changes no record that others trust or that somebody entered by hand.
+   */
+  private async belongsTo(trx: Trx, supplierId: string, who: Actor): Promise<boolean> {
+    const mine = who.companies('suppliers.edit');
+    if (mine === 'all') return true;
+    const { rows } = await sql<{ others: boolean }>`select exists (select 1 from app.supplier_companies where supplier_id = ${supplierId} and company_id <> all(${mine}::uuid[]))
+      or exists (select 1 from app.invoices where supplier_id = ${supplierId} and company_id <> all(${mine}::uuid[]))
+      or exists (select 1 from app.audit_log where entity = 'supplier' and entity_id = ${supplierId} and action = 'supplier.added') as others`.execute(trx);
+    return !rows[0]!.others;
   }
 
   async order(trx: Trx, companyId: string, o: Order): Promise<string | null> {

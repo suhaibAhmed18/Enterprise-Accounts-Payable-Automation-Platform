@@ -65,7 +65,7 @@ export class PublicApi {
   async suppliers(who: KeyActor, b: Of<typeof Suppliers>) {
     const c = await this.company(who, b.company);
     return this.work.run(who, async (ctx) => {
-      for (const s of b.suppliers) await this.erp.vendor(ctx.trx, c.id, { id: s.number, number: s.number, name: s.name, email: s.email ?? '', phone: s.phone ?? '', addressLine1: s.street ?? '', addressLine2: '', city: s.city ?? '', state: s.state ?? '', postalCode: s.zip ?? '', taxId: s.taxId ?? '', blocked: s.blocked ? 'all' : 'no' });
+      for (const s of b.suppliers) await this.erp.vendor(ctx.trx, c.id, { id: s.number, number: s.number, name: s.name, email: s.email ?? '', phone: s.phone ?? '', addressLine1: s.street ?? '', addressLine2: '', city: s.city ?? '', state: s.state ?? '', postalCode: s.zip ?? '', taxId: s.taxId ?? '', blocked: s.blocked ? 'all' : 'no' }, who);
       return this.received(ctx, c, 'suppliers', b.suppliers.length);
     });
   }
@@ -239,7 +239,7 @@ export class PublicController {
     return this.api.description;
   }
 
-  @Put('suppliers') @ApiOperation({ summary: 'Add or change suppliers', description: 'Found again by number. Bank accounts cannot be sent: in Apex AP a new account counts only after one person called the supplier and another one confirmed it.' }) @Access('key', { scope: 'master.write' }) suppliers(@Who() who: KeyActor, @Body({ schema: Suppliers }) b: Of<typeof Suppliers>) {
+  @Put('suppliers') @ApiOperation({ summary: 'Add or change suppliers', description: 'Found again by number. A supplier that other companies work with too, or that somebody added by hand, only gets your number and keeps its details. Bank accounts cannot be sent: in Apex AP a new account counts only after one person called the supplier and another one confirmed it.' }) @Access('key', { scope: 'master.write' }) suppliers(@Who() who: KeyActor, @Body({ schema: Suppliers }) b: Of<typeof Suppliers>) {
     return this.api.suppliers(who, b);
   }
   @Put('accounts') @ApiOperation({ summary: 'Add or change accounts' }) @Access('key', { scope: 'master.write' }) accounts(@Who() who: KeyActor, @Body({ schema: Accounts }) b: Of<typeof Accounts>) {

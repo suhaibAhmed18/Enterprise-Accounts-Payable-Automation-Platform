@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Actor } from '../../core/actor.js';
 import type { Trx } from '../../core/db.js';
+import { grantsOfU } from '../../core/guard.js';
 import { changedMeanwhile, conflict, forbidden, invalid, notFound } from '../../core/problem.js';
 import { Work } from '../../core/work.js';
 import { Flow } from '../invoices/flow.js';
@@ -30,22 +31,30 @@ export class RulesService {
     return { live: versions.find((v) => v.state === 'live') ?? null, draft: draft ? { ...draft, trouble: await this.trouble(k, draft.rules as unknown as Rule[]) } : null, old: versions.filter((v) => v.state === 'old').map(({ rules: _, ...v }) => v), groups };
   }
   /** Everything a rule can point to, for the lists in the editor. Suppliers are looked up while somebody types, so only the ones in use are here. */
-  async choices() {
+  async choices(who: Actor) {
     const k = this.work.read;
-    const list = (table: 'branches' | 'departments') => k.selectFrom(`${table} as x` as 'branches as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.name').execute();
+    const list = (table: 'branches' | 'departments') => k.selectFrom(`${table} as x` as 'branches as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.companyId', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.name').execute();
     const [companies, branches, departments, costCenters, accounts, people, groups, versions] = await Promise.all([
       k.selectFrom('companies').select(['id', 'name']).where('active', '=', true).orderBy('name').execute(),
       list('branches'),
       list('departments'),
-      k.selectFrom('costCenters as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.code', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.code').execute(),
-      k.selectFrom('accounts as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.number', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.number').execute(),
-      k.selectFrom('users as u').select(['u.id', 'u.name', 'u.title', 'u.active']).where((e) => e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'u.id').where('g.role', 'in', ['approver', 'controller', 'lead', 'purchasing']))).orderBy('u.name').execute(),
+      k.selectFrom('costCenters as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.companyId', 'x.code', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.code').execute(),
+      k.selectFrom('accounts as x').innerJoin('companies as c', 'c.id', 'x.companyId').select(['x.id', 'x.companyId', 'x.number', 'x.name', 'c.name as companyName']).where('x.active', '=', true).orderBy('c.name').orderBy('x.number').execute(),
+      k.selectFrom('users as u').select(['u.id', 'u.name', 'u.title', 'u.active', grantsOfU.as('grants')]).where((e) => e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'u.id').where('g.role', 'in', ['approver', 'controller', 'lead', 'purchasing']))).orderBy('u.name').execute(),
       this.groups(),
       k.selectFrom('ruleVersions').select('rules').where('state', 'in', ['live', 'draft']).execute(),
     ]);
-    const used = [...new Set(versions.flatMap((v) => (v.rules as unknown as Rule[]).flatMap((r) => r.when.flatMap((c) => (c.field === 'supplier' ? c.values : [])))))];
+    const rules = versions.flatMap((v) => v.rules as unknown as Rule[]);
+    const used = [...new Set(rules.flatMap((r) => r.when.flatMap((c) => (c.field === 'supplier' ? c.values : []))))];
     const suppliers = used.length ? await k.selectFrom('suppliers').select(['id', 'name']).where('id', 'in', used).execute() : [];
-    return { companies, branches, departments, costCenters, accounts, suppliers, people, groups };
+    // The rules count for everybody, so everybody who may read them gets the names in them. Of other companies they see no more than that.
+    const mine = who.companies('rules.view');
+    const named = new Set(rules.flatMap((r) => [...r.when.flatMap((c) => ('values' in c ? c.values : [])), ...r.steps.flatMap((s) => s.approvers.flatMap((a) => ('id' in a ? a.id : [])))]));
+    const only = <T extends { id: string }>(rows: T[], companyOf: (row: T) => (string | null)[]) => rows.filter((r) => mine === 'all' || named.has(r.id) || companyOf(r).some((c) => c === null || mine.includes(c)));
+    return {
+      companies: only(companies, (c) => [c.id]), branches: only(branches, (x) => [x.companyId]), departments: only(departments, (x) => [x.companyId]), costCenters: only(costCenters, (x) => [x.companyId]), accounts: only(accounts, (x) => [x.companyId]),
+      suppliers, people: only(people, (p) => p.grants.map((g) => g.companyId)).map(({ grants: _, ...p }) => p), groups,
+    };
   }
   async version(id: string) {
     const v = await this.work.read.selectFrom('ruleVersions').selectAll().where('id', '=', id).executeTakeFirst();

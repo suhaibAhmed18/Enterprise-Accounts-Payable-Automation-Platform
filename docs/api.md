@@ -23,7 +23,7 @@ Companies are named by their code, as it stands under Companies. Everything else
 
 ## Connect an ERP
 
-**1. Send your data**, for example every 15 minutes. What is there already is found by its number and changed. Each call is saved completely or not at all.
+**1. Send your data**, for example every 15 minutes. What is there already is found by its number and changed. Each call is saved completely or not at all. With a key for some companies only, a supplier that the others work with too, or that somebody added by hand, gets your number and keeps its details.
 
 ```sh
 curl -X PUT https://ap.yourcompany.com/api/v1/suppliers -H "Authorization: Bearer apex_..." -H "Content-Type: application/json" -d '{
