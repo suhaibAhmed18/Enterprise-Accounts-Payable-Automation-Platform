@@ -1,0 +1,35 @@
+{
+  "name": "@apex/reading",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads US supplier invoices on the customer's own server",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "pretest": "pnpm build",
+    "test": "vitest run",
+    "accuracy": "tsc -p tsconfig.accuracy.json && node build/accuracy/run.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0",
+    "utif2": "4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "pdf-lib": "1.17.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

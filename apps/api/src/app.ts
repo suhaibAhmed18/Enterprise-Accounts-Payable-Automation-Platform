@@ -13,6 +13,7 @@ import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swag
 import { AppModule, type Parts } from './app.module.js';
 import { ACCESS, type AccessRule } from './core/access.js';
 import type { Config } from './core/config.js';
+import { readable } from './core/files.js';
 import type { Log } from './core/tokens.js';
 import { PublicApi } from './modules/public/v1.js';
 
@@ -47,6 +48,9 @@ export async function buildApp(config: Config, log: Log, parts: Parts = {}): Pro
     enableDraftSpec: true,
   });
   const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('preValidation', async (req) => {
+    for (const part of ['query', 'params', 'body'] as const) req[part] = readable(req[part]);
+  });
   fastify.addHook('onSend', async (_req, reply) => {
     if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
   });

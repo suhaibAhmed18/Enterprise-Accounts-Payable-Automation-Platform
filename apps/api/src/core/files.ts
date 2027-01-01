@@ -27,6 +27,15 @@ export function typeOf(bytes: Uint8Array): FileType | null {
  * of an emoji with everything that comes along, and a line break would let somebody write their own paragraph into our mails.
  */
 export const oneLine = (text: string): string => text.replace(/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').toWellFormed();
+/** Takes zero characters and halves of emoji out of everything in a request. They turn up by accident in pasted text, and on purpose in attacks. */
+export function readable<T>(given: T): T {
+  if (typeof given === 'string') return given.replaceAll('\u0000', '').toWellFormed() as T;
+  if (Array.isArray(given)) return given.map(readable) as T;
+  // Only plain objects, and the ones without a prototype that hold the query of an address. Files and streams stay as they are.
+  const parent: unknown = given && typeof given === 'object' ? Object.getPrototypeOf(given) : undefined;
+  if (parent === null || (parent && Object.getPrototypeOf(parent) === null)) return Object.fromEntries(Object.entries(given as object).map(([k, v]) => [readable(k), readable(v)])) as T;
+  return given;
+}
 /** Keeps what people recognize, and nothing that could be a path or a trick. */
 export const cleanName = (name: string): string => oneLine(name).normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150).toWellFormed() || 'invoice';
 

@@ -1,5 +1,10 @@
 /* Color block: flat, square panels. Three colors carry a meaning and are never used as decoration. */
-:root {
+/*
+ * Blocks with the class `lit` keep their light colors in the dark: the navigation, and everything in yellow, coral or sky. The colors
+ * are written down for them again, because older browsers, and the build for them, work out a variable only where it is declared.
+ */
+:root,
+.lit {
   color-scheme: light;
 
   --ink: light-dark(#0c1440, #edf0ff);
@@ -38,11 +43,6 @@
 
 :root[data-look='auto'] {
   color-scheme: light dark;
-}
-
-/* Blocks that keep their light colors in the dark: the navigation, and everything in yellow, coral or sky. */
-.lit {
-  color-scheme: light;
 }
 
 :where(.lit) {

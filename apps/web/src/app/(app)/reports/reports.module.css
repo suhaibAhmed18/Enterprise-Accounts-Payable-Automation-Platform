@@ -25,7 +25,8 @@
 }
 
 .numbers > .first {
-  background: var(--sun);
+  background: var(--cobalt);
+  color: var(--white);
 }
 
 .numbers dt {

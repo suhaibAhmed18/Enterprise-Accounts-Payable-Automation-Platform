@@ -1,5 +1,5 @@
 // What somebody can do who only sends a mail or a page, and chooses every word in it.
-import { deflateSync } from 'node:zlib';
+import { crc32, deflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Jobs } from '../src/core/jobs.js';
 import { asPdf } from '../src/core/page.js';
@@ -81,11 +81,9 @@ it('says when bank details on a page make no sense, instead of finding nothing w
   expect(await s.kinds(id)).toEqual(['bank']);
 });
 
-// Not solved yet: pictures are still opened in the process of the API. They move into the thread of the reading engine, which has limits.
-// Then this test has to lose its `.fails`.
-it.fails('does not open a small picture that claims to be enormous', async () => {
+it('does not open a small picture that claims to be enormous', async () => {
   const picture = (width: number, height: number) => {
-    const part = (name: string, data: Buffer) => { const size = Buffer.alloc(4); size.writeUInt32BE(data.length); return Buffer.concat([size, Buffer.from(name), data, Buffer.alloc(4)]); };
+    const part = (name: string, data: Buffer) => { const size = Buffer.alloc(4); size.writeUInt32BE(data.length); const sum = Buffer.alloc(4); sum.writeUInt32BE(crc32(data, crc32(name))); return Buffer.concat([size, Buffer.from(name), data, sum]); };
     const head = Buffer.alloc(13);
     head.writeUInt32BE(width, 0);
     head.writeUInt32BE(height, 4);
@@ -93,8 +91,10 @@ it.fails('does not open a small picture that claims to be enormous', async () =>
     return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', deflateSync(Buffer.alloc((Math.ceil(width / 8) + 1) * height))), part('IEND', Buffer.alloc(0))]);
   };
   expect((await asPdf(picture(60, 40), 'image/png')).length).toBeGreaterThan(300);
-  // Six kilobytes that take two hundred megabytes. Four times as wide and high, and a server with one gigabyte is gone.
-  const small = picture(5000, 5000);
-  expect(small.length).toBeLessThan(10_000);
-  await expect(asPdf(small, 'image/png')).rejects.toThrow();
+  // Fifty kilobytes that would unpack to more than a gigabyte.
+  const small = picture(20_000, 20_000);
+  expect(small.length).toBeLessThan(100_000);
+  const before = process.memoryUsage.rss();
+  await expect(asPdf(small, 'image/png')).rejects.toMatchObject({ status: 422, message: expect.stringContaining('too large') });
+  expect(process.memoryUsage.rss() - before).toBeLessThan(300 * 1024 * 1024);
 });

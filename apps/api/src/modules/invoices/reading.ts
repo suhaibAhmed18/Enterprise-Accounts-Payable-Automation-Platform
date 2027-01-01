@@ -15,7 +15,7 @@ export interface Reading { engine: string; pages: number; fields: Partial<Record
 /** What reads a page. Ours runs on this server, others can take its place. */
 export interface Reader {
   read(bytes: Uint8Array, type: FileType, options: { hints?: unknown; ourNames: string[] }): Promise<Reading>;
-  learn(reading: Reading, corrected: Record<string, string>, before?: unknown): unknown;
+  learn(reading: Reading, corrected: Record<string, string>, before?: unknown): unknown | Promise<unknown>;
 }
 export const READER = Symbol('reader');
 
@@ -143,7 +143,7 @@ export class ReadingService {
     const right = { number: v.number, date: v.invoiceDate, dueDate: v.dueDate, orderNumber: v.orderNumber, subtotal: v.subtotal, freight: v.freight, tax: v.tax, total: v.total };
     const corrected = Object.fromEntries(Object.entries(right).filter(([k, x]) => x !== null && (reading.fields[k]?.value !== x || (reading.fields[k]?.confidence ?? 0) < SURE))) as Record<string, string>;
     if (!Object.keys(corrected).length) return;
-    const layout = this.reader.learn(reading, corrected, v.layout ?? undefined);
+    const layout = await this.reader.learn(reading, corrected, v.layout ?? undefined);
     await this.db.k.updateTable('suppliers').set({ layout: JSON.stringify(layout) }).where('id', '=', v.supplierId).execute();
   }
 }

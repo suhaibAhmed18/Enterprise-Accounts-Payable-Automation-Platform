@@ -18,7 +18,8 @@ RUN pnpm -r build
 
 # Only what the API needs to run, in exactly the versions that were tested.
 FROM packages AS needed
-RUN pnpm install --frozen-lockfile --prod --filter "@apex/api..."
+RUN pnpm install --frozen-lockfile --prod --filter "@apex/api..." \
+  && find node_modules -path '*pdfjs-dist/standard_fonts/*Liberation*' -delete
 
 # ------------------------------------------------ the API, the worker, and the backup
 FROM node:24-bookworm-slim AS api

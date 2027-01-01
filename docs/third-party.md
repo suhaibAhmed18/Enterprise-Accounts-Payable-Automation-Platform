@@ -81,6 +81,7 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [@swc/helpers](https://swc.rs) | 0.5.24 | Apache-2.0 |
 | [@tanstack/query-core](https://tanstack.com/query) | 5.109.0 | MIT |
 | [@tanstack/react-query](https://tanstack.com/query) | 5.109.0 | MIT |
+| [@tesseract.js-data/eng](https://github.com/naptha/tessdata) | 1.0.0 | MIT |
 | [@tokenizer/inflate](https://github.com/Borewit/tokenizer-inflate#readme) | 0.6.1 | MIT |
 | [@tokenizer/token](https://github.com/Borewit/tokenizer-token#readme) | 1.0.0 | MIT |
 | [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node) | 24.19.5 | MIT |
@@ -101,6 +102,7 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [avvio](https://github.com/fastify/avvio#readme) | 9.3.1 | MIT |
 | [aws4fetch](https://github.com/mhart/aws4fetch#readme) | 1.0.20 | MIT |
 | [baseline-browser-mapping](https://github.com/web-platform-dx/baseline-browser-mapping#readme) | 2.11.46 | Apache-2.0 |
+| [bmp-js](https://github.com/shaozilee/bmp-js#readme) | 0.1.0 | MIT |
 | [browserslist](https://github.com/browserslist/browserslist#readme) | 4.30.0 | MIT |
 | [camelcase](https://github.com/sindresorhus/camelcase#readme) | 5.3.1 | MIT |
 | [caniuse-lite](https://github.com/browserslist/caniuse-lite#readme) | 1.0.30001835 | CC-BY-4.0 |
@@ -144,11 +146,13 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [he](https://mths.be/he) | 1.2.0 | MIT |
 | [helmet](https://helmet.js.org/) | 8.3.1 | MIT |
 | [iconv-lite](https://github.com/pillarjs/iconv-lite) | 0.7.4 | MIT |
+| [idb-keyval](https://github.com/jakearchibald/idb-keyval#readme) | 6.3.0 | Apache-2.0 |
 | [ieee754](https://github.com/feross/ieee754#readme) | 1.2.1 | BSD-3-Clause |
 | [imapflow](https://imapflow.com/) | 2.16.0 | MIT |
 | [ip-address](https://github.com/beaugunderson/ip-address#readme) | 10.7.8 | MIT |
 | [ipaddr.js](https://github.com/whitequark/ipaddr.js#readme) | 2.5.0 | MIT |
 | [is-fullwidth-code-point](https://github.com/sindresorhus/is-fullwidth-code-point#readme) | 3.0.0 | MIT |
+| [is-url](https://github.com/segmentio/is-url#readme) | 1.2.4 | MIT |
 | [iterare](https://github.com/felixfbecker/iterare#readme) | 1.2.1 | ISC |
 | [jose](https://github.com/panva/jose) | 6.3.1 | MIT |
 | [js-tokens](https://github.com/lydell/js-tokens#readme) | 4.0.0 | MIT |
@@ -173,11 +177,13 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [ms](https://github.com/vercel/ms#readme) | 2.1.3 | MIT |
 | [nanoid](https://github.com/ai/nanoid#readme) | 3.3.20 | MIT |
 | [next](https://nextjs.org) | 16.5.3 | MIT |
+| [node-fetch](https://github.com/bitinn/node-fetch) | 2.7.0 | MIT |
 | [node-releases](https://github.com/chicoxyzzy/node-releases#readme) | 2.0.72 | MIT |
 | [nodemailer](https://nodemailer.com/) | 11.4.1 | MIT-0 |
 | [non-error](https://github.com/sindresorhus/non-error#readme) | 0.1.0 | MIT |
 | [oauth4webapi](https://github.com/panva/oauth4webapi) | 3.8.9 | MIT |
 | [on-exit-leak-free](https://github.com/mcollina/on-exit-or-gc#readme) | 2.1.2 | MIT |
+| [opencollective-postinstall](https://github.com/opencollective/opencollective-postinstall#readme) | 2.0.3 | MIT |
 | [openid-client](https://github.com/panva/openid-client) | 6.9.1 | MIT |
 | [p-limit](https://github.com/sindresorhus/p-limit#readme) | 2.3.0 | MIT |
 | [p-locate](https://github.com/sindresorhus/p-locate#readme) | 4.1.0 | MIT |
@@ -218,6 +224,7 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [real-require](https://github.com/pinojs/real-require) | 0.2.0 | MIT |
 | [real-require](https://github.com/pinojs/real-require) | 1.0.0 | MIT |
 | [reflect-metadata](http://rbuckton.github.io/reflect-metadata) | 0.2.2 | Apache-2.0 |
+| [regenerator-runtime](https://github.com/facebook/regenerator/tree/main#readme) | 0.13.11 | MIT |
 | [require-directory](https://github.com/troygoode/node-require-directory/) | 2.1.1 | MIT |
 | [require-from-string](https://github.com/floatdrop/require-from-string#readme) | 2.0.2 | MIT |
 | [require-main-filename](https://github.com/yargs/require-main-filename#readme) | 2.0.0 | ISC |
@@ -252,10 +259,13 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [swagger-ui-dist](https://github.com/swagger-api/swagger-ui#readme) | 5.36.0 | Apache-2.0 |
 | [tagged-tag](https://github.com/sindresorhus/tagged-tag#readme) | 1.0.0 | MIT |
 | [temporal-spec](https://github.com/fullcalendar/temporal-polyfill#readme) | 1.0.1 | Apache-2.0 |
+| [tesseract.js](https://github.com/naptha/tesseract.js) | 7.0.0 | Apache-2.0 |
+| [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | 7.0.0 | Apache-2.0 |
 | [thread-stream](https://github.com/mcollina/thread-stream#readme) | 4.2.1 | MIT |
 | [tlds](https://github.com/stephenmathieson/node-tlds#readme) | 1.261.0 | MIT |
 | [toad-cache](https://github.com/kibertoad/toad-cache) | 3.7.4 | MIT |
 | [token-types](https://github.com/Borewit/token-types#readme) | 6.2.2 | MIT |
+| [tr46](https://github.com/Sebmaster/tr46.js#readme) | 0.0.3 | MIT |
 | [tslib](https://www.typescriptlang.org/) | 1.14.1 | 0BSD |
 | [tslib](https://www.typescriptlang.org/) | 2.9.1 | 0BSD |
 | [type-fest](https://github.com/sindresorhus/type-fest#readme) | 5.10.0 | (MIT OR CC0-1.0) |
@@ -266,6 +276,10 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [undici-types](https://undici.nodejs.org) | 7.24.6 | MIT |
 | [update-browserslist-db](https://github.com/browserslist/update-db#readme) | 1.4.1 | MIT |
 | [use-sync-external-store](https://github.com/react/react#readme) | 1.7.0 | MIT |
+| [utif2](https://github.com/photopea/UTIF.js) | 4.1.0 | MIT |
+| [wasm-feature-detect](https://github.com/GoogleChromeLabs/wasm-feature-detect#readme) | 1.10.1 | Apache-2.0 |
+| [webidl-conversions](https://github.com/jsdom/webidl-conversions#readme) | 3.0.1 | BSD-2-Clause |
+| [whatwg-url](https://github.com/jsdom/whatwg-url#readme) | 5.0.0 | MIT |
 | [which-module](https://github.com/nexdrew/which-module#readme) | 2.0.1 | ISC |
 | [wrap-ansi](https://github.com/chalk/wrap-ansi#readme) | 6.2.0 | MIT |
 | [xml-crypto](https://github.com/node-saml/xml-crypto#readme) | 6.4.0 | MIT |
@@ -281,6 +295,7 @@ Besides these packages, an installation runs PostgreSQL (PostgreSQL License), Ca
 | [yallist](https://github.com/isaacs/yallist#readme) | 3.1.1 | ISC |
 | [yargs](https://yargs.js.org/) | 15.4.1 | MIT |
 | [yargs-parser](https://github.com/yargs/yargs-parser#readme) | 18.1.3 | ISC |
+| [zlibjs](https://github.com/imaya/zlib.js) | 0.3.1 | MIT |
 | [zod](https://zod.dev) | 4.6.7 | MIT |
 
 ## Notices
