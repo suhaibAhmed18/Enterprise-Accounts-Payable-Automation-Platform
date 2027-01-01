@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Config } from './config.js';
 import { wrong } from './problem.js';
@@ -26,6 +26,14 @@ export class Reach {
     if (ips.some(({ address }) => hit(never, address))) throw wrong(field, 'This address is not allowed.');
     if (!this.config.ALLOW_PRIVATE_HOSTS && ips.some(({ address }) => hit(inside, address))) throw wrong(field, 'This address is inside your own network. Whoever runs the server has to allow that with ALLOW_PRIVATE_HOSTS=true.');
   }
+  /** For a connection: looks once more at the very moment, because a name can lead somewhere else than on the day it was entered. */
+  readonly lookup: LookupFunction = (name, options, done) => {
+    lookup(name, { ...options, all: true }).then((all) => {
+      if (all.some(({ address }) => hit(never, address) || (!this.config.ALLOW_PRIVATE_HOSTS && hit(inside, address)))) throw new Error(`${name} leads into the private network`);
+      if (options.all) done(null, all);
+      else done(null, all[0]!.address, all[0]!.family);
+    }).catch((err: Error) => done(err, '', 0));
+  };
   async url(text: string, field: string): Promise<void> {
     const url = URL.canParse(text) ? new URL(text) : null;
     if (!url || (url.protocol !== 'https:' && !(this.config.ALLOW_PRIVATE_HOSTS && url.protocol === 'http:'))) throw wrong(field, 'Enter an address that starts with https://.');

@@ -87,11 +87,16 @@ export class ErpService {
     });
   }
 
+  /** Looks at the address each time. A name can lead somewhere else than on the day it was entered. */
+  private readonly fetch: typeof fetch = async (url, options) => {
+    await this.reach.url(String(url), 'apiUrl');
+    return fetch(url, options);
+  };
   async client(connectionId: string, k: Work['read'] | Trx = this.work.read): Promise<BusinessCentral> {
     const c = await k.selectFrom('connections').selectAll().where('id', '=', connectionId).executeTakeFirst();
     if (!c || c.kind !== 'business_central' || !c.secret) throw notFound('This connection');
     const s = c.settings as unknown as Settings;
-    return new BusinessCentral({ tenantId: s.tenantId, environment: s.environment, clientId: s.clientId, clientSecret: this.vault.open(c.secret, `connection ${c.id}`), apiUrl: s.apiUrl ?? undefined, loginUrl: s.loginUrl ?? undefined });
+    return new BusinessCentral({ tenantId: s.tenantId, environment: s.environment, clientId: s.clientId, clientSecret: this.vault.open(c.secret, `connection ${c.id}`), apiUrl: s.apiUrl ?? undefined, loginUrl: s.loginUrl ?? undefined, fetch: this.fetch });
   }
 
   /** Signs in and lists the companies over there. */

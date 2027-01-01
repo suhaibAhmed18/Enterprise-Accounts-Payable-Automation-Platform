@@ -3,6 +3,7 @@ import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { keepable } from '../../core/files.js';
 import { Problem } from '../../core/problem.js';
+import { Reach } from '../../core/reach.js';
 
 export interface MailboxSettings {
   host: string;
@@ -38,6 +39,8 @@ export class MailSource {
   /** Passwords never travel in the open. Only the tests switch this off, for a server inside the same process. */
   protected encrypted = true;
 
+  constructor(private readonly reach: Reach) {}
+
   private async token(s: MailboxSettings): Promise<string> {
     const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(s.tenantId ?? '')}/oauth2/v2.0/token`, {
       method: 'POST',
@@ -52,7 +55,7 @@ export class MailSource {
 
   private async open(s: MailboxSettings): Promise<ImapFlow> {
     const auth = s.signIn === 'microsoft' ? { user: s.username, accessToken: await this.token(s) } : { user: s.username, pass: s.secret };
-    const client = new ImapFlow({ host: s.host, port: s.port, secure: this.encrypted && s.port === 993, doSTARTTLS: !this.encrypted ? false : s.port === 993 ? undefined : true, auth, logger: false, connectionTimeout: 20_000, socketTimeout: 120_000 } as never);
+    const client = new ImapFlow({ host: s.host, port: s.port, secure: this.encrypted && s.port === 993, doSTARTTLS: !this.encrypted ? false : s.port === 993 ? undefined : true, auth, tls: { lookup: this.reach.lookup }, logger: false, connectionTimeout: 20_000, socketTimeout: 120_000 } as never);
     client.on('error', () => {});
     try {
       await client.connect();
