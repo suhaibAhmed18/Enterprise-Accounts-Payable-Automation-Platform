@@ -1,6 +1,7 @@
 // What is inside stays inside: the network of the server, and links that open accounts.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Vault } from '../src/core/crypto.js';
+import { forLog } from '../src/core/errors.js';
 import { Mailer } from '../src/core/mail.js';
 import { ErpService } from '../src/modules/erp/erp.service.js';
 import { MailSource } from '../src/modules/mailboxes/source.js';
@@ -54,4 +55,12 @@ it('keeps no link that opens an account in the database when a mail could not be
     await expect(mailer.send(mail.id, true)).rejects.toThrow('No room');
   } finally { log.info = info; }
   expect(await w.db.selectFrom('mails').select(['state', 'body']).where('id', '=', mail.id).executeTakeFirst()).toEqual({ state: 'failed', body: '' });
+});
+
+it('writes no row of the database into the log', async () => {
+  const err = await w.owner.query("insert into app.invoices (company_id, source, state, supplier_name) values ($1, 'upload', 'approval', 'Cascade Rack')", [company]).then(() => null, (e: Error) => e);
+  expect(JSON.stringify(err)).toContain('Cascade Rack');
+  const line = JSON.stringify(forLog(err!));
+  expect(line).not.toContain('Cascade Rack');
+  expect(line).toContain('invoices_check');
 });

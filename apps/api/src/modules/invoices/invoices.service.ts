@@ -218,7 +218,9 @@ export class InvoicesService {
       const { lines, confirmed, version: _, bank, companyId, date, ...fields } = body;
       if (companyId !== v.companyId) who.must('invoices.edit', companyId, 'You cannot move an invoice into a company that you do not work for.');
       if (body.supplierId && !(await ctx.trx.selectFrom('suppliers').select('id').where('id', '=', body.supplierId).executeTakeFirst())) throw wrong('supplierId', 'This supplier no longer exists.');
-      const values = { ...fields, companyId, invoiceDate: date, numberKey: body.number ? numberKey(body.number) : null, version: v.version + 1, ...(confirmed ? { unsure: [] } : {}), ...(companyId !== v.companyId ? { orderId: null } : {}) };
+      const values = { ...fields, companyId, invoiceDate: date, numberKey: body.number ? numberKey(body.number) : null, version: v.version + 1, ...(confirmed ? { unsure: [] } : {}), ...(companyId !== v.companyId ? { orderId: null } : {}),
+        // Without these nobody can be asked to approve it, and the database would refuse it where it stands.
+        ...(!body.number || !date || body.total === null || !body.supplierId ? { state: 'checks' as const } : {}) };
       const bankValues = bank === undefined ? {} : bank === null ? { bankRouting: null, bankAccount: null, bankMac: null, bankLast4: null } : { bankRouting: this.vault.seal(bank.routing, `invoice-bank ${id}`), bankAccount: this.vault.seal(bank.account, `invoice-bank ${id}`), bankMac: this.suppliers.bankMac(bank), bankLast4: bank.account.slice(-4) };
       const diff = changes(v as Record<string, unknown>, { ...fields, companyId, invoiceDate: date, ...(bank !== undefined ? { bankLast4: bank?.account.slice(-4) ?? null } : {}) });
       // Another account can end with the same four digits.
