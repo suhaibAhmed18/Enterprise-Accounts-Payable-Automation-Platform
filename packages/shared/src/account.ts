@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { day, email, id, optional, text, usState, percent, currency, amount } from './fields.js';
+import { currency, day, email, id, limit, optional, percent, text, usState } from './fields.js';
 import { type Grant, type Permission, ROLE_KEYS } from './people.js';
 
 export const MIN_PASSWORD = 12;
@@ -28,10 +28,15 @@ export interface Me {
   codesOn: boolean;
   codesRequired: boolean;
   signedInWith: 'password' | 'oidc' | 'saml';
+  /** Where the organization works. Times are shown there, wherever the reader sits. */
+  timeZone: string;
   companies: { id: string; name: string }[];
 }
 /** What the sign-in page has to show next. */
 export type SignInStep = { next: 'done' } | { next: 'code' } | { next: 'set-up-codes' };
+
+/** The version that was on the screen. */
+const version = z.number().int().optional();
 
 // ------------------------------------------------ companies
 export const CompanyBody = z.object({
@@ -48,12 +53,13 @@ export const CompanyBody = z.object({
   /** How much a price may be above the order before somebody has to look. */
   priceTolerance: percent.default('2'),
   /** Invoices above this amount need an order number. Empty means never. */
-  orderNeededAbove: amount.nullish().transform((v) => v ?? null),
+  orderNeededAbove: limit.nullish().transform((v) => v ?? null),
   active: z.boolean().default(true),
+  version,
 });
 export type CompanyInput = z.input<typeof CompanyBody>;
-export const BranchBody = z.object({ companyId: id, name: text('the name'), city: optional(100), state: usState.nullish().transform((v) => v ?? null), taxRate: percent.nullish().transform((v) => v ?? null), active: z.boolean().default(true) });
-export const DepartmentBody = z.object({ companyId: id, branchId: id.nullish().transform((v) => v ?? null), name: text('the name'), code: optional(20), managerId: id.nullish().transform((v) => v ?? null), active: z.boolean().default(true) });
+export const BranchBody = z.object({ companyId: id, name: text('the name'), city: optional(100), state: usState.nullish().transform((v) => v ?? null), taxRate: percent.nullish().transform((v) => v ?? null), active: z.boolean().default(true), version });
+export const DepartmentBody = z.object({ companyId: id, branchId: id.nullish().transform((v) => v ?? null), name: text('the name'), code: optional(20), managerId: id.nullish().transform((v) => v ?? null), active: z.boolean().default(true), version });
 
 // ------------------------------------------------ people
 const GrantBody = z.object({ role: z.enum(ROLE_KEYS), companyId: id.nullable() });
@@ -68,7 +74,7 @@ export const PersonBody = z.object({
   title: optional(120),
   grants,
   /** The largest invoice they may approve. Empty means no limit of their own. */
-  approvalLimit: amount.nullish().transform((v) => v ?? null),
+  approvalLimit: limit.nullish().transform((v) => v ?? null),
   managerId: id.nullish().transform((v) => v ?? null),
   /** Needed when two roles do not go together. Auditors see it. */
   conflictReason: optional(500),

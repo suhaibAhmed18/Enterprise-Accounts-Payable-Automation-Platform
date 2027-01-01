@@ -89,6 +89,7 @@ export function CompanyForm({ company, onClose }: { company?: Company; onClose: 
         priceTolerance: String(tolerance),
         orderNeededAbove: orderAbove === null ? null : orderAbove.toFixed(2),
         active: company?.active ?? true,
+        version: company?.version,
       };
       return company ? api.put(`companies/${company.id}`, body) : api.post('companies', body);
     },
@@ -146,7 +147,7 @@ export function BranchForm({ company, branch, onClose }: { company: Company; bra
   const [taxRate, setTaxRate] = useState(branch?.taxRate ? String(Number(branch.taxRate)) : '');
   const { save, busy, fields } = useSave(
     () => {
-      const body = { companyId: company.id, name, city, state, taxRate: readRate(taxRate), active: branch?.active ?? true };
+      const body = { companyId: company.id, name, city, state, taxRate: readRate(taxRate), active: branch?.active ?? true, version: branch?.version };
       return branch ? api.put(`branches/${branch.id}`, body) : api.post('branches', body);
     },
     { done: branch ? `${name} saved` : `${name} added to ${company.name}`, then: onClose, refresh: ['org'] },
@@ -179,7 +180,7 @@ export function DepartmentForm({ company, branches, department, onClose }: { com
   const colleagues = useColleagues(company.id);
   const { save, busy, fields } = useSave(
     () => {
-      const body = { companyId: company.id, branchId, name, code, managerId, active: department?.active ?? true };
+      const body = { companyId: company.id, branchId, name, code, managerId, active: department?.active ?? true, version: department?.version };
       return department ? api.put(`departments/${department.id}`, body) : api.post('departments', body);
     },
     { done: department ? `${name} saved` : `${name} added to ${company.name}`, then: onClose, refresh: ['org'] },

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { sayDay, toDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
+import { useTime } from '@/lib/time';
 import { CodesSetup } from '@/parts/codes-setup';
 import { Facts, Failed, Flag, Loading, Page, Section } from '@/parts/page';
 import { Button, Confirm } from '@/ui';
@@ -172,9 +173,9 @@ function Devices() {
   );
 }
 
-const sayTime = (at: string) => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 function DeviceRow({ device: d }: { device: Device }) {
+  const sayTime = useTime();
   const name = sayDevice(d.agent);
   const end = useSave(() => api.delete(`auth/devices/${d.id}`), { done: `${name} is signed out`, refresh: ['devices'] });
   return (

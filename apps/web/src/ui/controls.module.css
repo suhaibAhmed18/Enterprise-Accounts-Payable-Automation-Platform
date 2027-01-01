@@ -9,6 +9,8 @@
   min-height: var(--control);
   padding: 9px 18px;
   border: 2px solid var(--ink);
+  /* Also readable where the text around it is white. */
+  color: var(--ink);
   font-weight: 700;
   line-height: 1.25;
   text-decoration: none;

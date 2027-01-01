@@ -167,6 +167,7 @@ export interface Branches {
   name: string;
   state: string | null;
   taxRate: Numeric | null;
+  version: Generated<number>;
 }
 
 export interface Comments {
@@ -199,6 +200,7 @@ export interface Companies {
   street: string | null;
   taxAccountId: string | null;
   taxRate: Numeric | null;
+  version: Generated<number>;
   zip: string | null;
 }
 
@@ -232,6 +234,7 @@ export interface Departments {
   id: Generated<string>;
   managerId: string | null;
   name: string;
+  version: Generated<number>;
 }
 
 export interface Files {
@@ -458,6 +461,7 @@ export interface Settings {
   passwordSignIn: Generated<boolean>;
   timeZone: Generated<string>;
   updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
 }
 
 export interface SupplierCompanies {

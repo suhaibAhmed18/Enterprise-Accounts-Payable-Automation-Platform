@@ -65,7 +65,7 @@
   outline-color: var(--white);
 }
 
-.inside > td {
+.ledger .inside > td {
   padding: 0;
 }
 
@@ -114,6 +114,10 @@
   .ledger th,
   .ledger td {
     padding-inline: 9px;
+  }
+
+  .ledger .inside > td {
+    padding: 0;
   }
 
   .row > * {

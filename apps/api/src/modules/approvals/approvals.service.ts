@@ -131,7 +131,7 @@ export class ApprovalsService {
         exists (select 1 from app.grants g where g.user_id = u.id and g.role in ('approver', 'controller', 'lead', 'purchasing') and (g.company_id is null or g.company_id = ${v.companyId})) as belongs,
         exists (select 1 from app.invoice_hands h where h.invoice_id = ${v.id} and h.user_id = u.id) as hands
       from every e join app.users u on u.id = e.id
-      left join lateral (select last_day, stand_in_id from app.absences where user_id = u.id and current_date between first_day and last_day order by last_day desc limit 1) a on true`.execute(trx);
+      left join lateral (select last_day, stand_in_id from app.absences where user_id = u.id and app.today() between first_day and last_day order by last_day desc limit 1) a on true`.execute(trx);
     return new Map(rows.rows.map((r) => [r.id, { id: r.id, name: r.name, active: r.active, belongs: r.belongs, limit: r.limit, hands: r.hands, away: r.until ? { until: r.until, standIn: r.standIn } : null }]));
   }
 

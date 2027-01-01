@@ -22,7 +22,8 @@ export const fakeReader: Reader = {
   async read(bytes) {
     const text = Buffer.from(bytes).toString().slice(5);
     if (text.startsWith('damaged')) throw Object.assign(new Error('This file is damaged and cannot be opened.'), { code: 'damaged' });
-    const { confidence = {}, lines, ...fields } = JSON.parse(text);
+    const { confidence = {}, lines, ...all } = JSON.parse(text);
+    const fields = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null && v !== ''));
     return {
       engine: 'text', pages: 1, words: [], problems: [],
       fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { value: String(v), confidence: confidence[k] ?? 0.97, box: { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.02 } }])),

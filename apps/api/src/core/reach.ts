@@ -12,7 +12,8 @@ for (const [net, bits] of [['fc00::', 7], ['::1', 128], ['::', 128]] as const) i
 const never = new BlockList();
 never.addSubnet('169.254.0.0', 16);
 never.addSubnet('fe80::', 10, 'ipv6');
-const hit = (list: BlockList, ip: string) => list.check(ip.replace(/^::ffff:/i, ''), isIP(ip.replace(/^::ffff:/i, '')) === 6 ? 'ipv6' : 'ipv4');
+// An IPv4 address can also be written as IPv6, such as ::ffff:a00:1 for 10.0.0.1. The list of Node.js knows both.
+const hit = (list: BlockList, ip: string) => list.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
 
 /** Checks addresses that somebody types into a form, so that our server cannot be used to look around inside the network. */
 @Injectable()

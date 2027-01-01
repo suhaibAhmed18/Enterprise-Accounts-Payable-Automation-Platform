@@ -3,6 +3,7 @@ import type { Page as Rows } from '@apex/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Check, CircleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { useTime } from '@/lib/time';
 import { api, query } from '@/lib/api';
 import { useSave } from '@/lib/save';
 import { Ledger } from '@/parts/ledger';
@@ -11,7 +12,7 @@ import { Button, DateRangeField, type Days, SearchSelect } from '@/ui';
 import { useOrg } from '../companies/org';
 import s from './audit.module.css';
 import { EntryPanel } from './entry';
-import { RECORDS, sayAction, sayRecord, sayTime } from './words';
+import { RECORDS, sayAction, sayRecord } from './words';
 
 export interface Entry {
   seq: number;
@@ -77,7 +78,7 @@ export default function Audit() {
       <div className={s.filters}>
         <SearchSelect label="Kind of record" value={entity} onChange={filter(setEntity)} options={KINDS} placeholder="All kinds" nothing="No such kind." />
         <SearchSelect label="Company" value={companyId} onChange={filter(setCompanyId)} options={(org.data?.companies ?? []).map((c) => ({ value: c.id, label: c.name, note: c.active ? undefined : 'Switched off' }))} placeholder="All companies" nothing="No company with this name." />
-        <DateRangeField label="Days" value={days} onChange={filter(setDays)} hint={days ? 'Days in the time zone of your organization. The times below are in yours.' : undefined} />
+        <DateRangeField label="Days" value={days} onChange={filter(setDays)} />
         {filtered && (
           <div className={s.clear}>
             <Button look="quiet" onClick={clear}>Show everything</Button>
@@ -113,6 +114,7 @@ export default function Audit() {
 
 /** On a phone the time stands below the day, so that there is room for what happened. */
 function When({ at }: { at: string }) {
+  const sayTime = useTime();
   const [time, ...day] = sayTime(at).split(', ').reverse();
   return (
     <time className={s.when} dateTime={at}>
@@ -129,6 +131,7 @@ const filterPage = (setPage: (page: number) => void, setOpen: (id: null) => void
 };
 
 function Result({ proof }: { proof: Proof & { at: string } }) {
+  const sayTime = useTime();
   const entries = proof.entries.toLocaleString('en-US');
   return (
     <div className={proof.good ? s.proof : `${s.proof} ${s.broken}`}>

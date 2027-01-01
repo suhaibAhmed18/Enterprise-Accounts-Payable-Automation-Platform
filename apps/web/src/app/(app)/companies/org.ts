@@ -15,6 +15,7 @@ export interface Company {
   priceTolerance: string;
   orderNeededAbove: string | null;
   active: boolean;
+  version: number;
 }
 export interface Branch {
   id: string;
@@ -24,6 +25,7 @@ export interface Branch {
   state: string | null;
   taxRate: string | null;
   active: boolean;
+  version: number;
 }
 export interface Department {
   id: string;
@@ -34,6 +36,7 @@ export interface Department {
   managerId: string | null;
   managerName: string | null;
   active: boolean;
+  version: number;
 }
 export interface Org {
   companies: Company[];

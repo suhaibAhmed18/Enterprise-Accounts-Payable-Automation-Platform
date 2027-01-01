@@ -15,7 +15,7 @@ export class Owners {
       const { rows } = await sql<{ id: string }>`
         select u.id from app.users u
         where u.active and exists (select 1 from app.grants g where g.user_id = u.id and g.role = ${role} and (g.company_id is null or g.company_id = ${companyId}))
-          and not exists (select 1 from app.absences a where a.user_id = u.id and current_date between a.first_day and a.last_day)
+          and not exists (select 1 from app.absences a where a.user_id = u.id and app.today() between a.first_day and a.last_day)
         order by array_position(${first.filter(Boolean)}::uuid[], u.id) nulls last,
           (select count(*) from app.problems p where p.owner_id = u.id and p.state = 'open'), u.id
         limit 1`.execute(trx);

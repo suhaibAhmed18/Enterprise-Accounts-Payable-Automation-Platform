@@ -2,7 +2,7 @@
 import { Field } from '@base-ui/react/field';
 import { Popover } from '@base-ui/react/popover';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { type DateRange, DayPicker, type PropsBase } from 'react-day-picker';
 import { cx } from '@/lib/cx';
 import { type Day, readDay, sayDay, showDay, toDate, toDay } from '@/lib/dates';
@@ -144,6 +144,7 @@ export interface Days {
 export function DateRangeField({ value, onChange, ...frame }: FieldProps & { value: Days | null; onChange: (days: Days) => void }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<DateRange>();
+  const ids = useId();
   return (
     <Frame {...frame} ownLabel>
       <Popover.Root
@@ -153,9 +154,11 @@ export function DateRangeField({ value, onChange, ...frame }: FieldProps & { val
           setOpen(next);
         }}
       >
-        <span className={s.label}>{frame.label}</span>
-        <Popover.Trigger className={s.box} disabled={frame.disabled} aria-label={`${frame.label}: ${value ? `${sayDay(value.from)} to ${sayDay(value.to)}` : 'not chosen'}`}>
-          <span className={s.value} data-placeholder={value ? undefined : ''}>
+        <span className={s.label} id={`${ids}-label`}>
+          {frame.label}
+        </span>
+        <Popover.Trigger className={s.box} disabled={frame.disabled} aria-labelledby={`${ids}-label ${ids}-value`}>
+          <span className={s.value} id={`${ids}-value`} data-placeholder={value ? undefined : ''}>
             {value ? `${sayDay(value.from)} to ${sayDay(value.to)}` : 'Choose the first and last day'}
           </span>
           <span className={s.block}>

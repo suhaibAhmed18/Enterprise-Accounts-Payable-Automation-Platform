@@ -11,6 +11,7 @@ import s from './settings.module.css';
 import { sayZone, timeZones } from './zones';
 
 interface Settings {
+  version: number;
   name: string;
   timeZone: string;
   codesRequired: boolean;
@@ -55,7 +56,7 @@ function SettingsForm({ now }: { now: Settings }) {
   const [warning, setWarning] = useState(false);
   const zones = useMemo(() => timeZones(now.timeZone), [now.timeZone]);
   // Codes that become required can send this very person to the page where they are set up, so the session is asked again.
-  const { save, busy, fields } = useSave(() => api.put('settings', { name, timeZone: timeZone ?? '', codesRequired, passwordSignIn }), { done: 'Settings saved', refresh: ['settings'], then: () => router.refresh() });
+  const { save, busy, fields } = useSave(() => api.put('settings', { name, timeZone: timeZone ?? '', codesRequired, passwordSignIn, version: now.version }), { done: 'Settings saved', refresh: ['settings'], then: () => router.refresh() });
 
   const newCodes = codesRequired && !now.codesRequired;
   const noPasswords = !passwordSignIn && now.passwordSignIn;

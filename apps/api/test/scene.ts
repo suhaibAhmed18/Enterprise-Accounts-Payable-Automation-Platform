@@ -2,8 +2,8 @@ import type { Rule } from '@apex/shared';
 import { type Client, PASSWORD, startWorld, type World } from './world.js';
 
 /** Northfield, as in the preview: three companies, the people who work there, their suppliers and orders. */
-export async function northfield() {
-  const w = await startWorld();
+export async function northfield(env: Record<string, string> = {}) {
+  const w = await startWorld(env);
   const mfg = await w.company('Northfield Manufacturing');
   const log = await w.company('Northfield Logistics');
   const people = {

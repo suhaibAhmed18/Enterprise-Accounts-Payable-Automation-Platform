@@ -4,7 +4,7 @@ import { BranchBody, CompanyBody, DepartmentBody, id, text } from '@apex/shared'
 import { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
-import { conflict, invalid, notFound } from '../../core/problem.js';
+import { changedMeanwhile, conflict, invalid, notFound } from '../../core/problem.js';
 import { changes, type Ctx, Work } from '../../core/work.js';
 
 const TAKEN: Record<string, string> = {
@@ -18,6 +18,7 @@ export const SettingsBody = z.object({
   timeZone: z.string().refine((z) => Intl.supportedValuesOf('timeZone').includes(z) || z === 'UTC', 'Choose a time zone from the list.'),
   codesRequired: z.boolean(),
   passwordSignIn: z.boolean(),
+  version: z.number().int().optional(),
 });
 
 @Injectable()
@@ -51,7 +52,9 @@ export class OrgService {
     return this.save(who, 'departments', 'department', departmentId, body, body.companyId);
   }
 
-  private async save(who: Actor, table: 'companies' | 'branches' | 'departments', entity: string, rowId: string | null, body: Record<string, unknown> & { name: string }, companyId: string | null) {
+  private async save(who: Actor, table: 'companies' | 'branches' | 'departments', entity: string, rowId: string | null, given: Record<string, unknown> & { name: string; version?: number }, companyId: string | null) {
+    const { version, ...rest } = given;
+    const body = rest as Record<string, unknown> & { name: string };
     try {
       return await this.work.run(who, async (ctx: Ctx) => {
         // The three tables share these columns. Kysely cannot follow a table name that changes, hence the plain types.
@@ -63,9 +66,10 @@ export class OrgService {
         }
         const before = await k.selectFrom(table).selectAll().where('id', '=', rowId).forUpdate().executeTakeFirst();
         if (!before || (companyId && before.companyId !== companyId)) throw notFound('This entry');
+        if (version !== undefined && version !== before.version) throw changedMeanwhile();
         const diff = changes(before, body);
         if (Object.keys(diff).length) {
-          await k.updateTable(table).set(body).where('id', '=', rowId).execute();
+          await k.updateTable(table).set({ ...body, version: before.version + 1 }).where('id', '=', rowId).execute();
           ctx.audit({ action: `${entity}.changed`, entity, entityId: rowId, companyId: companyId ?? rowId, label: body.name, data: diff });
         }
         return { id: rowId };
@@ -82,13 +86,14 @@ export class OrgService {
     const { one: _, updatedAt: __, data: ___, ...rest } = await this.work.read.selectFrom('settings').selectAll().executeTakeFirstOrThrow();
     return rest;
   }
-  async saveSettings(who: Actor, body: z.output<typeof SettingsBody>) {
+  async saveSettings(who: Actor, { version, ...body }: z.output<typeof SettingsBody>) {
     who.must('settings.edit', null, 'Only an administrator of all companies can change this.');
     await this.work.run(who, async (ctx) => {
       const before = await ctx.trx.selectFrom('settings').selectAll().forUpdate().executeTakeFirstOrThrow();
+      if (version !== undefined && version !== before.version) throw changedMeanwhile();
       const diff = changes(before, body);
       if (!Object.keys(diff).length) return;
-      await ctx.trx.updateTable('settings').set({ ...body, updatedAt: new Date() }).execute();
+      await ctx.trx.updateTable('settings').set({ ...body, version: before.version + 1, updatedAt: new Date() }).execute();
       ctx.audit({ action: 'settings.changed', entity: 'settings', label: body.name, data: diff });
     });
   }

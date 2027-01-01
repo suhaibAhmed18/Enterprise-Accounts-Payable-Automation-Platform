@@ -32,7 +32,7 @@ export class PeopleService {
         sql<boolean>`u.password_hash is null and u.last_seen_at is null`.as('invited'),
         grantsOfU.as('grants'),
         sql<{ from: string; to: string; standInId: string | null; standInName: string | null } | null>`(select jsonb_build_object('from', a.first_day, 'to', a.last_day, 'standInId', a.stand_in_id, 'standInName', s.name)
-          from app.absences a left join app.users s on s.id = a.stand_in_id where a.user_id = u.id and a.last_day >= current_date order by a.first_day limit 1)`.as('absence'),
+          from app.absences a left join app.users s on s.id = a.stand_in_id where a.user_id = u.id and a.last_day >= app.today() order by a.first_day limit 1)`.as('absence'),
         e.lit(1).as('one'),
       ]);
   }
@@ -184,7 +184,7 @@ export class PeopleService {
       if (!other?.active) throw wrong('standInId', 'This person does not work here any more.');
     }
     await this.work.run(who, async (ctx) => {
-      await ctx.trx.deleteFrom('absences').where('userId', '=', personId).where('lastDay', '>=', sql<string>`current_date`).execute();
+      await ctx.trx.deleteFrom('absences').where('userId', '=', personId).where('lastDay', '>=', sql<string>`app.today()`).execute();
       if (body) await ctx.trx.insertInto('absences').values({ userId: personId, firstDay: body.from, lastDay: body.to, standInId: body.standInId }).execute();
       ctx.audit({ action: body ? 'person.away' : 'person.back', entity: 'person', entityId: personId, label: person.name, data: body ?? {} });
     });

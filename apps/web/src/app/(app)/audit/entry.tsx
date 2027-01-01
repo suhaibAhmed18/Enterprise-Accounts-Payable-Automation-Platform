@@ -5,12 +5,14 @@ import { Facts } from '@/parts/page';
 import type { Org } from '../companies/org';
 import s from './audit.module.css';
 import type { Entry } from './page';
-import { readData, sayRecord, sayTime, sayValue } from './words';
+import { useTime } from '@/lib/time';
+import { readData, sayRecord, sayValue } from './words';
 
 const WHO = { person: '', system: ', by itself', key: ', a connected system' };
 
 /** What opens below a row: where it came from, and every value before and after. */
 export function EntryPanel({ entry: e, org }: { entry: Entry; org?: Org }) {
+  const sayTime = useTime();
   const { changed, changes } = readData(e.entity, e.data);
   // The trail keeps the ids of people, because names change. They are asked for only when an entry opens that needs them.
   const ids = [...new Set(changes.filter((c) => c.kind === 'person').flatMap((c) => [c.before, c.after]).filter((v): v is string => typeof v === 'string'))];
@@ -27,7 +29,7 @@ export function EntryPanel({ entry: e, org }: { entry: Entry; org?: Org }) {
         items={[
           ['Who', `${e.actorName}${WHO[e.actorKind]}`],
           ['From the address', e.ip ?? (e.actorKind === 'system' ? 'Inside Apex AP' : 'Not known')],
-          ['When', sayTime(e.at, true)],
+          ['When', sayTime(e.at, 'exact')],
           [sayRecord(e.entity), e.label],
           ['In the company', e.entity !== 'company' && e.companyName],
           ['Entry', e.seq.toLocaleString('en-US')],

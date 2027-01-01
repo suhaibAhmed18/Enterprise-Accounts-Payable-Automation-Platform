@@ -34,7 +34,9 @@ export const day = z
 export const amount = z.string().trim().regex(/^-?\d{1,13}(\.\d{1,2})?$/, 'Enter an amount like 1250.00.');
 export const price = z.string().trim().regex(/^-?\d{1,13}(\.\d{1,5})?$/, 'Enter a price like 46.50.');
 export const quantity = z.string().trim().regex(/^-?\d{1,11}(\.\d{1,5})?$/, 'Enter a quantity like 250.');
-export const percent = z.string().trim().regex(/^\d{1,2}(\.\d{1,4})?$/, 'Enter a percentage like 6 or 8.25.');
+export const percent = z.string().trim().regex(/^\d{1,2}(\.\d{1,4})?$/, 'Enter a percentage like 6 or 8.25.').refine((v) => Number(v) <= 99, 'Enter a percentage up to 99.');
+/** A limit. Below zero it would mean nothing. */
+export const limit = z.string().trim().regex(/^\d{1,13}(\.\d{1,2})?$/, 'Enter an amount like 5000.00.');
 export const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a code of three letters, like USD.');
 export const usState = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use the two letters of the state, like MI.');
 export const page = z.object({

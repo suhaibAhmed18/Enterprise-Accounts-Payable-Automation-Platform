@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
+import { useTime } from '@/lib/time';
 import { Facts } from '@/parts/page';
 import { Button, Confirm } from '@/ui';
 import { PersonForm } from './form';
@@ -13,6 +14,7 @@ import s from './people.module.css';
 /** What opens below a row: everything about one person, and what can be done. */
 export function PersonPanel({ person: p, roles }: { person: Person; roles: string[] }) {
   const { me } = useSession();
+  const sayTime = useTime();
   const [editing, setEditing] = useState(false);
   const act = (path: string, done: string) => ({ send: () => api.post(`people/${p.id}/${path}`), done });
   const invite = useSave(act('invite', '').send, { done: `Invitation sent to ${p.email}`, refresh: ['people'] });
@@ -30,7 +32,7 @@ export function PersonPanel({ person: p, roles }: { person: Person; roles: strin
           ['Reports to', p.managerName],
           ['Away', p.absence && `${sayDay(p.absence.from)} to ${sayDay(p.absence.to)}, ${p.absence.standInName ? `${p.absence.standInName} stands in` : 'nobody stands in'}`],
           ['Codes at sign-in', p.codesOn ? 'On' : 'Off'],
-          ['Last here', p.lastSeenAt ? new Date(p.lastSeenAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'Never'],
+          ['Last here', p.lastSeenAt ? sayTime(p.lastSeenAt) : 'Never'],
           ['Why these roles together', p.conflictReason],
         ]}
       />

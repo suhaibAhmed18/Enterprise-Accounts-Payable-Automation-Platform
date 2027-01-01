@@ -5,7 +5,7 @@ import { Actor, SYSTEM } from '../../core/actor.js';
 import type { Config } from '../../core/config.js';
 import { newToken, sha256, Vault } from '../../core/crypto.js';
 import { type Trx } from '../../core/db.js';
-import { FRESH_MINUTES } from '../../core/guard.js';
+import { FRESH_MINUTES, IDLE_HOURS } from '../../core/guard.js';
 import { invalid, Problem, signInFirst, wrong } from '../../core/problem.js';
 import { CONFIG } from '../../core/tokens.js';
 import { type Ctx, Work } from '../../core/work.js';
@@ -100,7 +100,7 @@ export class AuthService {
   async me(actor: Actor): Promise<Me> {
     const [user, settings, session, companies] = await Promise.all([
       this.work.read.selectFrom('users').select(['id', 'name', 'email', 'codesOnAt']).where('id', '=', actor.person).executeTakeFirstOrThrow(),
-      this.work.read.selectFrom('settings').select('codesRequired').executeTakeFirstOrThrow(),
+      this.work.read.selectFrom('settings').select(['codesRequired', 'timeZone']).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('sessions').select('signedInWith').where('id', '=', actor.session!.id).executeTakeFirstOrThrow(),
       this.work.read.selectFrom('companies').select(['id', 'name']).where('active', '=', true).orderBy('name').execute(),
     ]);
@@ -114,6 +114,7 @@ export class AuthService {
       codesOn: user.codesOnAt !== null,
       codesRequired: settings.codesRequired,
       signedInWith: session.signedInWith as Me['signedInWith'],
+      timeZone: settings.timeZone,
       companies: all ? companies : companies.filter((c) => actor.grants.some((g: Grant) => g.companyId === c.id)),
     };
   }
@@ -262,7 +263,7 @@ export class AuthService {
   }
 
   async devices(actor: Actor) {
-    const rows = await this.work.read.selectFrom('sessions').select(['id', 'createdAt', 'seenAt', 'ip', 'agent']).where('userId', '=', actor.person).where('complete', '=', true).where('expiresAt', '>', new Date()).orderBy('seenAt', 'desc').execute();
+    const rows = await this.work.read.selectFrom('sessions').select(['id', 'createdAt', 'seenAt', 'ip', 'agent']).where('userId', '=', actor.person).where('complete', '=', true).where('expiresAt', '>', new Date()).where('seenAt', '>', new Date(Date.now() - IDLE_HOURS * 3_600_000)).orderBy('seenAt', 'desc').execute();
     return rows.map((r) => ({ ...r, current: r.id === actor.session!.id }));
   }
   async endDevice(actor: Actor, id: string): Promise<void> {
