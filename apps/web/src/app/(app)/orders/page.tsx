@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
-import list from '@/parts/list.module.css';
 import { Empty, Failed, Flag, Loading, Page } from '@/parts/page';
 import { Button, SearchField, Select } from '@/ui';
 import { OrderForm } from './form';
@@ -28,13 +28,12 @@ export default function Orders() {
   const filtered = search || state !== 'open' || companyId !== 'all';
   return (
     <Page title="Orders" intro="What was ordered, and how much of it was invoiced so far. Invoices are compared with these prices and quantities." actions={add}>
-      <div className={list.filters}>
-        <SearchField label="Find an order" value={search} onChange={filter(setSearch)} placeholder="Number or supplier" />
+      <Filters set={(state === 'open' ? 0 : 1) + (companyId === 'all' ? 0 : 1)} find={<SearchField label="Find an order" value={search} onChange={filter(setSearch)} placeholder="Number or supplier" />}>
         <Select label="Show" value={state} onChange={filter(setState)} options={[...Object.entries(ORDER_STATES).map(([value, label]) => ({ value, label })), { value: 'all', label: 'All orders' }]} />
         {me.companies.length > 1 && <Select label="Company" value={companyId} onChange={filter(setCompanyId)} options={[{ value: 'all', label: 'All companies' }, ...me.companies.map((c) => ({ value: c.id, label: c.name }))]} />}
-      </div>
-      {rows.isError ? <Failed error={rows.error} again={() => void rows.refetch()} /> : !rows.data ? <Loading what="orders" /> : rows.data.rows.length === 0 ? (
-        filtered ? <Empty title="No order fits">Check the number, or show all orders.</Empty> : <Empty title="No open orders" action={add}>Orders arrive by themselves from your ERP once a company is connected. Purchasing can also add them by hand.</Empty>
+      </Filters>
+      {rows.isError ? <Failed error={rows.error} again={() => void rows.refetch()} /> : !rows.data ? <Loading what="orders" rows={9} /> : rows.data.rows.length === 0 ? (
+        filtered ? <Empty scene="search" title="No order fits">Check the number, or show all orders.</Empty> : <Empty title="No open orders" action={add}>Orders arrive by themselves from your ERP once a company is connected. Purchasing can also add them by hand.</Empty>
       ) : (
         <Ledger
           label="Orders"

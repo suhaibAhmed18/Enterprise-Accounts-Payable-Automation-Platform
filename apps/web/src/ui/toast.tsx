@@ -2,6 +2,7 @@
 import { Toast } from '@base-ui/react/toast';
 import { Check, CircleAlert, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { feel } from '@/lib/phone';
 import o from './overlays.module.css';
 
 /** Wraps the app once. Messages appear in the lower right corner and can be reached with F6. */
@@ -49,6 +50,7 @@ export function useMessages() {
   const { add, close } = Toast.useToastManager();
   return {
     done: (title: string, { text, undo }: Extra = {}) => {
+      feel(12);
       const id: string = add({
         title,
         description: text,
@@ -62,6 +64,7 @@ export function useMessages() {
       });
     },
     failed: (title: string, text?: string) => {
+      feel([18, 50, 18]);
       add({ title, description: text, type: 'error', priority: 'high', timeout: 0 });
     },
   };

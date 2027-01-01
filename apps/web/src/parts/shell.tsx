@@ -1,86 +1,119 @@
 'use client';
 import type { Permission } from '@apex/shared';
-import { Menu as MenuIcon, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, ScrollText, Stamp, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ComponentType, type ReactNode, useState } from 'react';
 import { api } from '@/lib/api';
+import { useKeyboardSpace, useOnline } from '@/lib/phone';
 import { useSession } from '@/lib/session';
-import { Button, Press } from '@/ui';
+import { tabsFor } from '@/lib/start';
+import { Press, Sheet } from '@/ui';
 import { Logo } from './logo';
 import s from './shell.module.css';
 
-const WORK: { href: string; label: string; need: Permission }[] = [
-  { href: '/invoices', label: 'Invoices', need: 'invoices.view' },
-  { href: '/exceptions', label: 'Exceptions', need: 'invoices.view' },
-  { href: '/approvals', label: 'Approvals', need: 'invoices.view' },
-  { href: '/suppliers', label: 'Suppliers', need: 'suppliers.view' },
-  { href: '/orders', label: 'Orders', need: 'orders.view' },
-  { href: '/reports', label: 'Reports', need: 'reports.view' },
+interface Place { href: string; label: string; need: Permission; icon?: ComponentType<{ size?: number; 'aria-hidden'?: 'true' }> }
+const WORK: Place[] = [
+  { href: '/invoices', label: 'Invoices', need: 'invoices.view', icon: FileText },
+  { href: '/exceptions', label: 'Exceptions', need: 'invoices.view', icon: TriangleAlert },
+  { href: '/approvals', label: 'Approvals', need: 'invoices.view', icon: Stamp },
+  { href: '/suppliers', label: 'Suppliers', need: 'suppliers.view', icon: Truck },
+  { href: '/orders', label: 'Orders', need: 'orders.view', icon: ClipboardList },
+  { href: '/reports', label: 'Reports', need: 'reports.view', icon: ChartColumn },
 ];
-const SETUP: typeof WORK = [
+const SETUP: Place[] = [
   { href: '/rules', label: 'Approval rules', need: 'rules.view' },
-  { href: '/companies', label: 'Companies', need: 'org.edit' },
-  { href: '/people', label: 'People', need: 'people.edit' },
-  { href: '/connections', label: 'Connections', need: 'erp.view' },
-  { href: '/audit', label: 'Audit trail', need: 'audit.view' },
+  { href: '/companies', label: 'Companies', need: 'org.edit', icon: Building2 },
+  { href: '/people', label: 'People', need: 'people.edit', icon: Users },
+  { href: '/connections', label: 'Connections', need: 'erp.view', icon: Link2 },
+  { href: '/audit', label: 'Audit trail', need: 'audit.view', icon: ScrollText },
   { href: '/settings', label: 'Settings', need: 'settings.edit' },
 ];
+
+/** How much waits for this person. The pages behind the numbers keep them fresh. */
+function useWaiting(): Record<string, number> {
+  const { can } = useSession();
+  const on = can('invoices.view');
+  const approvals = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ waiting: unknown[] }>('approvals'), enabled: on, refetchInterval: 60_000 });
+  const stuck = useQuery({ queryKey: ['stuck', 'mine'], queryFn: () => api.get<{ total: number }>('invoices/stuck?mine=true&size=1'), enabled: on, refetchInterval: 60_000 });
+  return { '/approvals': approvals.data?.waiting.length ?? 0, '/exceptions': stuck.data?.total ?? 0 };
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   const { me, can } = useSession();
   const path = usePathname();
-  const [open, setOpen] = useState(false);
-  const setup = SETUP.filter((l) => can(l.need));
-  const links = (list: typeof WORK) =>
+  const online = useOnline();
+  const waiting = useWaiting();
+  const [more, setMore] = useState(false);
+  useKeyboardSpace();
+  const close = () => setMore(false);
+  const here = (href: string) => (path === href ? ('page' as const) : path.startsWith(`${href}/`) ? ('true' as const) : undefined);
+  const count = (href: string) => (waiting[href] ? <span className={s.count}>{waiting[href]}<span className="hidden-text"> waiting for you</span></span> : null);
+  const links = (list: Place[]) =>
     list
       .filter((l) => can(l.need))
       .map((l) => (
         <li key={l.href}>
-          <Link href={l.href} aria-current={path === l.href ? 'page' : path.startsWith(`${l.href}/`) ? 'true' : undefined} onClick={() => setOpen(false)}>
-            {l.label}
+          <Link href={l.href} aria-current={here(l.href)} onClick={close}>
+            {l.label} {count(l.href)}
           </Link>
         </li>
       ));
+  const everything = (id: string) => (
+    <>
+      <nav aria-label="Main">
+        <ul>{links(WORK)}</ul>
+        {SETUP.some((l) => can(l.need)) && (
+          <>
+            <h2 id={id}>Setup</h2>
+            <ul aria-labelledby={id}>{links(SETUP)}</ul>
+          </>
+        )}
+      </nav>
+      <div className={s.me}>
+        <Link href="/account" aria-current={here('/account')} onClick={close}>
+          {me.name}
+        </Link>
+        <Press onClick={() => void api.post('auth/sign-out').finally(() => location.assign('/sign-in'))}>Sign out</Press>
+      </div>
+    </>
+  );
+  const tabs = tabsFor(me.grants.map((g) => g.role)).flatMap((href) => [...WORK, ...SETUP].find((l) => l.href === href && can(l.need)) ?? []);
   return (
     <div className={s.app}>
       <a className={s.skip} href="#content">
         Skip to the content
       </a>
       <header className={s.rail}>
-        <div className={s.bar}>
-          <Link href="/" className={s.home} aria-label="Apex AP, start page">
-            <Logo />
-          </Link>
-          <div className={s.toggle}>
-            <Button look="quiet" icon={open ? <X size={20} /> : <MenuIcon size={20} />} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
-              Menu
-            </Button>
-          </div>
-        </div>
-        <div className={open ? `${s.menu} ${s.open}` : s.menu} id="menu">
-          <nav aria-label="Main">
-            <ul>{links(WORK)}</ul>
-            {setup.length > 0 && (
-              <>
-                <h2 id="setup">Setup</h2>
-                <ul aria-labelledby="setup">{links(SETUP)}</ul>
-              </>
-            )}
-          </nav>
-          <div className={s.me}>
-            <Link href="/account" aria-current={path === '/account' ? 'page' : undefined} onClick={() => setOpen(false)}>
-              {me.name}
-            </Link>
-            <Press onClick={() => void api.post('auth/sign-out').finally(() => location.assign('/sign-in'))}>
-              Sign out
-            </Press>
-          </div>
-        </div>
+        <Link href="/" className={s.home} aria-label="Apex AP, start page">
+          <Logo />
+        </Link>
+        <div className={s.menu}>{everything('setup')}</div>
       </header>
       <main className={s.main} id="content" tabIndex={-1}>
+        {!online && (
+          <p className={s.offline} role="status">
+            <WifiOff size={20} aria-hidden="true" /> You are offline. What you see may be old, and nothing can be saved.
+          </p>
+        )}
         {children}
       </main>
+      <nav className={s.tabs} aria-label="Most used">
+        {tabs.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} aria-current={here(href)}>
+            <span>{Icon && <Icon size={23} aria-hidden="true" />}{count(href)}</span>
+            {label}
+          </Link>
+        ))}
+        <Press aria-haspopup="dialog" aria-current={tabs.some((t) => here(t.href)) ? undefined : 'true'} onClick={() => setMore(true)}>
+          <span><Ellipsis size={23} aria-hidden="true" /></span>
+          More
+        </Press>
+      </nav>
+      <Sheet title="Apex AP" open={more} onOpenChange={setMore}>
+        <div className={s.menu}>{everything('setup-more')}</div>
+      </Sheet>
     </div>
   );
 }

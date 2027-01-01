@@ -3,6 +3,7 @@ import { type Page as Rows, showMoney } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, query } from '@/lib/api';
+import { sayDay } from '@/lib/dates';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
 import { FormDialog } from '@/parts/form';
@@ -72,7 +73,7 @@ const SUBJECT: Record<string, string> = { price: 'Price on invoice', quantity: '
 function letter(v: Invoice, p?: Problem): string {
   const rows = p?.words.compare?.rows.map(([label, left, right]) => `${label}: ${p.words.compare!.left} ${left}, your invoice ${right}`).join('\n');
   const ask = p?.kind === 'order_missing' || p?.kind === 'order_unknown' ? 'Please tell us which purchase order this invoice belongs to.' : 'Please send us a corrected invoice, or tell us why this is right.';
-  return `Hello,\n\nwe have a question about your invoice ${v.number ?? ''} of ${v.invoiceDate ?? 'this month'} to ${v.companyName}.\n\n${p ? `${p.words.head}${rows ? `\n\n${rows}` : ''}\n\n` : ''}${ask}\n\nThank you`;
+  return `Hello,\n\nwe have a question about your invoice ${v.number ?? ''} of ${v.invoiceDate ? sayDay(v.invoiceDate) : 'this month'} to ${v.companyName}.\n\n${p ? `${p.words.head}${rows ? `\n\n${rows}` : ''}\n\n` : ''}${ask}\n\nThank you`;
 }
 export function Ask({ v, problem, onClose, tone }: Base & { problem?: Problem }) {
   const [subject, setSubject] = useState(`${SUBJECT[problem?.kind ?? ''] ?? 'Question about invoice'} ${v.number ?? ''}`.trim());

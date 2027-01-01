@@ -7,6 +7,7 @@ export { Menu, type MenuEntry } from './menu';
 export { MoneyField, NumberField } from './number';
 export { Scroll } from './scroll';
 export { MultiSelect, type Option, type OptionGroup, SearchSelect, Select } from './select';
+export { Sheet } from './sheet';
 export { RangeSlider, Slider } from './slider';
 export { Tabs } from './tabs';
 export { Tip } from './tip';

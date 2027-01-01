@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTime } from '@/lib/time';
 import { api, query } from '@/lib/api';
 import { useSave } from '@/lib/save';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
 import { Empty, Failed, Loading, Page } from '@/parts/page';
 import { Button, DateRangeField, type Days, SearchSelect } from '@/ui';
@@ -80,8 +81,7 @@ export default function Audit() {
     >
       <div role="status">{proof?.good && <Result proof={proof} />}</div>
       <div role="alert">{proof && !proof.good && <Result proof={proof} />}</div>
-      <div className={s.filters}>
-        <SearchSelect label="Kind of record" value={entity} onChange={filter(setEntity)} options={KINDS} placeholder="All kinds" nothing="No such kind." />
+      <Filters set={(companyId ? 1 : 0) + (days ? 1 : 0)} find={<SearchSelect label="Kind of record" value={entity} onChange={filter(setEntity)} options={KINDS} placeholder="All kinds" nothing="No such kind." />}>
         <SearchSelect label="Company" value={companyId} onChange={filter(setCompanyId)} options={(org.data?.companies ?? []).map((c) => ({ value: c.id, label: c.name, note: c.active ? undefined : 'Switched off' }))} placeholder="All companies" nothing="No company with this name." />
         <DateRangeField label="Days" value={days} onChange={filter(setDays)} />
         {filtered && (
@@ -89,11 +89,11 @@ export default function Audit() {
             <Button look="quiet" onClick={clear}>Show everything</Button>
           </div>
         )}
-      </div>
+      </Filters>
       {list.isError ? (
         <Failed error={list.error} again={() => void list.refetch()} />
       ) : !list.data ? (
-        <Loading what="entries" />
+        <Loading what="entries" rows={9} />
       ) : list.data.rows.length === 0 ? (
         <Empty title={filtered ? 'Nothing happened here' : 'Nothing yet'}>{filtered ? 'Choose more days, another company or another kind of record.' : 'The first change in Apex AP starts the trail.'}</Empty>
       ) : (

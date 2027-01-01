@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { toDay } from '@/lib/dates';
 import { useSession } from '@/lib/session';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
-import list from '@/parts/list.module.css';
 import { Empty, Failed, Loading, Page, Section } from '@/parts/page';
 import { DateRangeField, type Days, Segments, Select } from '@/ui';
 import { Bars, Columns } from './charts';
@@ -43,11 +43,10 @@ export default function Reports() {
   const t = r?.total;
   return (
     <Page title="Reports" intro="How invoices move through your companies, and what holds them up.">
-      <div className={list.filters}>
-        <Select label="Period" value={period} onChange={(p) => { setPeriod(p); if (PERIODS[p]) setDays(PERIODS[p]()); }} options={[{ value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }, { value: 'own', label: 'Other days' }]} />
+      <Filters set={companyId === 'all' ? 0 : 1} find={<Select label="Period" value={period} onChange={(p) => { setPeriod(p); if (PERIODS[p]) setDays(PERIODS[p]()); }} options={[{ value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'month', label: 'This month' }, { value: 'year', label: 'This year' }, { value: 'own', label: 'Other days' }]} />}>
         <DateRangeField label="Invoices that arrived" value={days} onChange={(d) => { setDays(d); setPeriod('own'); }} />
         {companies.length > 1 && <Select label="Company" value={companyId} onChange={setCompanyId} options={[{ value: 'all', label: 'All companies' }, ...companies.map((c) => ({ value: c.id, label: c.name }))]} />}
-      </div>
+      </Filters>
       {report.isError ? <Failed error={report.error} again={() => void report.refetch()} /> : !r || !t ? <Loading what="the report" /> : t.arrived === 0 ? <Empty title="Nothing arrived in this time">Choose a longer period, or another company.</Empty> : (
         <>
           <dl className={s.numbers}>

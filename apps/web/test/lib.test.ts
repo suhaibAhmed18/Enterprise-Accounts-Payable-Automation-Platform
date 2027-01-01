@@ -1,4 +1,4 @@
-import { startOf } from '@/lib/start';
+import { startOf, tabsFor } from '@/lib/start';
 import { describe, expect, it } from 'vitest';
 import { readDay, sayDay, showDay, toDate, toDay } from '@/lib/dates';
 import { refuseFile, showSize } from '@/lib/files';
@@ -45,4 +45,10 @@ describe('checking a file before it is sent', () => {
 
 it('starts everybody where their work waits, and nobody where they may not look', () => {
   expect([startOf(['clerk']), startOf(['approver']), startOf(['approver', 'purchasing']), startOf(['auditor']), startOf(['admin']), startOf([])]).toEqual(['/exceptions', '/approvals', '/exceptions', '/invoices', '/companies', '/account']);
+});
+
+it('puts three places at the thumb that the person may open', () => {
+  expect(tabsFor(['lead'])).toEqual(['/exceptions', '/approvals', '/invoices']);
+  expect(tabsFor(['approver'])[0]).toBe('/approvals');
+  expect(tabsFor(['admin'])).toEqual(['/companies', '/people', '/connections']);
 });

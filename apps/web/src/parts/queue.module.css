@@ -99,15 +99,34 @@
 }
 
 .note {
-  padding: 8px 20px 26px;
+  display: grid;
+  gap: 16px;
+  padding: 22px 20px 26px;
   color: var(--soft);
 }
 
+.wait {
+  padding: 2px 20px;
+}
+
+/* The way back, always in reach at the top. */
 .back {
-  display: inline-block;
-  padding: 14px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(13px + env(safe-area-inset-top)) 20px 13px 12px;
+  background: var(--cobalt);
+  color: var(--white);
   font-weight: 700;
-  text-underline-offset: 4px;
+  text-decoration: none;
+}
+
+.back:focus-visible {
+  outline-color: var(--white);
+  outline-offset: -4px;
 }
 
 .nothing,
@@ -173,5 +192,52 @@
   .desk[data-open='true'] > .list,
   .desk[data-open='false'] > .right {
     display: none;
+  }
+
+  /* Opening goes forward, going back comes from the other side. */
+  .desk[data-open='true'] > .right {
+    min-height: 100dvh;
+    background: var(--white);
+    animation: forward 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .desk[data-open='false'] > .list {
+    animation: back 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* One line of kinds that slides under the finger, instead of three lines above the list. */
+  .groups[role='group'] {
+    flex-wrap: nowrap;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .groups::-webkit-scrollbar {
+    display: none;
+  }
+
+  .group {
+    flex: none;
+    min-height: 44px;
+  }
+
+  .item {
+    padding-block: 15px 16px;
+  }
+}
+
+@keyframes forward {
+  from {
+    opacity: 0.4;
+    translate: 42px 0;
+  }
+}
+
+@keyframes back {
+  from {
+    opacity: 0.4;
+    translate: -28px 0;
   }
 }

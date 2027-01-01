@@ -1,6 +1,7 @@
 'use client';
 import { GROUPS, type ProblemGroup, showMoney } from '@apex/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { type CSSProperties, useState } from 'react';
@@ -8,6 +9,7 @@ import { api, query } from '@/lib/api';
 import { sayAge } from '@/lib/time';
 import type { Problem } from '@/parts/invoice/types';
 import { InvoiceWork } from '@/parts/invoice/work';
+import { Art } from '@/parts/art';
 import { Failed, Loading } from '@/parts/page';
 import q from '@/parts/queue.module.css';
 import { Press, Switch } from '@/ui';
@@ -47,8 +49,8 @@ export default function Exceptions() {
           </div>
           <div className={q.groups}><Switch label="Only what I have" checked={mine} onChange={setMine} /></div>
         </div>
-        {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.note}><Loading what="invoices" /></div> : rows.length === 0 ? (
-          <p className={q.note}>{mine ? 'Nothing is waiting for you.' : group ? 'Nothing of this kind is stuck.' : all === 0 ? 'Nothing is stuck. Every invoice is on its way.' : ''}</p>
+        {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.wait}><Loading what="invoices" rows={8} /></div> : rows.length === 0 ? (
+          <div className={q.note}><Art scene="clear" /><p>{mine ? 'Nothing is waiting for you.' : group ? 'Nothing of this kind is stuck.' : all === 0 ? 'Nothing is stuck. Every invoice is on its way.' : ''}</p></div>
         ) : (
           <ol>
             {rows.map((r) => (
@@ -67,7 +69,7 @@ export default function Exceptions() {
       </section>
       <div className={q.right}>
         <h1 className={q.title}>Stuck invoice</h1>
-        <Link className={q.back} href="/exceptions">Back to the list</Link>
+        <Link className={q.back} href="/exceptions"><ChevronLeft size={22} aria-hidden="true" /> Stuck invoices</Link>
         {shown ? <InvoiceWork key={shown} id={shown} /> : <p className={q.nothing}>Nothing is stuck. New trouble appears here by itself.</p>}
       </div>
     </div>

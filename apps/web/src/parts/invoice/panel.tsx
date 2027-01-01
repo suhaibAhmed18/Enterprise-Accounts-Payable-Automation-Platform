@@ -2,7 +2,7 @@
 import { INVOICE_STATES, showMoney } from '@apex/shared';
 import { Check, Clock, X } from 'lucide-react';
 import Link from 'next/link';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
@@ -84,23 +84,23 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
         <h3>{mine ? 'You have' : `${p.owner.name} ${p.owner.id ? 'has' : 'should have'}`} had it for {sayAge(p.since)}</h3>
         <p>{p.words.next}</p>
       </div>
-      <div className={s.acts}>
-        {second && (
-          <Confirm tone="coral" trigger={<Button look="main" busy={confirm.busy}>Confirm the new account</Button>} title={`Confirm the account ending ${change.last4}?`} confirm="Confirm the new account" onConfirm={() => void confirm.save()}>
+      <Acts items={[
+        second && (
+          <Confirm key="confirm" tone="coral" trigger={<Button look="main" busy={confirm.busy}>Confirm the new account</Button>} title={`Confirm the account ending ${change.last4}?`} confirm="Confirm the new account" onConfirm={() => void confirm.save()}>
             <p>From now on, invoices of {v.supplierName} with this account pass. You are the second person, so your name stands behind it.</p>
           </Confirm>
-        )}
-        {steps.map((x, i) => <Button key={x.label} look={i === 0 && !second ? 'main' : 'plain'} onClick={x.go}>{x.label}</Button>)}
-        {p.kind === 'bank' && change && change.state !== 'refused' && p.canWork && (
-          <Confirm tone="coral" danger trigger={<Button busy={refuse.busy}>Refuse the new account</Button>} title="Refuse the new account?" confirm="Refuse the new account" cancel="Keep checking" onConfirm={() => void refuse.save()}>
+        ),
+        ...steps.map((x, i) => <Button key={x.label} look={i === 0 && !second ? 'main' : 'plain'} onClick={x.go}>{x.label}</Button>),
+        p.kind === 'bank' && change && change.state !== 'refused' && p.canWork && (
+          <Confirm key="refuse" tone="coral" danger trigger={<Button busy={refuse.busy}>Refuse the new account</Button>} title="Refuse the new account?" confirm="Refuse the new account" cancel="Keep checking" onConfirm={() => void refuse.save()}>
             <p>{v.supplierName} keeps the account on file. This invoice stays on hold until you reject it.</p>
           </Confirm>
-        )}
-        {!mine && p.owner.id && p.canWork && <Button busy={remind.busy} onClick={() => void remind.save()}>Remind {p.owner.name.split(' ')[0]}</Button>}
-        {p.canWork && !['approver', 'export'].includes(p.kind) && <Button onClick={() => setOpen('give')}>Pass to someone else</Button>}
-        {edit && !['unsure', 'missing', 'coding', 'sum'].includes(p.kind) && <Button onClick={onEdit}>Correct the invoice</Button>}
-        {v.can.reject && !['duplicate', 'supplier_blocked'].includes(p.kind) && <Button onClick={() => setOpen('reject')}>Reject invoice</Button>}
-      </div>
+        ),
+        !mine && p.owner.id && p.canWork && <Button key="remind" busy={remind.busy} onClick={() => void remind.save()}>Remind {p.owner.name.split(' ')[0]}</Button>,
+        p.canWork && !['approver', 'export'].includes(p.kind) && <Button key="give" onClick={() => setOpen('give')}>Pass to someone else</Button>,
+        edit && !['unsure', 'missing', 'coding', 'sum'].includes(p.kind) && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
+        v.can.reject && !['duplicate', 'supplier_blocked'].includes(p.kind) && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
+      ]} />
       {open === 'accept' && <Accept v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'ask' && <Ask v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'give' && <Give v={v} problem={p} tone={p.tone} onClose={close} />}
@@ -112,6 +112,18 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
       {open === 'called' && change && <CallForm name={v.supplierName ?? 'the supplier'} phone={v.supplierPhone} change={change} onClose={close} />}
       {open === 'send' && <SendAgain v={v} problem={p} tone={p.tone} onClose={close} />}
     </section>
+  );
+}
+
+/** Everything that can be done. On a phone the most useful step stands at the thumb and stays there, the others stand below the story. */
+function Acts({ items, first = 1 }: { items: ReactNode[]; /** How many stay at the thumb. */ first?: number }) {
+  const all = items.filter(Boolean);
+  if (!all.length) return null;
+  return (
+    <div className={s.acts}>
+      {first > 0 && <div className={s.lead}>{all.slice(0, first)}</div>}
+      {all.slice(first)}
+    </div>
   );
 }
 
@@ -163,14 +175,17 @@ function Calm({ v, onEdit }: { v: Invoice; onEdit: () => void }) {
           ))}
         </ol>
       )}
-      <div className={`${s.acts} ${s.last}`}>
-        {v.can.decide && <Button look="main" onClick={() => setOpen('approve')}>Approve {amount}</Button>}
-        {v.can.decide && <Button onClick={() => setOpen('refuse')}>Reject invoice</Button>}
-        {v.state === 'approval' && v.can.pass && <Button onClick={() => setOpen('pass')}>Pass to someone else</Button>}
-        {v.can.edit && <Button onClick={onEdit}>Correct the invoice</Button>}
-        {v.can.reject && !v.can.decide && <Button onClick={() => setOpen('reject')}>Reject invoice</Button>}
-        {v.can.reopen && <Button onClick={() => setOpen('reopen')}>Open again</Button>}
-      </div>
+      <Acts
+        first={v.can.decide ? 2 : 0}
+        items={[
+          v.can.decide && <Button key="approve" look="main" onClick={() => setOpen('approve')}>Approve {amount}</Button>,
+          v.can.decide && <Button key="refuse" onClick={() => setOpen('refuse')}>Reject invoice</Button>,
+          v.state === 'approval' && v.can.pass && <Button key="pass" onClick={() => setOpen('pass')}>Pass to someone else</Button>,
+          v.can.edit && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
+          v.can.reject && !v.can.decide && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
+          v.can.reopen && <Button key="reopen" onClick={() => setOpen('reopen')}>Open again</Button>,
+        ]}
+      />
       {open === 'approve' && <Approve v={v} onClose={close} />}
       {open === 'refuse' && <Reason v={v} what="refuse" onClose={close} />}
       {open === 'reject' && <Reason v={v} what="reject" onClose={close} />}

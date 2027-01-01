@@ -5,8 +5,8 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { api, query } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
-import list from '@/parts/list.module.css';
 import { Empty, Failed, Flag, Loading, Page } from '@/parts/page';
 import { Button, SearchField, Select } from '@/ui';
 import { SupplierForm } from './forms';
@@ -27,12 +27,11 @@ export default function Suppliers() {
   const filtered = search || show !== 'all';
   return (
     <Page title="Suppliers" intro="Who sends you invoices, and the accounts that were confirmed for paying them." actions={add}>
-      <div className={list.filters}>
-        <SearchField label="Find a supplier" value={search} onChange={filter(setSearch)} placeholder="Name, email or number in the ERP" />
+      <Filters set={show === 'all' ? 0 : 1} find={<SearchField label="Find a supplier" value={search} onChange={filter(setSearch)} placeholder="Name, email or number in the ERP" />}>
         <Select label="Show" value={show} onChange={filter(setShow)} options={[{ value: 'all', label: 'All suppliers' }, { value: 'bank', label: 'With a new account to check' }, { value: 'blocked', label: 'Blocked' }]} />
-      </div>
-      {rows.isError ? <Failed error={rows.error} again={() => void rows.refetch()} /> : !rows.data ? <Loading what="suppliers" /> : rows.data.rows.length === 0 ? (
-        filtered ? <Empty title={show === 'bank' && !search ? 'No new accounts to check' : 'No supplier fits'}>{show === 'bank' && !search ? 'When an invoice names an account that is not on file, it waits here until two people have checked it.' : 'Check the spelling, or show all suppliers.'}</Empty>
+      </Filters>
+      {rows.isError ? <Failed error={rows.error} again={() => void rows.refetch()} /> : !rows.data ? <Loading what="suppliers" rows={9} /> : rows.data.rows.length === 0 ? (
+        filtered ? <Empty scene="search" title={show === 'bank' && !search ? 'No new accounts to check' : 'No supplier fits'}>{show === 'bank' && !search ? 'When an invoice names an account that is not on file, it waits here until two people have checked it.' : 'Check the spelling, or show all suppliers.'}</Empty>
           : <Empty title="No suppliers yet" action={add}>They arrive by themselves from your ERP once a company is connected. You can also add them by hand.</Empty>
       ) : (
         <Ledger

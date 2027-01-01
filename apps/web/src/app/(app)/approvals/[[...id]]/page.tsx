@@ -1,13 +1,16 @@
 'use client';
 import { INVOICE_STATES, type InvoiceState, showMoney } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { sayDay } from '@/lib/dates';
+import { isSmall } from '@/lib/phone';
 import { sayAge } from '@/lib/time';
 import { InvoiceWork } from '@/parts/invoice/work';
+import { Art } from '@/parts/art';
 import { Failed, Loading } from '@/parts/page';
 import q from '@/parts/queue.module.css';
 import { Press } from '@/ui';
@@ -23,6 +26,14 @@ export default function Approvals() {
   const [view, setView] = useState<'waiting' | 'decided'>('waiting');
   const list = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<Approvals>('approvals'), refetchInterval: 60_000 });
   const open = id?.[0] ?? null;
+  const router = useRouter();
+  // On a phone the list comes back by itself after a decision, with what still waits.
+  const here = Boolean(open && list.data?.waiting.some((w) => w.id === open));
+  const was = useRef(here);
+  useEffect(() => {
+    if (was.current && !here && open && isSmall()) router.replace('/approvals');
+    was.current = here;
+  }, [here, open, router]);
   const shown = open ?? (view === 'waiting' ? list.data?.waiting[0]?.id : list.data?.decided[0]?.id) ?? null;
   const item = (r: Row, left: string, right: string) => (
     <li key={r.id}>
@@ -47,17 +58,17 @@ export default function Approvals() {
             <Press className={q.group} aria-pressed={view === 'decided'} onClick={() => setView('decided')}>Decided by you</Press>
           </div>
         </div>
-        {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.note}><Loading what="approvals" /></div> : (
+        {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.wait}><Loading what="approvals" rows={8} /></div> : (
           <>
             <ol>{view === 'waiting' ? waiting.map((r) => item(r, r.dueDate ? `Due ${sayDay(r.dueDate)}` : r.companyName, sayAge(r.since))) : decided.map((r) => item(r, INVOICE_STATES[r.invoiceState], r.state === 'approved' ? 'Approved' : 'Rejected'))}</ol>
-            {view === 'waiting' && !waiting.length && <p className={q.note}>You get an email as soon as an invoice needs your decision.</p>}
-            {view === 'decided' && !decided.length && <p className={q.note}>You have not decided anything yet.</p>}
+            {view === 'waiting' && !waiting.length && <div className={q.note}><Art scene="clear" /><p>You get an email as soon as an invoice needs your decision.</p></div>}
+            {view === 'decided' && !decided.length && <div className={q.note}><Art scene="nothing" /><p>You have not decided anything yet.</p></div>}
           </>
         )}
       </section>
       <div className={q.right}>
         <h1 className={q.title}>Approval</h1>
-        <Link className={q.back} href="/approvals">Back to the list</Link>
+        <Link className={q.back} href="/approvals"><ChevronLeft size={22} aria-hidden="true" /> Approvals</Link>
         {shown ? <InvoiceWork key={shown} id={shown} /> : <p className={q.nothing}>Invoices that wait for your decision open here.</p>}
       </div>
     </div>

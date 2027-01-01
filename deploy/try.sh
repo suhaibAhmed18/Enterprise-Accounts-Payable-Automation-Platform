@@ -37,5 +37,6 @@ if(!n)process.exit(1);console.log(n+' files are back');"
 get /sign-in | grep -q 'Apex AP'
 trap - EXIT
 docker compose down -v
-rm -rf .env backups
+# The backups belong to the user inside the container.
+rm -rf .env backups 2>/dev/null || sudo rm -rf .env backups
 echo "Everything works: installed, backed up, destroyed, restored, and moved to a new key."
