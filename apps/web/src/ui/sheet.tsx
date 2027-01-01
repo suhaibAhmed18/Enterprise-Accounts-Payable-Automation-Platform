@@ -11,7 +11,7 @@ export function Sheet({ title, open, onOpenChange, children }: { title: string; 
       <Base.Portal>
         <Base.Backdrop className={o.backdrop} />
         <Base.Viewport className={o.viewport}>
-          <Base.Popup className={`${o.dialog} ${o.menuSheet}`}>
+          <Base.Popup className={`${o.dialog} ${o.menuSheet} lit`}>
             <div className={o.dialogHead}>
               <Base.Title>{title}</Base.Title>
               <Base.Close className={o.close} aria-label="Close">

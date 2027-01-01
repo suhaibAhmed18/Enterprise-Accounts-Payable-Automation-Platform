@@ -42,8 +42,8 @@
 }
 
 .quiet:hover {
-  background: #c5d1ff;
-  border-color: #c5d1ff;
+  background: var(--pale-over);
+  border-color: var(--pale-over);
 }
 
 .danger {
@@ -53,8 +53,8 @@
 }
 
 .danger:hover {
-  background: #85090e;
-  border-color: #85090e;
+  background: var(--red-deep);
+  border-color: var(--red-deep);
 }
 
 .button:active {
@@ -75,9 +75,9 @@
 
 .button:disabled,
 .button[data-disabled]:not([aria-busy='true']) {
-  background: #e6e9f3;
-  border-color: #e6e9f3;
-  color: #5d658c;
+  background: var(--off);
+  border-color: var(--off);
+  color: var(--off-text);
   cursor: not-allowed;
   transform: none;
 }
@@ -219,14 +219,14 @@
 
 .field[data-disabled] .label,
 .field[data-disabled] .hint {
-  color: #5d658c;
+  color: var(--off-text);
 }
 
 .field[data-disabled] .box,
 .box[data-disabled] {
-  background: #e6e9f3;
-  border-color: #a9b0cf;
-  color: #5d658c;
+  background: var(--off);
+  border-color: var(--off-line);
+  color: var(--off-text);
   cursor: not-allowed;
 }
 
@@ -235,7 +235,7 @@
 }
 
 .field[data-disabled] .box ::placeholder {
-  color: #5d658c;
+  color: var(--off-text);
 }
 
 .lead {
@@ -286,7 +286,7 @@
 
 .field[data-disabled] .box .block,
 .box[data-disabled] .block {
-  background: #a9b0cf;
+  background: var(--off-line);
 }
 
 /* Small actions inside a field: clear, show the password, one step up or down. */
@@ -330,8 +330,8 @@
 
 .steppers .inside[data-disabled],
 .field[data-disabled] .steppers .inside {
-  background: #e6e9f3;
-  color: #8188aa;
+  background: var(--off);
+  color: var(--off-text);
 }
 
 /* ------------------------------------------------ dropdown value */
@@ -422,7 +422,7 @@
 
 .choice:has([data-disabled]) {
   cursor: not-allowed;
-  color: #5d658c;
+  color: var(--off-text);
 }
 
 .check,
@@ -477,16 +477,16 @@
 .radio[data-disabled],
 .choice:hover .check[data-disabled],
 .choice:hover .radio[data-disabled] {
-  background: #e6e9f3;
-  border-color: #a9b0cf;
+  background: var(--off);
+  border-color: var(--off-line);
 }
 
 .check[data-disabled] .mark {
-  color: #5d658c;
+  color: var(--off-text);
 }
 
 .radio[data-disabled] .dot {
-  background: #5d658c;
+  background: var(--off-text);
 }
 
 .check[data-invalid],
@@ -535,16 +535,18 @@
 
 .switch[data-disabled],
 .choice:hover .switch[data-disabled] {
-  background: #e6e9f3;
-  border-color: #a9b0cf;
+  background: var(--off);
+  border-color: var(--off-line);
 }
 
 .switch[data-disabled] .knob {
-  background: #a9b0cf;
+  background: var(--off-line);
 }
 
 /* ------------------------------------------------ one of a few, side by side */
 .segments {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex-wrap: wrap;
   border: 2px solid var(--ink);
@@ -552,31 +554,43 @@
   max-width: 100%;
 }
 
+/* The dark block behind the chosen word slides to the next one. */
+.segments::before {
+  content: '';
+  position: absolute;
+  top: var(--mark-top);
+  left: var(--mark-left);
+  right: var(--mark-right);
+  z-index: -1;
+  height: var(--mark-height);
+  background: var(--ink);
+  transition: left 0.3s cubic-bezier(0.3, 0.7, 0.2, 1), right 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
 .segment {
   min-height: calc(var(--control) - 4px);
   padding: 6px 16px;
   font-weight: 500;
-  transition: background-color 0.12s;
+  transition: color 0.2s;
 }
 
 .segment + .segment {
   border-left: 2px solid var(--ink);
 }
 
-.segment:hover {
+.segment:hover:not([data-pressed]) {
   background: var(--pale);
 }
 
 .segment[data-pressed] {
-  background: var(--ink);
   color: var(--white);
   font-weight: 700;
 }
 
 .segment[data-disabled] {
-  color: #8188aa;
+  color: var(--off-text);
   cursor: not-allowed;
-  background: #e6e9f3;
+  background: var(--off);
 }
 
 .segment:focus-visible {
@@ -663,20 +677,135 @@
 }
 
 .slider[data-disabled] .track {
-  background: #e6e9f3;
-  box-shadow: inset 0 0 0 2px #a9b0cf;
+  background: var(--off);
+  box-shadow: inset 0 0 0 2px var(--off-line);
 }
 
 .slider[data-disabled] .fill,
 .slider[data-disabled] .thumb {
-  background: #a9b0cf;
+  background: var(--off-line);
 }
 
 .slider[data-disabled] .thumb {
-  outline-color: #a9b0cf;
+  outline-color: var(--off-line);
 }
 
 .slider[data-disabled] .sliderValue,
 .slider[data-disabled] .label {
-  color: #5d658c;
+  color: var(--off-text);
+}
+
+/* ------------------------------------------------ copy: the icon turns into a tick */
+.swap {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.swap > svg {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.16s, scale 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.swap > svg:last-child,
+.swap[data-done='true'] > svg:first-child {
+  opacity: 0;
+  scale: 0.4;
+}
+
+.swap[data-done='true'] > svg:last-child {
+  opacity: 1;
+  scale: 1;
+}
+
+/* ------------------------------------------------ hold: it fills while it is pressed, and lets go at once */
+.hold {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: var(--red);
+  color: var(--red);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--red);
+  transform-origin: left;
+  scale: 0 1;
+  transition: scale 0.22s ease-out;
+}
+
+.hold[data-held='true'] {
+  color: var(--white);
+  transition: color 0.1s 0.34s;
+}
+
+.hold[data-held='true']::before {
+  scale: 1 1;
+  transition: scale var(--hold) linear;
+}
+
+/* ------------------------------------------------ slide: nobody does it by mistake */
+.slide {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 62px;
+  padding: 0 20px 0 66px;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+  font-size: 17px;
+  text-align: center;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* What was passed already, in the color of going on. */
+.slide::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--way, 0px) + 58px);
+  background: var(--cobalt);
+}
+
+.slide > span {
+  position: relative;
+  opacity: calc(1 - var(--part, 0) * 1.5);
+}
+
+.slide > i {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: var(--white);
+  color: var(--ink);
+  translate: var(--way, 0px) 0;
+}
+
+.slide[data-free='true']::before,
+.slide[data-free='true'] > i,
+.slide[data-free='true'] > span {
+  transition: width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+}
+
+.slide[aria-busy='true'] {
+  cursor: progress;
 }

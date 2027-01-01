@@ -8,7 +8,7 @@ import { useSave } from '@/lib/save';
 import { useSession } from '@/lib/session';
 import { FormDialog } from '@/parts/form';
 import { useSuppliers } from '@/parts/suppliers';
-import { DateField, SearchSelect, TextArea, TextField, type Tone } from '@/ui';
+import { DateField, Dialog, SearchSelect, Slide, TextArea, TextField, type Tone } from '@/ui';
 import { formOf } from './form';
 import type { Choices, Invoice, Problem } from './types';
 
@@ -41,13 +41,27 @@ export function Reason({ v, onClose, tone, what }: Base & { what: 'reject' | 're
   );
 }
 
+/** A finger slides, so that no amount is approved by a tap in the pocket. A mouse clicks. */
 export function Approve({ v, onClose }: Base) {
   const [comment, setComment] = useState('');
-  const { save, busy } = useSave(() => api.post(`invoices/${v.id}/approve`, { comment, version: v.version }), { done: `Approved ${v.supplierName}, ${showMoney(v.total!, v.currency)}`, then: onClose, refresh });
-  return (
-    <FormDialog title={`Approve ${showMoney(v.total!, v.currency)}?`} main="Approve" busy={busy} onSend={() => void save()} onClose={onClose}>
+  const [finger] = useState(() => window.matchMedia('(pointer: coarse)').matches);
+  const amount = showMoney(v.total!, v.currency);
+  const { save, busy } = useSave(() => api.post(`invoices/${v.id}/approve`, { comment, version: v.version }), { done: `Approved ${v.supplierName}, ${amount}`, then: onClose, refresh });
+  const inside = (
+    <>
       <p>{v.supplierName}, invoice {v.number}, for {v.companyName}.</p>
       <TextArea label="Comment" optional value={comment} onChange={setComment} />
+    </>
+  );
+  if (finger)
+    return (
+      <Dialog open onOpenChange={(next) => !next && onClose()} title={`Approve ${amount}?`} actions={<Slide busy={busy} onDone={() => void save()}>Slide to approve</Slide>}>
+        {inside}
+      </Dialog>
+    );
+  return (
+    <FormDialog title={`Approve ${amount}?`} main="Approve" busy={busy} onSend={() => void save()} onClose={onClose}>
+      {inside}
     </FormDialog>
   );
 }

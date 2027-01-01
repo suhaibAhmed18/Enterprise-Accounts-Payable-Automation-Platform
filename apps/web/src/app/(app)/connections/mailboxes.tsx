@@ -43,7 +43,7 @@ export function Mailboxes() {
                   <div className="row">
                     <Button busy={test.busy} aria-label={`Test ${m.name}`} onClick={() => void test.save(m.id)}>Test</Button>
                     <Button look="quiet" aria-label={`Change ${m.name}`} onClick={() => setForm(m)}>Change</Button>
-                    <Confirm danger trigger={<Button look="quiet" busy={remove.busy} aria-label={`Remove ${m.name}`}>Remove</Button>} title={`Remove ${m.name}?`} confirm="Remove mailbox" onConfirm={() => void remove.save(m.id)}><p>Apex AP stops reading it. The invoices that came from it stay, and so do the mails on your mail server.</p></Confirm>
+                    <Confirm danger trigger={<Button look="quiet" busy={remove.busy} aria-label={`Remove ${m.name}`}>Remove</Button>} title={`Remove ${m.name}?`} hold confirm="Hold to remove" onConfirm={() => void remove.save(m.id)}><p>Apex AP stops reading it. The invoices that came from it stay, and so do the mails on your mail server.</p></Confirm>
                   </div>
                 )}
               </li>

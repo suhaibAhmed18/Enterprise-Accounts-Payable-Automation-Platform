@@ -50,7 +50,7 @@ export function RuleEditor({ choices: given, start, note: firstNote, version, on
       />
       <div className={s.add}><Button icon={<Plus size={18} />} onClick={() => setEditing({ rule: { id: newId(), name: '', when: [{ field: 'amount', is: 'above', value: '5000' }], steps: [] }, at: null })}>Add a rule</Button></div>
 
-      <section className={s.try} aria-labelledby="try">
+      <section className={`${s.try} lit`} aria-labelledby="try">
         <h2 id="try">Try it out</h2>
         <p>Plays these rules against the invoices of the last 90 days. Nothing is changed by it.</p>
         <div><Button busy={tryOut.busy} disabled={!complete} onClick={() => void tryOut.save()}>Try the rules</Button></div>

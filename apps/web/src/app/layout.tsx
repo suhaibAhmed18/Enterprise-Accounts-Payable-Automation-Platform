@@ -1,7 +1,7 @@
 import '@fontsource-variable/red-hat-display';
 import '@fontsource-variable/red-hat-text';
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { Providers } from './providers';
@@ -12,8 +12,9 @@ export const viewport: Viewport = { themeColor: '#1c36c9', viewportFit: 'cover',
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const look = (await cookies()).get('look')?.value;
   return (
-    <html lang="en">
+    <html lang="en" data-look={look === 'dark' || look === 'auto' ? look : 'light'}>
       <body>
         <Providers nonce={nonce}>{children}</Providers>
       </body>

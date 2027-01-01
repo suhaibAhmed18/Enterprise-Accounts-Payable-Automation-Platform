@@ -1,11 +1,12 @@
 'use client';
 import type { Permission } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, ScrollText, Stamp, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
+import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, Moon, ScrollText, Stamp, Sun, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ComponentType, type ReactNode, useState } from 'react';
+import { type ComponentType, type CSSProperties, type ReactNode, useState } from 'react';
 import { api } from '@/lib/api';
+import { isDark, setLook, useLook } from '@/lib/look';
 import { useKeyboardSpace, useOnline } from '@/lib/phone';
 import { useSession } from '@/lib/session';
 import { tabsFor } from '@/lib/start';
@@ -46,6 +47,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const online = useOnline();
   const waiting = useWaiting();
   const [more, setMore] = useState(false);
+  const look = useLook();
   useKeyboardSpace();
   const close = () => setMore(false);
   const here = (href: string) => (path === href ? ('page' as const) : path.startsWith(`${href}/`) ? ('true' as const) : undefined);
@@ -75,6 +77,9 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link href="/account" aria-current={here('/account')} onClick={close}>
           {me.name}
         </Link>
+        <Press onClick={() => setLook(isDark(look) ? 'light' : 'dark')}>
+          {look === 'dark' ? 'Light colors' : 'Dark colors'} {look === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
+        </Press>
         <Press onClick={() => void api.post('auth/sign-out').finally(() => location.assign('/sign-in'))}>Sign out</Press>
       </div>
     </>
@@ -85,7 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className={s.skip} href="#content">
         Skip to the content
       </a>
-      <header className={s.rail}>
+      <header className={`${s.rail} lit`}>
         <Link href="/" className={s.home} aria-label="Apex AP, start page">
           <Logo />
         </Link>
@@ -93,13 +98,14 @@ export function Shell({ children }: { children: ReactNode }) {
       </header>
       <main className={s.main} id="content" tabIndex={-1}>
         {!online && (
-          <p className={s.offline} role="status">
+          <p className={`${s.offline} lit`} role="status">
             <WifiOff size={20} aria-hidden="true" /> You are offline. What you see may be old, and nothing can be saved.
           </p>
         )}
         {children}
       </main>
-      <nav className={s.tabs} aria-label="Most used">
+      <nav className={`${s.tabs} lit`} aria-label="Most used">
+        <i className={s.here} style={{ '--at': tabs.findIndex((t) => here(t.href)) < 0 ? tabs.length : tabs.findIndex((t) => here(t.href)), '--of': tabs.length + 1 } as CSSProperties} />
         {tabs.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={here(href)}>
             <span>{Icon && <Icon size={23} aria-hidden="true" />}{count(href)}</span>

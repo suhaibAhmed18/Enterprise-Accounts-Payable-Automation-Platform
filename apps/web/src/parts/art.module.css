@@ -4,7 +4,7 @@
 }
 
 .back {
-  fill: #b9c6ff;
+  fill: var(--ghost);
 }
 
 .sheet {

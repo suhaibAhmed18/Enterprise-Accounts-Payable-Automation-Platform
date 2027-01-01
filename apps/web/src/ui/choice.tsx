@@ -8,8 +8,10 @@ import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Check, CircleAlert, Minus } from 'lucide-react';
+import { useRef } from 'react';
 import s from './controls.module.css';
 import type { FieldProps } from './field';
+import { useMark } from './glide';
 
 interface OnOff {
   label: string;
@@ -92,8 +94,11 @@ export function Radios({ label, hint, error, disabled, options, value, onChange 
 
 /** One of two to four short choices, side by side. One is always on. */
 export function Segments({ label, options, value, onChange }: { label: string } & OneOf) {
+  const box = useRef<HTMLDivElement>(null);
+  useMark(box, '[data-pressed]');
   return (
     <ToggleGroup
+      ref={box}
       aria-label={label}
       value={value === null ? [] : [value]}
       onValueChange={(v) => v[0] && onChange(v[0])}

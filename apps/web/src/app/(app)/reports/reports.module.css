@@ -62,7 +62,7 @@
   padding: 7px 0 8px;
   text-align: left;
   vertical-align: middle;
-  border-top: 1px solid #d4daf0;
+  border-top: 1px solid var(--hair);
 }
 
 .bars th {

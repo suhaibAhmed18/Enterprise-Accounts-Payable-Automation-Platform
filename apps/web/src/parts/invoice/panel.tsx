@@ -60,7 +60,7 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
   }
   const twin = p.kind === 'duplicate' ? (p.facts.twin as { id: string } | undefined) : undefined;
   return (
-    <section className={s.panel} style={{ '--tone': `var(--${p.tone})` } as CSSProperties} aria-labelledby="trouble">
+    <section className={`${s.panel} lit`} style={{ '--tone': `var(--${p.tone})` } as CSSProperties} aria-labelledby="trouble">
       {v.problems.length > 1 && (
         <div className={s.others} role="group" aria-label="Problems of this invoice">
           {v.problems.map((x) => (
@@ -151,7 +151,7 @@ function Calm({ v, onEdit }: { v: Invoice; onEdit: () => void }) {
       {v.state === 'rejected' && <p>{v.endedReason}</p>}
       {(v.state === 'reading' || v.state === 'checks' || v.state === 'posting') && <p>{v.state === 'posting' && !v.erpKind ? 'This company is not connected to an ERP. Another system can fetch the invoice, or an administrator connects the company.' : WAITING[v.state][1]}</p>}
       {v.solved.filter((x) => x.state === 'accepted').map((x) => (
-        <div key={x.id} className={s.accepted}>
+        <div key={x.id} className={`${s.accepted} lit`}>
           <b>{x.words.head}</b>
           <p>{x.ended?.by} accepted it: {x.ended?.reason}</p>
         </div>

@@ -162,9 +162,25 @@
 }
 
 .tabs [aria-current] {
-  background: var(--white);
   color: var(--cobalt);
   font-weight: 700;
+}
+
+/* The block behind the place where somebody is. Its front edge goes first and its back edge follows, so it stretches on the way. */
+.tabs > .here {
+  position: absolute;
+  top: 0;
+  bottom: env(safe-area-inset-bottom);
+  left: calc(4px + (100% - 8px) / var(--of) * var(--at));
+  right: calc(4px + (100% - 8px) / var(--of) * (var(--of) - var(--at) - 1));
+  height: auto;
+  background: var(--white);
+  transition: left 0.34s cubic-bezier(0.3, 0.7, 0.2, 1), right 0.34s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.tabs > :not(.here) {
+  position: relative;
+  transition: color 0.2s;
 }
 
 .tabs [aria-current] .count {

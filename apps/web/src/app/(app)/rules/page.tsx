@@ -39,7 +39,7 @@ export default function Rules() {
   return (
     <Page title="Approval rules" intro="Who decides about which invoice. The first rule that fits counts." actions={may && !draft && <Button look="main" onClick={() => setEditing(true)}>{o.live ? 'Change the rules' : 'Write the first rules'}</Button>}>
       {draft && (
-        <section className={s.draft} aria-labelledby="draft">
+        <section className={`${s.draft} lit`} aria-labelledby="draft">
           <h2 id="draft">{draft.createdBy ?? 'Somebody'} wrote new rules</h2>
           <p>{sayTime(draft.createdAt)}. {draft.note} They do not count yet. {mine ? 'Another finance controller has to read and publish them.' : may ? 'Read them, and publish them if they are right.' : 'A finance controller has to publish them.'}</p>
           <RuleList rules={draft.rules} choices={c} trouble={draft.trouble} />
@@ -49,7 +49,7 @@ export default function Rules() {
                 <p>They count for every invoice that is sent for approval from now on. Approvals that are under way keep the old rules.</p>
               </Confirm>
               <Button onClick={() => setEditing(true)}>Change them</Button>
-              <Confirm danger trigger={<Button busy={drop.busy}>Delete the draft</Button>} title="Delete the draft?" confirm="Delete the draft" onConfirm={() => void drop.save()}><p>The rules that count now stay as they are.</p></Confirm>
+              <Confirm danger trigger={<Button busy={drop.busy}>Delete the draft</Button>} title="Delete the draft?" hold confirm="Hold to delete" onConfirm={() => void drop.save()}><p>The rules that count now stay as they are.</p></Confirm>
             </div>
           )}
         </section>

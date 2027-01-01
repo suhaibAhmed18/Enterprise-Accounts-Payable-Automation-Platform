@@ -78,7 +78,7 @@
 }
 
 .drop:hover {
-  background: #c5d1ff;
+  background: var(--pale-over);
 }
 
 .drop:hover span {
@@ -108,14 +108,14 @@
 }
 
 .drop:disabled {
-  background: #e6e9f3;
-  outline-color: #a9b0cf;
-  color: #5d658c;
+  background: var(--off);
+  outline-color: var(--off-line);
+  color: var(--off-text);
   cursor: not-allowed;
 }
 
 .drop:disabled span {
-  color: #5d658c;
+  color: var(--off-text);
 }
 
 .files {

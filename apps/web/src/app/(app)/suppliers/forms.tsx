@@ -37,7 +37,7 @@ export function SupplierForm({ supplier: s, onClose }: { supplier?: Supplier; on
   return (
     <FormDialog title={s ? `Edit ${s.name}` : 'Add a supplier'} main={s ? 'Save' : 'Add supplier'} busy={busy} fields={fields} onSend={() => void save()} onClose={onClose}>
       <TextField label="Name" value={name} onChange={setName} error={fields.name} autoComplete="off" />
-      {Boolean(similar.data?.length) && <p className={list.notice} role="status">Similar names are on file: {similar.data!.slice(0, 3).map((x) => x.name).join(', ')}. Two records for one supplier hide invoices that were sent twice.</p>}
+      {Boolean(similar.data?.length) && <p className={`${list.notice} lit`} role="status">Similar names are on file: {similar.data!.slice(0, 3).map((x) => x.name).join(', ')}. Two records for one supplier hide invoices that were sent twice.</p>}
       <TextField label="Email address" optional value={email} onChange={setEmail} error={fields.email} inputMode="email" autoComplete="off" hint="Questions about invoices go here." />
       <TextField label="Phone" optional value={phone} onChange={setPhone} error={fields.phone} inputMode="tel" autoComplete="off" hint="Called before a new bank account counts, so it should come from a contract or an earlier order." />
       <TextField label="Street" optional value={street} onChange={setStreet} error={fields.street} autoComplete="off" />

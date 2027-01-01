@@ -50,7 +50,7 @@ export default function Reports() {
       {report.isError ? <Failed error={report.error} again={() => void report.refetch()} /> : !r || !t ? <Loading what="the report" /> : t.arrived === 0 ? <Empty title="Nothing arrived in this time">Choose a longer period, or another company.</Empty> : (
         <>
           <dl className={s.numbers}>
-            <div className={s.first}><dt>passed every check at the first try</dt><dd>{t.done ? `${Math.round((t.untouched / t.done) * 100)}%` : 'None yet'}</dd><dd>{t.done ? `${t.untouched} of ${count(t.done, 'approved invoice')}` : 'No invoice was approved in this time'}</dd></div>
+            <div className={`${s.first} lit`}><dt>passed every check at the first try</dt><dd>{t.done ? `${Math.round((t.untouched / t.done) * 100)}%` : 'None yet'}</dd><dd>{t.done ? `${t.untouched} of ${count(t.done, 'approved invoice')}` : 'No invoice was approved in this time'}</dd></div>
             <div><dt>arrived</dt><dd>{t.arrived.toLocaleString('en-US')}</dd><dd>{showMoney(t.amount)} in US dollars</dd></div>
             <div><dt>until half are approved</dt><dd>{sayHours(t.hoursToApproval)}</dd><dd>and {sayHours(t.hoursToPosted).toLowerCase()} until they are posted</dd></div>
             <div><dt>still open</dt><dd>{t.open.toLocaleString('en-US')}</dd><dd>{count(t.posted, 'invoice')} posted, {t.rejected} rejected</dd></div>

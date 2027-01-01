@@ -139,7 +139,7 @@ function Result({ proof }: { proof: Proof & { at: string } }) {
   const sayTime = useTime();
   const entries = proof.entries.toLocaleString('en-US');
   return (
-    <div className={proof.good ? s.proof : `${s.proof} ${s.broken}`}>
+    <div className={proof.good ? s.proof : `${s.proof} ${s.broken} lit`}>
       <span aria-hidden="true">{proof.good ? <Check size={30} strokeWidth={3} /> : <CircleAlert size={30} />}</span>
       <div>
         <h2>{proof.good ? 'Nothing was changed' : 'The audit trail was changed'}</h2>

@@ -19,7 +19,7 @@ export function RuleList({ rules, choices, trouble = [], actions, counts, top }:
               {!r.steps.length && <li>Nobody yet</li>}
             </ol>
             {counts && <p className={s.count}>{counts.get(r.id) ? `Fits ${counts.get(r.id)} of the last invoices` : 'Fits none of the last invoices'}</p>}
-            {trouble.filter((t) => t.ruleId === r.id).map((t) => <p key={t.message} className={t.serious ? s.wrong : s.odd} role={t.serious ? 'alert' : undefined}>{t.message}</p>)}
+            {trouble.filter((t) => t.ruleId === r.id).map((t) => <p key={t.message} className={t.serious ? s.wrong : `${s.odd} lit`} role={t.serious ? 'alert' : undefined}>{t.message}</p>)}
           </div>
           {actions && <div className={s.actions}>{actions(r, i)}</div>}
         </li>

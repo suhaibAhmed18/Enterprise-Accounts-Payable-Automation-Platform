@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useSave } from '@/lib/save';
 import s from '@/app/(sign-in)/sign-in.module.css';
-import { Button, Checkbox, TextField } from '@/ui';
+import { Button, Checkbox, CopyButton, TextField } from '@/ui';
 
 /** The picture for the authenticator app, drawn here, so that the secret never goes to another website. */
 function Qr({ text }: { text: string }) {
@@ -42,7 +42,7 @@ export function CodesSetup({ onDone }: { onDone: () => void }) {
             </li>
           ))}
         </ul>
-        <Button onClick={() => void navigator.clipboard.writeText(codes.join('\n'))}>Copy the codes</Button>
+        <div><CopyButton label="Copy the codes" value={codes.join('\n')} /></div>
         <Checkbox label="I have saved these codes" checked={kept} onChange={setKept} />
         <Button look="main" disabled={!kept} onClick={onDone}>
           Finish

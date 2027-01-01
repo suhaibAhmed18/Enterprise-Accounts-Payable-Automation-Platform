@@ -69,7 +69,7 @@ export function Viewer({ src, name, height = 620, mark }: ViewerProps) {
   const pages = doc?.numPages ?? 0;
   return (
     <section className={height === '100%' ? `${p.viewer} ${p.full}` : p.viewer} aria-label={name}>
-      <div className={p.tools} role="toolbar" aria-label="Document">
+      <div className={`${p.tools} lit`} role="toolbar" aria-label="Document">
         <Tool label="Page before" icon={<ChevronLeft size={22} />} disabled={page <= 1} onClick={() => setPage(page - 1)} />
         <span className={p.count} role="status">
           {pages ? `Page ${page} of ${pages}` : 'Page'}
@@ -170,7 +170,7 @@ function Page({ doc, number, zoom, turn, mark }: { doc: PDFDocumentProxy; number
 
   return (
     <div ref={frame} className={p.desk}>
-      <div className={p.page}>
+      <div className={`${p.page} lit`}>
         <canvas ref={canvas} aria-hidden="true" />
         {mark && <span className={p.mark} style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%`, width: `${mark.w * 100}%`, height: `${mark.h * 100}%` }} />}
         <div ref={words} className={p.words} />

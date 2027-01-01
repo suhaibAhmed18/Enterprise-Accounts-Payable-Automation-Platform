@@ -1,16 +1,27 @@
 /* Color block: flat, square panels. Three colors carry a meaning and are never used as decoration. */
 :root {
-  --ink: #0c1440;
-  --soft: #4a5280;
-  --cobalt: #1c36c9;
-  --pale: #dfe6ff;
-  --paler: #f1f4ff;
-  --line: #7d88bd;
-  --white: #fff;
-  --red: #b3161b;
-  --red-tint: #ffe9e6;
+  color-scheme: light;
 
-  /* What kind of trouble it is */
+  --ink: light-dark(#0c1440, #edf0ff);
+  --soft: light-dark(#4a5280, #b4bde8);
+  --cobalt: light-dark(#1c36c9, #9db0ff);
+  --pale: light-dark(#dfe6ff, #1d2655);
+  --paler: light-dark(#f1f4ff, #151c42);
+  --line: light-dark(#7d88bd, #6f7bbd);
+  --white: light-dark(#fff, #0b1030);
+  --red: light-dark(#b3161b, #ff9a94);
+  --red-deep: light-dark(#85090e, #ffc2be);
+  --red-tint: light-dark(#ffe9e6, #3d1722);
+
+  /* Under the pointer, thin lines, shapes of what is loading, and what cannot be used now */
+  --pale-over: light-dark(#c5d1ff, #2c3876);
+  --hair: light-dark(#d0d7ef, #2a3366);
+  --ghost: light-dark(#c9d3fa, #2f3b7a);
+  --off: light-dark(#e6e9f3, #20284f);
+  --off-line: light-dark(#a9b0cf, #4a5590);
+  --off-text: light-dark(#5d658c, #949dcd);
+
+  /* What kind of trouble it is. These shine the same in the dark, with dark text on them. */
   --sun: #ffca2e; /* amounts differ, or something is missing */
   --coral: #ff9d86; /* check for fraud */
   --sky: #8fdcf5; /* held up */
@@ -18,6 +29,31 @@
   --head: 'Red Hat Display Variable', sans-serif;
   --body: 'Red Hat Text Variable', sans-serif;
   --control: 46px;
+}
+
+/* Dark is chosen by each person, under their name. Every color below carries both values. */
+:root[data-look='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-look='auto'] {
+  color-scheme: light dark;
+}
+
+/* Blocks that keep their light colors in the dark: the navigation, and everything in yellow, coral or sky. */
+.lit {
+  color-scheme: light;
+}
+
+:where(.lit) {
+  color: var(--ink);
+}
+
+/* The other look spreads out from the switch that was pressed. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 *,

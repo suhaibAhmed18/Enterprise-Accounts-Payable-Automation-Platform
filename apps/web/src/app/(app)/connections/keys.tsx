@@ -9,7 +9,7 @@ import { useTime } from '@/lib/time';
 import { FormDialog } from '@/parts/form';
 import list from '@/parts/list.module.css';
 import { Empty, Failed, Flag, Loading, Section } from '@/parts/page';
-import { Button, Checkbox, Confirm, DateField, Dialog, MultiSelect, TextField, useMessages } from '@/ui';
+import { Button, Checkbox, Confirm, CopyButton, DateField, Dialog, MultiSelect, TextField } from '@/ui';
 import s from './connections.module.css';
 import type { ApiKey } from './types';
 
@@ -39,7 +39,7 @@ export function Keys() {
                   <span>{k.scopes.map((x) => keys.data.scopes[x]).join('. ')}.</span>
                 </div>
                 <Flag tone={over(k) ? 'off' : 'done'}>{over(k) ?? (k.lastUsedAt ? `Used ${sayTime(k.lastUsedAt)}` : 'Never used')}</Flag>
-                {may && !over(k) && <Confirm danger trigger={<Button look="quiet" busy={revoke.busy} aria-label={`Withdraw the key for ${k.name}`}>Withdraw</Button>} title={`Withdraw the key for ${k.name}?`} confirm="Withdraw key" onConfirm={() => void revoke.save(k.id)}><p>The other system is locked out at once. This cannot be undone, but you can make a new key.</p></Confirm>}
+                {may && !over(k) && <Confirm danger trigger={<Button look="quiet" busy={revoke.busy} aria-label={`Withdraw the key for ${k.name}`}>Withdraw</Button>} title={`Withdraw the key for ${k.name}?`} hold confirm="Hold to withdraw" onConfirm={() => void revoke.save(k.id)}><p>The other system is locked out at once. This cannot be undone, but you can make a new key.</p></Confirm>}
               </li>
             ))}
           </ul>
@@ -75,11 +75,10 @@ function KeyForm({ scopes, onClose, onMade }: { scopes: Record<string, string>; 
 }
 
 function NewKey({ value, onClose }: { value: string; onClose: () => void }) {
-  const messages = useMessages();
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()} title="Copy this key now" actions={<><Button look="main" onClick={() => void navigator.clipboard.writeText(value).then(() => messages.done('Key copied'), () => messages.failed('Your browser did not allow it. Select the key and copy it.'))}>Copy key</Button><Button onClick={onClose}>I have saved it</Button></>}>
+    <Dialog open onOpenChange={(next) => !next && onClose()} title="Copy this key now" actions={<><CopyButton label="Copy key" value={value} /><Button look="main" onClick={onClose}>I have saved it</Button></>}>
       <p>It is shown only this once. Keep it where your other system keeps its secrets, never in an email or a chat.</p>
-      <code className={s.key}>{value}</code>
+      <code className={`${s.key} lit`}>{value}</code>
     </Dialog>
   );
 }

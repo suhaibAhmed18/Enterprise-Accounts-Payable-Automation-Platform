@@ -5,7 +5,7 @@ import s from './sign-in.module.css';
 export default function SignInLayout({ children }: { children: ReactNode }) {
   return (
     <div className={s.page}>
-      <div className={s.side}>
+      <div className={`${s.side} lit`}>
         <Logo large />
         <p>Every supplier invoice, who has it, and what happens next.</p>
       </div>

@@ -32,7 +32,7 @@ export function SupplierPanel({ id }: { id: string }) {
   const companies = me.companies.map((c) => ({ ...c, now: s.companies.find((x) => x.companyId === c.id) }));
   return (
     <div className={list.panel}>
-      {s.blockedReason && <p className={list.notice}><b>Blocked.</b> {s.blockedReason}</p>}
+      {s.blockedReason && <p className={`${list.notice} lit`}><b>Blocked.</b> {s.blockedReason}</p>}
       {waiting.map((b) => <Waiting key={b.id} supplier={s} change={b} onCall={() => setOpen({ call: b })} />)}
       <Facts items={[
         ['Email address', s.email], ['Phone', s.phone],
@@ -92,7 +92,7 @@ function Waiting({ supplier: s, change: b, onCall }: { supplier: Supplier; chang
   const refuse = useSave(() => api.post(`suppliers/bank-changes/${b.id}/refuse`), { done: 'New account refused', refresh });
   const second = b.state === 'called' && b.calledById !== me.id && b.enteredById !== me.id && can('suppliers.confirm');
   return (
-    <div className={list.alarm}>
+    <div className={`${list.alarm} lit`}>
       <h2>New account ending {b.last4}</h2>
       <p>
         {b.invoiceId ? <>It stood on <Link href={`/invoices/${b.invoiceId}`}>invoice {b.invoiceNumber ?? 'without a number'}</Link></> : `${b.enteredBy ?? 'Somebody'} entered it`} on {sayTime(b.openedAt, 'day')}.{' '}

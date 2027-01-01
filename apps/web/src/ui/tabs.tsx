@@ -21,6 +21,7 @@ export function Tabs({ label, tabs, value, onChange }: { label: string; tabs: Ta
             {t.count !== undefined && ` ${t.count}`}
           </Base.Tab>
         ))}
+        <Base.Indicator className={o.tabMark} />
       </Base.List>
       {tabs.map((t) => (
         <Base.Panel key={t.value} value={t.value} className={o.panel}>
