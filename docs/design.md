@@ -15,7 +15,7 @@ One program, not many services. The API and the worker are the same code with an
 
 ## The way of an invoice
 
-`reading` → `checks` → `approval` → `posting` → `posted`, or `rejected` at any point before posting.
+An invoice goes from `reading` to `checks`, `approval`, `posting` and `posted`, in this order, or to `rejected` at any point before posting.
 
 Every check looks at the whole invoice again after every change (`packages/shared/src/checks.ts`), so the order in which things are corrected does not matter. What is wrong becomes a problem with an owner and a reason. Somebody can accept a difference, and then exactly this difference is accepted: if it grows, it is a new one. When anything that was approved changes, the approval starts again.
 
