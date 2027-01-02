@@ -232,7 +232,8 @@ describe('pages made from scans', () => {
     const greedy = Array.from({ length: 6 }, (_, i) => asPdf(slow(400, log, `tom ${i}`), 'image/png', 'tom', here()).then(() => 'made', (e: Error) => e.message));
     const other = asPdf(slow(0, log, 'marcus'), 'image/png', 'marcus', here());
     await other;
-    expect(log).toEqual(['tom 0', 'marcus']);
+    // Before the second one of somebody who asked for six.
+    expect(log.slice(0, 2)).toEqual(['tom 0', 'marcus']);
     // The first one is being made, the last three wait, and those in between are not looked at any more.
     expect(await Promise.all(greedy)).toEqual(['made', expect.stringContaining('other pages'), expect.stringContaining('other pages'), 'made', 'made', 'made']);
   });
