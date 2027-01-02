@@ -27,19 +27,21 @@ export function typeOf(bytes: Uint8Array): FileType | null {
  */
 export const oneLine = (text: string): string => text.replace(/[\u0000-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').toWellFormed();
 /** Takes zero characters and halves of emoji out of everything in a request. They turn up by accident in pasted text, and on purpose in attacks. */
-export function readable<T>(given: T): T {
+export function readable<T>(given: T, deep = 0): T {
+  // Nothing that we ask for is nested like this, and going down without an end uses up the memory for it.
+  if (deep > 40) throw new Problem(400, 'invalid', 'This request is nested too deeply.');
   if (typeof given === 'string') return given.replaceAll('\u0000', '').toWellFormed() as T;
-  if (Array.isArray(given)) return given.map(readable) as T;
+  if (Array.isArray(given)) return given.map((v) => readable(v, deep + 1)) as T;
   // Only plain objects, and the ones without a prototype that hold the query of an address. Files and streams stay as they are.
   const parent: unknown = given && typeof given === 'object' ? Object.getPrototypeOf(given) : undefined;
-  if (parent === null || (parent && Object.getPrototypeOf(parent) === null)) return Object.fromEntries(Object.entries(given as object).map(([k, v]) => [readable(k), readable(v)])) as T;
+  if (parent === null || (parent && Object.getPrototypeOf(parent) === null)) return Object.fromEntries(Object.entries(given as object).map(([k, v]) => [readable(k), readable(v, deep + 1)])) as T;
   return given;
 }
 /** Keeps what people recognize, and nothing that could be a path or a trick. */
 export const cleanName = (name: string): string => oneLine(name).normalize('NFC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(-150).toWellFormed() || 'invoice';
 
-/** Where a file lies, and its own key, sealed. */
-export interface Kept { place: string; key: Uint8Array | null }
+/** Where a file lies, its own key, sealed, and what it has to be. */
+export interface Kept { place: string; key: Uint8Array | null; sha256: Uint8Array }
 const sealFor = (place: string) => `file ${place}`;
 
 /** In a folder of this server, or in a bucket of any S3-compatible storage. Each file is encrypted before it gets there. */
@@ -67,11 +69,11 @@ export class FileStore {
   newKey(place: string): Buffer {
     return this.#vault.seal(newToken(), sealFor(place));
   }
-  private keyOf({ place, key }: Kept): string | null {
+  private keyOf({ place, key }: Omit<Kept, 'sha256'>): string | null {
     return key && this.#vault.open(key, sealFor(place));
   }
 
-  async put(kept: Kept, plain: Uint8Array): Promise<void> {
+  async put(kept: Omit<Kept, 'sha256'>, plain: Uint8Array): Promise<void> {
     const { place } = kept;
     const key = this.keyOf(kept);
     const bytes = key ? lockFile(plain, key) : plain;
@@ -89,7 +91,9 @@ export class FileStore {
   async get(kept: Kept): Promise<Buffer> {
     const key = this.keyOf(kept);
     const bytes = await this.raw(kept.place);
-    return key ? unlockFile(bytes, key) : bytes;
+    const plain = key ? unlockFile(bytes, key) : bytes;
+    if (!sha256(plain).equals(kept.sha256)) throw new Error(`The file ${kept.place} is damaged in the storage. It is not what was uploaded. Restore it from an earlier backup.`);
+    return plain;
   }
   private async raw(place: string): Promise<Buffer> {
     if (!this.#s3) return readFile(this.at(place));

@@ -25,8 +25,11 @@ const STARTS = /^\/api\/auth\/sso\/start\b/;
 const kindOf = ({ routeOptions: { url = '' } }: FastifyRequest) => (GUESSABLE.test(url) ? 'sign-in' : STARTS.test(url) ? 'start' : 'rest');
 const PER_MINUTE = { 'sign-in': 60, start: 300, rest: 6000 };
 
+/** Fastify ignores a plain number without a word. Only the nearest proxies are believed, so what a visitor writes in front of them does not count. */
+const behind = (proxies: number) => (proxies ? (_address: string, hop: number) => hop < proxies : false);
+
 export async function buildApp(config: Config, log: Log, parts: Parts = {}): Promise<NestFastifyApplication> {
-  const adapter = new FastifyAdapter({ trustProxy: config.PROXIES || false, bodyLimit: 1024 * 1024, requestTimeout: 180_000, genReqId: () => randomUUID(), logger: false } as object);
+  const adapter = new FastifyAdapter({ trustProxy: behind(config.PROXIES), bodyLimit: 1024 * 1024, requestTimeout: 180_000, genReqId: () => randomUUID(), logger: false } as object);
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(config, log, parts), adapter, { logger: nestLog(log), abortOnError: false });
   app.setGlobalPrefix('api', { exclude: [{ path: 'healthz', method: RequestMethod.GET }, { path: 'readyz', method: RequestMethod.GET }] });
 

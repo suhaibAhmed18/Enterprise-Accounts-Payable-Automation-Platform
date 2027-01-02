@@ -1,9 +1,14 @@
 'use client';
 import { type Me, mayIn, type Permission } from '@apex/shared';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
+import { ownDrafts } from './draft';
 
 const Session = createContext<Me | null>(null);
-export const SessionProvider = ({ me, children }: { me: Me; children: ReactNode }) => <Session value={me}>{children}</Session>;
+export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
+  // Before anything below reads them: a session can end without anybody pressing "Sign out".
+  useState(() => ownDrafts(me.id));
+  return <Session value={me}>{children}</Session>;
+}
 
 export function useSession() {
   const me = useContext(Session);

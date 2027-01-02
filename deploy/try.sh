@@ -36,12 +36,13 @@ curl -sS --fail --cacert certs/cert.pem https://localhost:8443/sign-in | grep -q
 after="$(count)"
 echo "After: $after"
 [ "${before%%|*}" = "${after%%|*}" ] || { echo "Invoices are missing."; exit 1; }
-# A page comes back as it was, through the real website.
-docker compose exec -T api node -e "
-const c=require('crypto'),fs=require('fs'),{execFileSync:x}=require('child_process');let n=0;
-const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).forEach((e)=>e.isDirectory()?walk(d+'/'+e.name):n++);walk('/data/files');
-if(!n)process.exit(1);console.log(n+' files are back');"
+# A page comes back as it was: this opens it with its key, compares it with what was uploaded, and reads it again.
+docker compose exec -T worker node --input-type=module - < try-scan.mjs
 ./apex rotate-key
+# From here on, the new key alone has to be enough, for the pages and for the backup.
+sed -i 's#^MASTER_KEY_OLD=.*#MASTER_KEY_OLD=#' .env
+./apex start
+docker compose exec -T worker node --input-type=module - < try-scan.mjs
 ./apex check
 get /sign-in | grep -q 'Apex AP'
 trap - EXIT

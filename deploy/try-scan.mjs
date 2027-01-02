@@ -8,7 +8,7 @@ import { FileStore } from '/app/apps/api/dist/core/files.js';
 
 const db = new pg.Client(process.env.DATABASE_URL);
 await db.connect();
-const { rows: [file] } = await db.query("select f.place, f.key, i.number, i.total from app.invoices i join app.files f on f.id = i.file_id where f.type = 'application/pdf' and i.state = 'posted' order by i.id limit 1");
+const { rows: [file] } = await db.query("select f.place, f.key, f.sha256, i.number, i.total from app.invoices i join app.files f on f.id = i.file_id where f.type = 'application/pdf' and i.state = 'posted' order by i.id limit 1");
 await db.end();
 const pdf = new Uint8Array(await new FileStore(readConfig(), console).get(file));
 

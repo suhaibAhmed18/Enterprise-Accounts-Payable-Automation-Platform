@@ -132,7 +132,7 @@ It makes a backup, builds the new version, changes the database, and restarts. P
 | The logs | One line for each request, as JSON, without names, amounts or secrets. Errors of the proxy can hold network addresses. Each log is overwritten when it has grown to 200 MB |
 
 - **Virus scanner**: take the `#` from `COMPOSE_PROFILES` and `CLAMAV_HOST` in `.env`. It needs 3 GB of memory and fetches new signatures from the internet. Files are refused while it does not answer.
-- **Change MASTER_KEY**, for example when somebody who knew it leaves: `./apex rotate-key`. Keep the old key as long as you keep backups from before.
+- **Change MASTER_KEY**, for example when somebody who knew it leaves: `./apex rotate-key`. It makes a backup before and after, and the pages in the backup get the new key. Keep the old key in your password manager as long as you keep backups from before: to bring one of them back, write it into `MASTER_KEY_OLD`. If it was interrupted, run it again.
 - **A database of your own**: PostgreSQL 18 with two logins, as in [deploy/db/first-start.sh](../deploy/db/first-start.sh). Change the two addresses in `compose.yaml` and take out the service `db`. With point-in-time recovery there, you lose minutes instead of hours at worst.
 - **Files in an S3-compatible storage**: fill in the `S3_` lines.
 
@@ -142,6 +142,7 @@ Most companies keep it inside their network or behind a VPN, and then little of 
 
 - **Administration from your network only.** Set `ADMIN_NETWORKS=10.0.0.0/8,203.0.113.7` in `.env`. Companies, people, connections and settings can then only be changed from there. Invoices and approvals still work from everywhere.
 - **Floods of requests.** The program slows down a visitor who asks too often and drops connections that only wait. It cannot stop an attack that fills your line. For that, put the service of your provider or a content delivery network in front, and let the firewall accept only its addresses. Set `TRUSTED_PROXIES` and `PROXIES=2` in `.env`, or every visitor looks like the same one.
+- **IPv6.** Docker gives its networks only IPv4 unless you tell it otherwise, and then everybody who comes over IPv6 seems to have the address of Docker itself. Give the name of the server only an IPv4 address (an A record, no AAAA), or turn on IPv6 for the network `front`.
 - **The way out.** The server only needs to reach your mail server, your ERP, the company accounts, and the storage and virus scanner if you use them. A firewall that allows nothing else makes stolen access much less useful.
 - **Codes.** Require them under Settings, or use company accounts that ask for a second step.
 

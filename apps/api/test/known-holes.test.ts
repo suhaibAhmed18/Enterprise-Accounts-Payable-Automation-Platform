@@ -1,10 +1,15 @@
 // The holes that are found most often in web applications, each tried against the running server. Who may open which address
 // stands in walls.test.ts, what strangers can send in strangers.test.ts, and two people for everything that matters in four-eyes.test.ts.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import path from 'node:path';
+import { pino } from 'pino';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Route, routesOf } from '../src/app.js';
 import { readConfig } from '../src/core/config.js';
+import { sha256 } from '../src/core/crypto.js';
+import { FileStore } from '../src/core/files.js';
+import { asPdf } from '../src/core/page.js';
 import { CONFIG } from '../src/core/tokens.js';
 import { northfield, type Scene } from './scene.js';
 import type { Client } from './world.js';
@@ -72,15 +77,16 @@ describe('other websites', () => {
 
 describe('running foreign code', () => {
   it('has no door: no text becomes code, and no shell is ever started', () => {
-    for (const f of source(path.resolve(import.meta.dirname, '../src'))) {
+    const parts = ['../src', '../../../packages/reading/src', '../../../packages/business-central/src', '../../../packages/shared/src'];
+    for (const f of parts.flatMap((p) => source(path.resolve(import.meta.dirname, p)))) {
       const text = readFileSync(f, 'utf8');
-      expect(text, f).not.toMatch(/\beval\(|new Function\(|\bexec(Sync|File|FileSync)?\(['"`]|shell:\s*true|from 'node:vm'/);
+      expect(text, f).not.toMatch(/\beval\(|new Function\(|\bexec(Sync|File|FileSync)?\(['"`]|shell:\s*true|from '(node:)?vm'/);
       // Only the backup starts other programs: two of PostgreSQL, with fixed names and a list of arguments.
-      if (text.includes('node:child_process')) expect(path.basename(f)).toBe('backup.ts');
+      if (/['"](node:)?child_process['"]/.test(text)) expect(path.basename(f)).toBe('backup.ts');
     }
   });
   it('and no artificial intelligence reads what suppliers write, so there is nobody to talk into something', () => {
-    const names = ['../package.json', '../../web/package.json', '../../../packages/shared/package.json'].flatMap((p) => Object.keys(JSON.parse(readFileSync(path.resolve(import.meta.dirname, p), 'utf8')).dependencies));
+    const names = ['../package.json', '../../web/package.json', '../../../packages/shared/package.json', '../../../packages/reading/package.json'].flatMap((p) => Object.keys(JSON.parse(readFileSync(path.resolve(import.meta.dirname, p), 'utf8')).dependencies));
     expect(names.filter((n) => /openai|anthropic|langchain|^ai$|llama|genai|mistral/i.test(n))).toEqual([]);
   });
 });
@@ -94,8 +100,14 @@ describe('fields that nobody asked for (mass assignment)', () => {
     expect(id).not.toBe('01890000-0000-7000-8000-000000000001');
     expect((await s.marcus.get(`suppliers/${id}`)).bankAccounts).toEqual([]);
     const me = await s.amy.get('auth/me');
-    for (const url of ['auth/me', 'account', 'auth/password']) await s.amy.send('PUT', url, { grants: [{ role: 'admin', companyId: null }], approvalLimit: null, role: 'admin' });
+    // The two addresses where people change something about themselves. Both take what they ask for, and nothing else of it.
+    const more = { grants: [{ role: 'admin', companyId: null }], approvalLimit: '999999', role: 'admin', active: true, email: 'other@northfield.test' };
+    const before2 = (await s.w.owner.query('select email, approval_limit, title from app.users where id = $1', [s.amy.id])).rows[0];
+    expect((await s.amy.send('PUT', `people/${s.amy.id}/absence`, { from: '2099-01-01', to: '2099-01-02', standInId: null, ...more })).status).toBe(204);
+    expect((await s.amy.send('POST', 'auth/password', { current: s.PASSWORD, password: s.PASSWORD, ...more })).status).toBeLessThan(500);
+    await s.amy.send('DELETE', `people/${s.amy.id}/absence`);
     expect((await s.amy.get('auth/me')).grants).toEqual(me.grants);
+    expect((await s.w.owner.query('select email, approval_limit, title from app.users where id = $1', [s.amy.id])).rows[0]).toEqual(before2);
   });
 });
 
@@ -115,6 +127,12 @@ describe('anything at all', () => {
     }
     expect(({} as { admin?: boolean }).admin).toBeUndefined();
   }, 120_000);
+  it('nested without an end is refused before anybody is asked who they are', async () => {
+    for (const body of ['['.repeat(5000) + ']'.repeat(5000), '{"email":'.repeat(3000) + '1' + '}'.repeat(3000)]) {
+      const r = await s.w.visitor().send('POST', 'auth/sign-in', body, { 'content-type': 'application/json' });
+      expect(r.status).toBe(400);
+    }
+  });
 });
 
 describe('sessions', () => {
@@ -158,6 +176,13 @@ describe('administration from certain networks only', () => {
     try {
       // The visitors in these tests come from 10.0.0.0/8.
       given.ADMIN_NETWORKS = config('192.168.0.0/16, 2001:db8::/32').ADMIN_NETWORKS;
+      // For somebody else, saying that they are away hands their decisions to a third person.
+      expect((await admin.send('PUT', `people/${s.tom.id}/absence`, { from: '2099-01-01', to: '2099-01-02', standInId: s.dana.id })).body).toMatchObject({ error: { code: 'network' } });
+      expect((await admin.send('PUT', `people/${admin.id}/absence`, { from: '2099-01-01', to: '2099-01-02', standInId: null })).status).toBe(204);
+      await admin.delete(`people/${admin.id}/absence`);
+      // What a visitor claims about their address does not count, only what our own proxy saw.
+      expect((await admin.send('GET', 'settings', undefined, { 'x-forwarded-for': '192.168.1.1, 198.51.100.7' })).body).toMatchObject({ error: { code: 'network' } });
+      expect((await admin.send('GET', 'settings', undefined, { 'x-forwarded-for': '198.51.100.7, 192.168.1.1' })).status).toBe(200);
       for (const [method, url] of [['GET', 'settings'], ['PUT', 'settings'], ['POST', 'people'], ['POST', 'connections'], ['POST', 'companies']] as const) expect((await admin.send(method, url, {})).body, `${method} ${url}`).toMatchObject({ error: { code: 'network' } });
       expect((await admin.send('GET', 'people')).status).toBe(200);
       expect((await admin.send('GET', 'auth/me')).status).toBe(200);
@@ -184,5 +209,76 @@ describe('a file in the storage', () => {
     writeFileSync(at(a), readFileSync(at(b)));
     expect((await s.marcus.send('GET', `invoices/${a}/file`)).status).toBe(500);
     writeFileSync(at(a), own);
+  });
+});
+
+describe('one visitor', () => {
+  it('does not use up the wrong passwords of everybody else', async () => {
+    const stranger = s.w.visitor();
+    for (let i = 0; i < 45; i += 1) await stranger.send('POST', 'auth/sign-in', { email: `nobody${i}@northfield.test`, password: 'wrong password here' });
+    expect((await stranger.send('POST', 'auth/sign-in', { email: 'nobody@northfield.test', password: 'wrong password here' })).status).toBe(429);
+    const other = s.w.visitor();
+    expect((await other.send('POST', 'auth/sign-in', { email: s.amy.email, password: s.PASSWORD })).status).toBeLessThan(300);
+    expect((await s.w.owner.query('select ip from app.sessions where user_id = $1 order by created_at desc limit 1', [s.amy.id])).rows[0].ip).toContain(other.ip);
+  });
+});
+
+describe('pages made from scans', () => {
+  const scan = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const slow = (ms: number, log: string[], name: string) => async () => { log.push(name); await new Promise((r) => setTimeout(r, ms)); return scan; };
+  const here = () => new AbortController().signal;
+  it('are made in turn, and nobody can keep the others waiting', async () => {
+    const log: string[] = [];
+    const greedy = Array.from({ length: 6 }, (_, i) => asPdf(slow(400, log, `tom ${i}`), 'image/png', 'tom', here()).then(() => 'made', (e: Error) => e.message));
+    const other = asPdf(slow(0, log, 'marcus'), 'image/png', 'marcus', here());
+    await other;
+    expect(log).toEqual(['tom 0', 'marcus']);
+    // The first one is being made, the last three wait, and those in between are not looked at any more.
+    expect(await Promise.all(greedy)).toEqual(['made', expect.stringContaining('other pages'), expect.stringContaining('other pages'), 'made', 'made', 'made']);
+  });
+  it('are not made for somebody who left', async () => {
+    const log: string[] = [];
+    const first = asPdf(slow(200, log, 'first'), 'image/png', 'tom', here());
+    const gone = new AbortController();
+    const second = asPdf(slow(0, log, 'second'), 'image/png', 'tom', gone.signal).catch((e: Error) => e.message);
+    gone.abort();
+    expect(await second).toContain('left');
+    await first;
+    expect(log).toEqual(['first']);
+  });
+});
+
+describe('a bucket of S3-compatible storage', () => {
+  it('only ever gets what nobody can read, and a file that was exchanged there is refused', async () => {
+    const things = new Map<string, Buffer>();
+    const server = createServer((req, res) => {
+      const parts: Buffer[] = [];
+      req.on('data', (d: Buffer) => parts.push(d)).on('end', () => {
+        if (!req.headers.authorization?.startsWith('AWS4-HMAC-SHA256')) { res.writeHead(403).end(); return; }
+        if (req.method === 'PUT') things.set(req.url!, Buffer.concat(parts));
+        const there = things.get(req.url!);
+        res.writeHead(there ? 200 : 404).end(req.method === 'GET' ? there : undefined);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const store = new FileStore({ ...s.w.config, S3_BUCKET: 'pages', S3_ENDPOINT: `http://127.0.0.1:${(server.address() as { port: number }).port}`, S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 'b' }, pino({ level: 'silent' }));
+      const keep = async (place: string, text: string) => { const kept = { place, key: store.newKey(place), sha256: sha256(text) }; await store.put(kept, Buffer.from(text)); return kept; };
+      const [a, b] = [await keep('2027/01/a.pdf', '%PDF-first'), await keep('2027/01/b.pdf', '%PDF-second')];
+      expect((await store.get(a)).toString()).toBe('%PDF-first');
+      expect([...things.values()].some((v) => v.includes('%PDF'))).toBe(false);
+      const [first, second] = [...things.keys()];
+      things.set(first!, things.get(second!)!);
+      await expect(store.get(a)).rejects.toThrow('damaged');
+      // One from before files were encrypted: it can be read, but not exchanged either.
+      const old = { place: '2026/12/old.pdf', key: null, sha256: sha256('%PDF-old') };
+      await store.put(old, Buffer.from('%PDF-old'));
+      expect((await store.get(old)).toString()).toBe('%PDF-old');
+      things.set([...things.keys()].at(-1)!, Buffer.from('%PDF-evil'));
+      await expect(store.get(old)).rejects.toThrow('not what was uploaded');
+      await expect(store.get(b)).resolves.toBeInstanceOf(Buffer);
+    } finally {
+      server.close();
+    }
   });
 });

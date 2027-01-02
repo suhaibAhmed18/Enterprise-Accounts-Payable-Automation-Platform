@@ -189,15 +189,19 @@ export class InvoicesService {
     };
   }
 
-  async file(who: Actor, id: string) {
-    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key']).where('i.id', '=', id).executeTakeFirst();
+  private async kept(who: Actor, id: string) {
+    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key', 'f.sha256']).where('i.id', '=', id).executeTakeFirst();
     if (!row) throw notFound('This file');
     who.see('invoices.view', row.companyId, 'This file');
+    return row;
+  }
+  async file(who: Actor, id: string) {
+    const row = await this.kept(who, id);
     return { name: row.name, type: row.type, body: await this.files.get(row) };
   }
-  async page(who: Actor, id: string): Promise<Uint8Array> {
-    const { type, body } = await this.file(who, id);
-    return asPdf(body, type as FileType);
+  async page(who: Actor, id: string, left: AbortSignal): Promise<Uint8Array> {
+    const row = await this.kept(who, id);
+    return asPdf(() => this.files.get(row), row.type as FileType, who.id ?? 'nobody', left);
   }
 
   // ------------------------------------------------ changing

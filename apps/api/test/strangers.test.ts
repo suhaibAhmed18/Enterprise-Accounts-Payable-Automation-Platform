@@ -82,6 +82,7 @@ it('says when bank details on a page make no sense, instead of finding nothing w
 });
 
 it('does not open a small picture that claims to be enormous', async () => {
+  const show = (file: Buffer) => asPdf(async () => file, 'image/png', 'somebody', new AbortController().signal);
   const picture = (width: number, height: number) => {
     const part = (name: string, data: Buffer) => { const size = Buffer.alloc(4); size.writeUInt32BE(data.length); const sum = Buffer.alloc(4); sum.writeUInt32BE(crc32(data, crc32(name))); return Buffer.concat([size, Buffer.from(name), data, sum]); };
     const head = Buffer.alloc(13);
@@ -90,11 +91,11 @@ it('does not open a small picture that claims to be enormous', async () => {
     head[8] = 1;
     return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', deflateSync(Buffer.alloc((Math.ceil(width / 8) + 1) * height))), part('IEND', Buffer.alloc(0))]);
   };
-  expect((await asPdf(picture(60, 40), 'image/png')).length).toBeGreaterThan(300);
+  expect((await show(picture(60, 40))).length).toBeGreaterThan(300);
   // Fifty kilobytes that would unpack to more than a gigabyte.
   const small = picture(20_000, 20_000);
   expect(small.length).toBeLessThan(100_000);
   const before = process.memoryUsage.rss();
-  await expect(asPdf(small, 'image/png')).rejects.toMatchObject({ status: 422, message: expect.stringContaining('too large') });
+  await expect(show(small)).rejects.toMatchObject({ status: 422, message: expect.stringContaining('too large') });
   expect(process.memoryUsage.rss() - before).toBeLessThan(300 * 1024 * 1024);
 });

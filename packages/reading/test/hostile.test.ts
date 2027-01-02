@@ -2,7 +2,7 @@ import type { Worker } from 'node:worker_threads';
 import { deflateSync } from 'node:zlib';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readInvoice, ReadingError, type FileType, type ReadOptions } from '@apex/reading';
+import { pagesOf, readInvoice, ReadingError, type FileType, type ReadOptions } from '@apex/reading';
 import { Random } from '../accuracy/kit/random.js';
 import { jpeg, png } from '../accuracy/kit/scan.js';
 import { tiff } from '../accuracy/kit/tiff-writer.js';
@@ -77,6 +77,45 @@ describe('damaged files', () => {
     const second = file.readUInt32LE(first + 2 + count * 12);
     file.writeUInt32LE(first, second + 2 + count * 12);
     expect((await failure(new Uint8Array(file), 'image/tiff')).code).toBe('damaged');
+  });
+  it('a TIFF of a few bytes that asks for gigabytes', async () => {
+    const whole = Buffer.from(tiff([blank(100, 100)], 200, 'none'));
+    const at = whole.readUInt32LE(4);
+    const count = whole.readUInt16LE(at);
+    /** The same picture, with other numbers in its list. */
+    const changed = (...more: [tag: number, value: number][]) => {
+      const list = new Map<number, Buffer>();
+      for (let i = 0; i < count; i++) { const entry = whole.subarray(at + 2 + i * 12, at + 14 + i * 12); list.set(entry.readUInt16LE(0), Buffer.from(entry)); }
+      for (const [tag, value] of more) { const e = Buffer.alloc(12); e.writeUInt16LE(tag, 0); e.writeUInt16LE(4, 2); e.writeUInt32LE(1, 4); e.writeUInt32LE(value, 8); list.set(tag, e); }
+      const head = Buffer.from(whole);
+      head.writeUInt32LE(whole.length, 4);
+      const size = Buffer.alloc(2);
+      size.writeUInt16LE(list.size);
+      return new Uint8Array(Buffer.concat([head, size, ...[...list].sort(([a], [b]) => a - b).map(([, e]) => e), Buffer.alloc(4)]));
+    };
+    await expect(pagesOf(changed(), 'image/tiff')).resolves.toHaveLength(1);
+    const before = process.memoryUsage.rss();
+    for (const numbers of [[[322, 46_000], [323, 46_000], [324, 8], [325, 8]], [[277, 60_000]], [[258, 64]]] as [number, number][][]) await expect(pagesOf(changed(...numbers), 'image/tiff'), JSON.stringify(numbers)).rejects.toMatchObject({ name: 'ReadingError' });
+    expect(process.memoryUsage.rss() - before).toBeLessThan(250 * 1024 * 1024);
+  });
+  it('a TIFF with endless lists', async () => {
+    // Sixty thousand entries that all point to the same bytes.
+    const entries = 60_000;
+    const file = Buffer.alloc(8 + 2 + entries * 12 + 4);
+    file.write('II*\0', 'latin1');
+    file.writeUInt32LE(8, 4);
+    file.writeUInt16LE(entries, 8);
+    for (let i = 0; i < entries; i++) { const e = 10 + i * 12; file.writeUInt16LE(273, e); file.writeUInt16LE(4, e + 2); file.writeUInt32LE(150_000, e + 4); file.writeUInt32LE(10, e + 8); }
+    const start = performance.now();
+    await expect(pagesOf(new Uint8Array(file), 'image/tiff')).rejects.toMatchObject({ name: 'ReadingError' });
+    // Many small copies, which are no pages of their own.
+    const lists = 2000;
+    const many = Buffer.alloc(8 + lists * 30);
+    many.write('II*\0', 'latin1');
+    many.writeUInt32LE(8, 4);
+    for (let i = 0; i < lists; i++) { const at = 8 + i * 30; many.writeUInt16LE(2, at); many.writeUInt16LE(254, at + 2); many.writeUInt16LE(4, at + 4); many.writeUInt32LE(1, at + 6); many.writeUInt32LE(1, at + 10); many.writeUInt16LE(256, at + 14); many.writeUInt16LE(4, at + 16); many.writeUInt32LE(1, at + 18); many.writeUInt32LE(9, at + 22); many.writeUInt32LE(i + 1 < lists ? at + 30 : 0, at + 26); }
+    await expect(pagesOf(new Uint8Array(many), 'image/tiff')).rejects.toMatchObject({ code: 'too_many_pages' });
+    expect(performance.now() - start).toBeLessThan(8000);
   });
   it('survives files with random bytes changed', async () => {
     const { pdf: good } = await sample('receipt-roll');

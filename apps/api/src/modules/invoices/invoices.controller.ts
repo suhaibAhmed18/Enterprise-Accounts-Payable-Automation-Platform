@@ -63,7 +63,9 @@ export class InvoicesController {
   }
   /** The same as a PDF, for our viewer. Scans and photos become pages. */
   @Get(':id/page') @Access('invoices.view') async page(@Who() who: Actor, @Param('id', { schema: id }) invoice: string, @Res({ passthrough: false }) reply: FastifyReply) {
-    const pdf = await this.invoices.page(who, invoice);
+    const left = new AbortController();
+    reply.raw.once('close', () => left.abort());
+    const pdf = await this.invoices.page(who, invoice, left.signal);
     return reply.header('content-type', 'application/pdf').header('content-disposition', 'inline').header('content-security-policy', "default-src 'none'; sandbox").header('cache-control', 'private, max-age=300').send(Buffer.from(pdf));
   }
   @Put(':id') @Access('invoices.edit') save(@Who() who: Actor, @Param('id', { schema: id }) invoice: string, @Body({ schema: InvoiceBody }) body: Body_<typeof InvoiceBody>) {

@@ -1,6 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import UTIF from 'utif2';
 import { ReadingError } from '../errors.js';
+import { limits } from '../limits.js';
 import { checkSize, likelyDpi } from './check.js';
 import { grayOfRgba, type Gray } from './gray.js';
 import type { PagePicture } from './picture.js';
@@ -20,6 +21,7 @@ const damaged = () => new ReadingError('damaged', 'This TIFF is damaged and cann
 /** A TIFF with its pages. The list of pages is read here, because a broken one can send a decoder around in circles. */
 export class TiffFile {
   private readonly pages: Tags[] = [];
+  private left = limits.tiffNumbers;
 
   constructor(private readonly file: Uint8Array, maxPages: number) {
     const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
@@ -29,7 +31,9 @@ export class TiffFile {
       for (let at = view.getUint32(4, little); at; ) {
         if (seen.has(at)) throw damaged();
         seen.add(at);
-        const { tags, next } = readTags(view, at, little);
+        // Small copies of pages count here too, because each list takes time.
+        if (seen.size > maxPages * 3) throw new ReadingError('too_many_pages', `This file has more than ${maxPages} pages. Send only the pages of the invoice.`);
+        const { tags, next } = readTags(view, at, little, (numbers) => { if ((this.left -= numbers) < 0) throw damaged(); });
         // A reduced copy of another page is no page of its own.
         if (tags.has(TAG.width) && !((tags.get(TAG.kind)?.[0] ?? 0) & 1)) this.pages.push(tags);
         if (this.pages.length > maxPages) throw new ReadingError('too_many_pages', `This file has more than ${maxPages} pages. Send only the pages of the invoice.`);
@@ -53,6 +57,12 @@ export class TiffFile {
     checkSize(width, height);
     const packing = one(TAG.packing) ?? 1;
     if (!PACKINGS.has(packing)) throw new ReadingError('unsupported', 'This TIFF is saved in a way that cannot be read. Save it as a PDF and send it again.');
+    // The decoder makes room for whatever these say, before it looks at the picture.
+    const samples = one(277) ?? 1;
+    const bits = Math.max(...(tags.get(TAG.bits) ?? [1]).slice(0, 8));
+    if (samples > 5 || bits > 16) throw new ReadingError('unsupported', 'This TIFF is saved in a way that cannot be read. Save it as a PDF and send it again.');
+    if ((width * height * samples * bits) / 8 > limits.tiffBytes) throw new ReadingError('too_large', `This picture is ${width} by ${height} pixels, which is too large to read. Scan it again at 300 dpi.`);
+    if ((one(322) ?? 0) * (one(323) ?? 0) > Math.max(2048 * 2048, width * height * 2)) throw damaged();
     if (packing === 8 || packing === 32946) this.checkInflated(tags, width, height);
 
     const ifd = Object.fromEntries([...tags].map(([tag, values]) => [`t${tag}`, values])) as unknown as UTIF.IFD;
@@ -92,7 +102,7 @@ export class TiffFile {
   }
 }
 
-function readTags(view: DataView, at: number, little: boolean): { tags: Tags; next: number } {
+function readTags(view: DataView, at: number, little: boolean, spend: (numbers: number) => void): { tags: Tags; next: number } {
   const count = view.getUint16(at, little);
   const tags: Tags = new Map();
   for (let i = 0; i < count; i++) {
@@ -101,8 +111,9 @@ function readTags(view: DataView, at: number, little: boolean): { tags: Tags; ne
     const type = view.getUint16(entry + 2, little);
     const number = view.getUint32(entry + 4, little);
     const size = SIZES[type];
-    if (!NEEDED.has(tag) || !size) continue;
+    if (!NEEDED.has(tag) || !size || tags.has(tag)) continue;
     if (number * size > view.byteLength) throw damaged();
+    spend(number);
     const from = number * size <= 4 ? entry + 8 : view.getUint32(entry + 8, little);
     const values: number[] = [];
     for (let k = 0; k < number; k++) {

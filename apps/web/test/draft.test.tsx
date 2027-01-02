@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dropDrafts, useDraft } from '../src/lib/draft';
+import { dropDrafts, ownDrafts, useDraft } from '../src/lib/draft';
 import { opened, remember } from '../src/lib/recent';
 
 beforeEach(() => { sessionStorage.clear(); vi.useFakeTimers(); });
@@ -49,6 +49,20 @@ describe('a draft', () => {
     expect(Object.keys(sessionStorage)).toEqual(['something else']);
     expect(opened()).toEqual([]);
   });
+});
+
+it('is not shown to the next person in the same tab', () => {
+  ownDrafts('amy');
+  const first = open();
+  act(() => first.current.set({ note: 'of Amy' }));
+  later();
+  remember({ id: 'a', label: 'Ironwood IW-3402' });
+  // The same person, after a reload.
+  ownDrafts('amy');
+  expect(open().current.value.note).toBe('of Amy');
+  ownDrafts('tom');
+  expect(open().current).toMatchObject({ value: { note: '' }, back: false });
+  expect(opened()).toEqual([]);
 });
 
 it('remembers the last five invoices, each once, the newest first', () => {

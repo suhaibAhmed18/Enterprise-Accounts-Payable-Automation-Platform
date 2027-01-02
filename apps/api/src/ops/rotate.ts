@@ -1,6 +1,6 @@
 import pg from 'pg';
 import type { Config } from '../core/config.js';
-import { equal, Vault } from '../core/crypto.js';
+import { equal, nameOf, Vault } from '../core/crypto.js';
 import { providerSecret } from '../modules/sso/provider.js';
 
 /** Every secret in the database: its table, its columns, and what it is bound to. */
@@ -32,6 +32,14 @@ export async function rotate(config: Config, ownerUrl: string, say: (line: strin
   try {
     await db.query('begin');
     await db.query('lock table app.users, app.connections, app.sign_in_providers, app.mailboxes, app.suppliers, app.bank_accounts, app.bank_changes, app.invoices, app.files, app.audit_marks in share row exclusive mode');
+    // After an interruption nobody knows how far it came. When everything is moved, recovery codes that were made since then have to stay.
+    let old = (await db.query<{ seq: string; hash: Buffer; signature: Buffer }>('select seq::text, hash, signature from app.audit_marks')).rows.some((m) => !equal(m.signature, vault.signAudit(Number(m.seq), m.hash)));
+    for (const { table, columns } of SEALED) for (const c of columns) old ||= (await db.query(`select 1 from app.${table} where ${c} is not null and substring(${c} from 1 for 4) <> $1 limit 1`, [nameOf(config.MASTER_KEY)])).rowCount !== 0;
+    if (!old) {
+      await db.query('rollback');
+      say('Everything uses the new key already. Nothing had to be changed.');
+      return;
+    }
     let moved = 0;
     for (const { table, columns, context, also } of SEALED) {
       for (let after = '00000000-0000-0000-0000-000000000000'; ; ) {

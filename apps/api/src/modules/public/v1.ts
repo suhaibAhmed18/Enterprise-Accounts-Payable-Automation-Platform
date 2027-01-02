@@ -191,7 +191,7 @@ export class PublicApi {
     }));
   }
   async file(who: KeyActor, id: string) {
-    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key']).where('i.id', '=', id).executeTakeFirst();
+    const row = await this.work.read.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.companyId', 'f.name', 'f.type', 'f.place', 'f.key', 'f.sha256']).where('i.id', '=', id).executeTakeFirst();
     if (!row || !who.may('api', row.companyId)) throw notFound('This file');
     return { name: row.name, type: row.type, body: await this.files.get(row) };
   }

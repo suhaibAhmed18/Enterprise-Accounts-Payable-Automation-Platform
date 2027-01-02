@@ -9,7 +9,13 @@ export const limits = {
   workPixels: 12_000_000,
   /** Pixels of a page that is only shown. About 260 dpi on a letter page. */
   showPixels: 6_000_000,
-  showTimeoutMs: 60_000,
+  showTimeoutMs: 30_000,
+  /** Less than for reading, because this happens in the program that answers everybody. */
+  showGrowthMb: 700,
+  /** What one page of a TIFF may unpack to. A color page at 600 dpi has about 100 MB. */
+  tiffBytes: 220 * 1024 * 1024,
+  /** Numbers in all lists of a TIFF together. Fifty pages with one strip for each row have about 350,000. */
+  tiffNumbers: 2_000_000,
   /** Words on all pages together. */
   words: 60_000,
   heapMb: 768,

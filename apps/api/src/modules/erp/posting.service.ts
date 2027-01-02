@@ -60,7 +60,7 @@ export class PostingService {
       k.selectFrom('invoiceLines as l').leftJoin('accounts as a', 'a.id', 'l.accountId').leftJoin('costCenters as c', 'c.id', 'l.costCenterId').select(['l.description', 'l.quantity', 'l.unitPrice', 'l.amount', 'a.erpId as account', 'a.name as accountName', 'c.erpId as center', 'c.erpDimensionId as dimension']).where('l.invoiceId', '=', v.id).orderBy('l.lineNo').execute(),
       v.taxAccountId ? k.selectFrom('accounts').select('erpId').where('id', '=', v.taxAccountId).executeTakeFirst() : undefined,
       v.freightAccountId ? k.selectFrom('accounts').select('erpId').where('id', '=', v.freightAccountId).executeTakeFirst() : undefined,
-      v.fileId ? k.selectFrom('files').select(['name', 'type', 'place', 'key']).where('id', '=', v.fileId).executeTakeFirst() : undefined,
+      v.fileId ? k.selectFrom('files').select(['name', 'type', 'place', 'key', 'sha256']).where('id', '=', v.fileId).executeTakeFirst() : undefined,
     ]);
     if (!supplier?.erpId) throw new NotReady('This supplier does not exist in Business Central yet, or not in this company. Add it there. It is found here within 15 minutes.');
     const missing = lines.find((l) => !l.account);

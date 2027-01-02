@@ -56,10 +56,11 @@ export class Client {
     const isForm = body instanceof Buffer;
     const res = await this.app.inject({
       method: method as 'GET',
-      remoteAddress: this.ip,
+      // As in an installation: a proxy in front says who it is, and a visitor can write something in front of that.
+      remoteAddress: '172.18.0.5',
       url: url.startsWith('/') ? url : `/api/${url}`,
       payload: body as object,
-      headers: { 'x-apex': '1', origin: 'http://localhost:4620', ...(this.cookie ? { cookie: this.cookie } : {}), ...(isForm ? {} : {}), ...headers },
+      headers: { 'x-forwarded-for': `203.0.113.66, ${this.ip}`, 'x-apex': '1', origin: 'http://localhost:4620', ...(this.cookie ? { cookie: this.cookie } : {}), ...(isForm ? {} : {}), ...headers },
     });
     const set = res.headers['set-cookie'];
     for (const c of Array.isArray(set) ? set : set ? [set] : []) this.cookie = c.split(';')[0]!.endsWith('=') ? '' : c.split(';')[0]!;
@@ -113,7 +114,7 @@ export async function startWorld(env: Record<string, string> = {}): Promise<Worl
     try { await admin.query(`create database ${name} template ${PREFIX}_template owner apex_owner`); break; } catch (err) { if (i > 100) throw err; await new Promise((r) => setTimeout(r, 60 + Math.random() * 100)); }
   }
   const config = readConfig({
-    NODE_ENV: 'test', APP_URL: 'http://localhost:4620', DATABASE_URL: urlOf('apex_app', name), DATABASE_POOL: '8', MASTER_KEY: randomBytes(32).toString('base64'),
+    NODE_ENV: 'test', APP_URL: 'http://localhost:4620', DATABASE_URL: urlOf('apex_app', name), DATABASE_POOL: '8', PROXIES: '1', MASTER_KEY: randomBytes(32).toString('base64'),
     FILES_DIR: mkdtempSync(path.join(tmpdir(), 'apex-')), LOG_LEVEL: 'silent', ...env,
   });
   const app = await buildApp(config, pino({ level: process.env.TEST_LOG ?? 'silent' }), { reader: fakeReader });

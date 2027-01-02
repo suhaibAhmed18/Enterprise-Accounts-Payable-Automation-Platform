@@ -23,6 +23,7 @@ TXT
 secret() { openssl rand -hex 24; }
 run() { docker compose run --rm --no-deps "$@"; }
 need() { [ -f .env ] || { echo "Run ./apex setup first."; exit 1; }; }
+line() { sed -n "s/^$1=//p" .env; }
 set_line() { # name value
   awk -v n="$1" -v v="$2" 'BEGIN{FS="="} $1==n && !d {print n "=" v; d=1; next} {print} END{if(!d) print n "=" v}' .env > .env.new && chmod 600 .env.new && mv .env.new .env
 }
@@ -56,19 +57,27 @@ case "${1:-}" in
     ;;
   rotate-key)
     need
-    echo "Making a backup with the old key first."
-    run backup node dist/cli.js backup
+    now="$(line MASTER_KEY)"; before="$(line MASTER_KEY_OLD)"
+    if [ -n "$before" ]; then
+      # Never a third key: while the second one is there, something may still be sealed with it.
+      echo "MASTER_KEY_OLD is still in .env, so the last change may not have been finished. Finishing it, without a new key."
+    else
+      echo "Making a backup with the old key first."
+      run backup node dist/cli.js backup
+      set_line MASTER_KEY_OLD "$now"
+      set_line MASTER_KEY "$(openssl rand -base64 32)"
+    fi
     docker compose stop api worker backup web
-    old="$(sed -n 's/^MASTER_KEY=//p' .env)"
-    set_line MASTER_KEY_OLD "$old"
-    set_line MASTER_KEY "$(openssl rand -base64 32)"
     if run backup node dist/cli.js rotate-key; then
       docker compose up -d --wait
-      echo "Keep the new MASTER_KEY in your password manager, next to the old one: backups from before today need the old one."
+      echo "Making a backup with the new key."
+      run backup node dist/cli.js backup
+      echo "Keep the new MASTER_KEY in your password manager, next to the old one: the database in backups from before today needs the old one."
+      echo "Then take MASTER_KEY_OLD out of .env and run ./apex start."
     else
-      set_line MASTER_KEY "$old"; set_line MASTER_KEY_OLD ""
+      set_line MASTER_KEY "$now"; set_line MASTER_KEY_OLD "$before"
       docker compose up -d --wait
-      echo "Nothing was changed. The old key is back in .env."; exit 1
+      echo "Nothing was changed. .env is as it was."; exit 1
     fi
     ;;
   update)

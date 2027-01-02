@@ -39,7 +39,7 @@ export class ReadingService {
 
   /** Reads outside of a transaction, because it takes seconds, and writes everything down in one. */
   async run(invoiceId: string, lastTry: boolean): Promise<void> {
-    const v = await this.db.k.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.id', 'i.state', 'f.place', 'f.key', 'f.type']).where('i.id', '=', invoiceId).executeTakeFirst();
+    const v = await this.db.k.selectFrom('invoices as i').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.id', 'i.state', 'f.place', 'f.key', 'f.sha256', 'f.type']).where('i.id', '=', invoiceId).executeTakeFirst();
     if (!v || v.state !== 'reading') return;
     const bytes = await this.files.get(v);
     const companies = await this.db.k.selectFrom('companies').select(['id', 'name', 'legalName']).execute();
@@ -136,7 +136,7 @@ export class ReadingService {
 
   /** After a person compared everything: remembers where the fields stand on the invoices of this supplier. */
   async learn(invoiceId: string): Promise<void> {
-    const v = await this.db.k.selectFrom('invoices as i').innerJoin('suppliers as s', 's.id', 'i.supplierId').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.number', 'i.invoiceDate', 'i.dueDate', 'i.orderNumber', 'i.subtotal', 'i.freight', 'i.tax', 'i.total', 's.id as supplierId', 's.layout', 'f.place', 'f.key', 'f.type']).where('i.id', '=', invoiceId).executeTakeFirst();
+    const v = await this.db.k.selectFrom('invoices as i').innerJoin('suppliers as s', 's.id', 'i.supplierId').innerJoin('files as f', 'f.id', 'i.fileId').select(['i.number', 'i.invoiceDate', 'i.dueDate', 'i.orderNumber', 'i.subtotal', 'i.freight', 'i.tax', 'i.total', 's.id as supplierId', 's.layout', 'f.place', 'f.key', 'f.sha256', 'f.type']).where('i.id', '=', invoiceId).executeTakeFirst();
     if (!v) return;
     const reading = await this.reader.read(await this.files.get(v), v.type as FileType, { ourNames: [] }).catch(() => null);
     if (!reading) return;

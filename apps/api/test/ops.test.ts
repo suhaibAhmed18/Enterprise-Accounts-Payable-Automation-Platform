@@ -1,6 +1,7 @@
 // Backups that are really restored, and a change of the key.
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
@@ -9,11 +10,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Config } from '../src/core/config.js';
 import { Vault } from '../src/core/crypto.js';
 import { FileStore } from '../src/core/files.js';
+import { undo } from '../src/core/migrate.js';
 import { DigestService } from '../src/modules/invoices/digest.js';
 import { AuditService } from '../src/modules/audit/audit.controller.js';
 import { backup, backupsIn, check, nextTime, restore, tooOld } from '../src/ops/backup.js';
 import { rotate } from '../src/ops/rotate.js';
-import { open, seal } from '../src/ops/seal-stream.js';
+import { open, seal, sign } from '../src/ops/seal-stream.js';
 import { northfield, type Scene } from './scene.js';
 import { PREFIX, urlOf } from './setup.js';
 
@@ -116,7 +118,7 @@ describe('with real data', () => {
     await expect(app.query('delete from app.audit_log')).rejects.toThrow('permission denied');
     await app.end();
     // The folder only holds what nobody can read without the database and the key.
-    const kept = (await db.query('select place, key from app.files limit 1')).rows[0];
+    const kept = (await db.query('select place, key, sha256 from app.files limit 1')).rows[0];
     expect(readFileSync(path.join(config.FILES_DIR!, kept.place)).includes('%PDF-')).toBe(false);
     expect((await new FileStore(config, log).get(kept)).subarray(0, 5).toString()).toBe('%PDF-');
     await db.end();
@@ -159,6 +161,41 @@ describe('with real data', () => {
     rmSync(other, { recursive: true });
   });
 
+  it('comes back from a version before this one', async () => {
+    // As it was before files had keys of their own.
+    const url = await fresh();
+    const was: Config = { ...s.w.config, FILES_DIR: folder() };
+    await restore(was, url, dir, undefined, log);
+    const db = new pg.Client(url);
+    await db.connect();
+    const store = new FileStore(was, log);
+    const files = (await db.query('select place, key, sha256 from app.files')).rows;
+    const older = folder();
+    for (const f of files) {
+      const to = path.join(older, 'files', `${f.place}.apexbk`);
+      mkdirSync(path.dirname(to), { recursive: true });
+      writeFileSync(to, await all(seal(from(await store.get(f)), was.MASTER_KEY)));
+    }
+    await db.query('update app.files set key = null');
+    await undo(url, 1);
+    expect((await db.query("select 1 from information_schema.columns where table_name = 'files' and column_name = 'key'")).rowCount).toBe(0);
+    const head = (await db.query("select seq::text, encode(hash, 'hex') as hash from app.audit_head")).rows[0];
+    const count = async (t: string) => Number((await db.query(`select count(*) as n from app.${t}`)).rows[0].n);
+    const about = JSON.stringify({ format: 1, at: '2026-12-01T07:00:00.000Z', migrations: [], counts: { invoices: await count('invoices'), files: files.length }, audit: head });
+    await db.end();
+    const dump = execFileSync('pg_dump', ['--format=custom', `--dbname=${url}`], { maxBuffer: 1e9, windowsHide: true });
+    writeFileSync(path.join(older, 'db-2026-12-01T070000.apexbk'), await all(seal(from(dump), was.MASTER_KEY)));
+    writeFileSync(path.join(older, 'db-2026-12-01T070000.json'), JSON.stringify({ about, signature: sign(about, was.MASTER_KEY) }));
+    const now = { ...was, FILES_DIR: folder() };
+    const to = await fresh();
+    await restore(now, to, older, undefined, log);
+    const back = new pg.Client(to);
+    await back.connect();
+    const one = (await back.query('select place, key, sha256 from app.files limit 1')).rows[0];
+    expect((await new FileStore(now, log).get(one)).subarray(0, 5).toString()).toBe('%PDF-');
+    await back.end();
+  });
+
   it('moves every secret to a new key, and goes on working', async () => {
     const url = await fresh();
     const old = { ...s.w.config, FILES_DIR: folder() };
@@ -174,11 +211,26 @@ describe('with real data', () => {
     const invoice = (await db.query('select id, bank_account, bank_mac from app.invoices where bank_account is not null')).rows[0];
     expect(vault.open(invoice.bank_account, `invoice-bank ${invoice.id}`)).toBe('4400123318');
     expect(vault.mac('072000326 4400123318', 'bank').equals(invoice.bank_mac)).toBe(true);
-    const page = (await db.query('select place, key from app.files limit 1')).rows[0];
+    const page = (await db.query('select place, key, sha256 from app.files limit 1')).rows[0];
     expect((await new FileStore({ ...next, MASTER_KEY_OLD: undefined }, log).get(page)).subarray(0, 5).toString()).toBe('%PDF-');
     const mark = (await db.query('select seq::int, hash, signature from app.audit_marks')).rows[0];
     expect(vault.signAudit(mark.seq, mark.hash).equals(mark.signature)).toBe(true);
     await expect(db.query('update app.audit_marks set seq = 0')).rejects.toThrow('cannot be changed');
+    // Started again, for example because somebody was not sure: nothing happens, and recovery codes that were made since then stay.
+    const user = (await db.query('select id from app.users limit 1')).rows[0].id;
+    await db.query("insert into app.recovery_codes (user_id, code_hash) values ($1, 'x')", [user]);
+    const said: string[] = [];
+    await rotate(next, url, (l) => said.push(l));
+    expect(said.join()).toContain('Nothing had to be changed');
+    expect((await db.query('select 1 from app.recovery_codes')).rowCount).toBe(1);
+    // The next backup writes every page once more, so that from then on the new key is enough.
+    const after = folder();
+    cpSync(dir, after, { recursive: true });
+    const alone: Config = { ...next, MASTER_KEY_OLD: undefined };
+    await new Promise((r) => setTimeout(r, 1100));
+    await backup(alone, url, after, log);
+    const again = await fresh();
+    await restore({ ...alone, FILES_DIR: folder() }, again, after, undefined, log);
     expect((await db.query('select * from app.audit_check(1)')).rowCount).toBe(0);
     // A second time there is nothing left that the old key opens.
     await expect(rotate({ ...next, MASTER_KEY: randomBytes(32).toString('base64'), MASTER_KEY_OLD: old.MASTER_KEY }, url, () => {})).rejects.toThrow();

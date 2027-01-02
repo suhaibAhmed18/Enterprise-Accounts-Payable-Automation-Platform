@@ -1,13 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AbsenceBody, conflictsIn, type Grant, id, page, PersonBody } from '@apex/shared';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { Access, Who } from '../../core/access.js';
 import type { Actor } from '../../core/actor.js';
+import type { Config } from '../../core/config.js';
 import type { Trx } from '../../core/db.js';
-import { grantsOfU } from '../../core/guard.js';
+import { grantsOfU, mustBeFresh, mustBeInside } from '../../core/guard.js';
 import { conflict, forbidden, invalid, notFound, wrong } from '../../core/problem.js';
+import { CONFIG } from '../../core/tokens.js';
 import { changes, type Ctx, Work } from '../../core/work.js';
 import { AuthService } from '../auth/auth.service.js';
 
@@ -20,6 +22,7 @@ export class PeopleService {
   constructor(
     private readonly work: Work,
     private readonly auth: AuthService,
+    @Inject(CONFIG) private readonly config: Config,
   ) {}
 
   private base(k: Work['read'] | Trx) {
@@ -182,6 +185,8 @@ export class PeopleService {
   async setAbsence(who: Actor, personId: string, body: z.output<typeof AbsenceBody> | null) {
     const person = await this.load(this.work.read, personId);
     if (personId !== who.id && !person.grants.some((g) => who.may('people.edit', g.companyId))) throw notFound('This person');
+    // Everybody may say when they are away. Saying it for somebody else gives their decisions to a third person, and that is administration.
+    if (personId !== who.id) { mustBeInside(who, this.config); mustBeFresh(who); }
     // A stand-in decides in every company of the person, so arranging that for somebody else takes the rights over all of them.
     if (personId !== who.id && !person.grants.every((g) => who.may('people.edit', g.companyId))) throw forbidden('This person also works for companies that you do not look after. Ask them, or an administrator of all companies.');
     if (body?.standInId === personId) throw wrong('standInId', 'Choose somebody else.');

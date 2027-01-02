@@ -5,6 +5,16 @@ const PREFIX = 'draft ';
 /** Called when somebody signs out. The next person at this computer finds nothing. */
 export const dropDrafts = (): void => { for (const k of Object.keys(sessionStorage)) if (k.startsWith(PREFIX)) sessionStorage.removeItem(k); };
 
+/** What is kept belongs to one person. When somebody else signs in, in the same tab, the rest goes. */
+export function ownDrafts(person: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (sessionStorage.getItem(`${PREFIX}owner`) === person) return;
+    dropDrafts();
+    sessionStorage.setItem(`${PREFIX}owner`, person);
+  } catch { /* Nothing can be kept then, so nothing has to go. */ }
+}
+
 /**
  * State that survives a reload, a closed dialog and a lost session, in this tab only. Nothing is sent to the server before somebody
  * saves it. The key holds the version of the record, so an old draft never lands on a newer one.

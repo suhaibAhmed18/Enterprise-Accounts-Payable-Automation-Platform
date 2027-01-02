@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { Config } from './config.js';
 
 const derive = (master: string, purpose: string) => Buffer.from(hkdfSync('sha256', Buffer.from(master, 'base64'), 'apex-ap', purpose, 32));
-const nameOf = (master: string) => createHash('sha256').update('apex key').update(Buffer.from(master, 'base64')).digest().subarray(0, 4);
+export const nameOf = (master: string) => createHash('sha256').update('apex key').update(Buffer.from(master, 'base64')).digest().subarray(0, 4);
 
 export const sha256 = (data: string | Uint8Array) => createHash('sha256').update(data).digest();
 /** For links and sessions: 256 random bits. */

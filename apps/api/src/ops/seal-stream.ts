@@ -5,6 +5,8 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 const MAGIC = Buffer.from('APEXBK1\0');
 const PIECE = 1024 * 1024;
 const fingerprint = (master: string) => createHash('sha256').update('apex key').update(Buffer.from(master, 'base64')).digest().subarray(0, 4);
+/** Whether something was sealed with this key, by its first bytes. */
+export const sealedWith = (head: Uint8Array, master: string): boolean => head.length >= 12 && fingerprint(master).equals(head.subarray(8, 12));
 const keyFor = (master: string, salt: Buffer, purpose = 'backup') => Buffer.from(hkdfSync('sha256', Buffer.from(master, 'base64'), salt, `apex-ap ${purpose}`, 32));
 const nonce = (n: number, last: boolean) => { const b = Buffer.alloc(12); b.writeUInt32BE(n, 7); b[11] = last ? 1 : 0; return b; };
 

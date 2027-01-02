@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open as openFile, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -8,8 +8,9 @@ import pg from 'pg';
 import type { Config } from '../core/config.js';
 import { sha256 } from '../core/crypto.js';
 import { FileStore } from '../core/files.js';
+import { migrate } from '../core/migrate.js';
 import type { Log } from '../core/tokens.js';
-import { open, seal, sign, signed } from './seal-stream.js';
+import { open, seal, sealedWith, sign, signed } from './seal-stream.js';
 
 interface About {
   format: 1;
@@ -43,7 +44,12 @@ async function client(url: string): Promise<pg.Client> {
   return c;
 }
 const stampOf = (d: Date) => d.toISOString().slice(0, 19).replace(/:/g, '');
-const exists = (p: string) => stat(p).then(() => true, () => false);
+/** Whether this page is in the backup already, sealed with the key of today. After a change of the key each is written once more, or the old key would be needed for ever. */
+async function isThere(file: string, master: string): Promise<boolean> {
+  const handle = await openFile(file).catch(() => null);
+  if (!handle) return false;
+  try { return sealedWith((await handle.read(Buffer.alloc(12), 0, 12, 0)).buffer, master); } finally { await handle.close(); }
+}
 
 /** A whole file or none: it gets its name only when it is complete. */
 async function write(file: string, source: AsyncIterable<Uint8Array>): Promise<void> {
@@ -78,9 +84,8 @@ export async function backup(config: Config, ownerUrl: string, dir: string, log:
       if (!rows.length) break;
       for (const f of rows) {
         const to = path.join(dir, 'files', ...`${f.place}.apexbk`.split('/'));
-        if (await exists(to)) continue;
+        if (await isThere(to, config.MASTER_KEY)) continue;
         const content = await store.get(f);
-        if (!sha256(content).equals(f.sha256)) throw new Error(`The file ${f.place} is damaged in the storage. It is not what was uploaded. Restore it from an earlier backup.`);
         await write(to, seal(Readable.from([content]), config.MASTER_KEY));
         files += 1;
         bytes += content.length;
@@ -189,6 +194,8 @@ export async function restore(config: Config, ownerUrl: string, dir: string, whi
     say(`restoring ${name} from ${about.at}`);
     await load(config, ownerUrl, dir, name);
     await compare(db, about);
+    // The backup may be from an older version.
+    await migrate(ownerUrl, say);
     say('the database is back and complete, now the files');
     const store = new FileStore(config, log);
     let after = '00000000-0000-0000-0000-000000000000';
@@ -197,7 +204,7 @@ export async function restore(config: Config, ownerUrl: string, dir: string, whi
       const { rows } = await db.query<{ id: string; place: string; key: Buffer | null; sha256: Buffer }>('select id, place, key, sha256 from app.files where id > $1 order by id limit 1000', [after]);
       if (!rows.length) break;
       for (const f of rows) {
-        const there = await store.get(f).then((b) => sha256(b).equals(f.sha256), () => false);
+        const there = await store.get(f).then(() => true, () => false);
         if (there) continue;
         await store.put(f, await pageFrom(config, dir, f.place, f.sha256));
         files += 1;
