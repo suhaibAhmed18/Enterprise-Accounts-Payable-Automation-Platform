@@ -43,6 +43,7 @@ Every check looks at the whole invoice again after every change (`packages/share
 - **Addresses that administrators enter** may not point into the private network, unless the installation allows it.
 - **Two logins for the database**: the owner changes tables, the program only fills them.
 - **Errors** tell people what they can do. Everything else goes into the log, under a number.
+- **Invoices go only as a whole and after years**, never one at a time, because that could hide something. Shortening the time begins 30 days later, and finance controllers and auditors hear of it first. `src/modules/org/deleting.ts` does it, and each one leaves an entry in the audit trail.
 - **Little is kept.** Emails that were sent lose their text at once and go after 90 days, as do sender and subject of old mails. Days away and ended sessions go at night. Logs hold no email addresses and no values of the database. Colleagues do not see when somebody was last here. `apps/web/test/legal.test.ts` compares these times with what the page about privacy says.
 
 ## Reading without a cloud

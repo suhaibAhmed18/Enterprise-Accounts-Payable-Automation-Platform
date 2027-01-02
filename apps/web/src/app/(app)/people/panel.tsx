@@ -22,7 +22,9 @@ export function PersonPanel({ person: p, roles }: { person: Person; roles: strin
   const codes = useSave(act('reset-codes', '').send, { done: `Codes of ${p.name} turned off`, refresh: ['people'] });
   const off = useSave(act('switch-off', '').send, { done: `${p.name} can no longer sign in`, refresh: ['people'] });
   const on = useSave(act('switch-on', '').send, { done: `${p.name} can sign in again`, refresh: ['people'] });
+  const remove = useSave(act('remove-details', '').send, { done: 'The details were removed', refresh: ['people'] });
   const self = p.id === me.id;
+  if (p.removedAt) return <div className={s.panel}><p>The details of this person were removed. What they decided stays, and the audit trail still has the name from before.</p></div>;
   return (
     <div className={s.panel}>
       <Facts
@@ -50,7 +52,14 @@ export function PersonPanel({ person: p, roles }: { person: Person; roles: strin
             <p>They are signed out at once on every device. Everything they did stays in the records. You can switch them on again later.</p>
           </Confirm>
         ) : (
-          <Button busy={on.busy} onClick={() => void on.save()}>Switch on</Button>
+          <>
+            <Button busy={on.busy} onClick={() => void on.save()}>Switch on</Button>
+            <Confirm trigger={<Button look="danger" busy={remove.busy}>Remove details</Button>} title={`Remove the details of ${p.name}?`} danger hold confirm="Hold to remove" cancel="Keep them" onConfirm={() => void remove.save()}>
+              <p>For somebody who left, when nobody has to know any more who decided. Their name, email address, title and everything about signing in are erased, and nobody can bring them back.</p>
+              <p>Their decisions and comments stay, as those of a former colleague. The audit trail keeps the name, because nobody can change it.</p>
+              <p><b>Wait with this for as long as you have to keep your books.</b> Until then, your records have to say who approved.</p>
+            </Confirm>
+          </>
         ))}
       </div>
       {can('settings.edit', null) && <CompanyAccounts person={p} />}

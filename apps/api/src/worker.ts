@@ -10,6 +10,7 @@ import { ErpService } from './modules/erp/erp.service.js';
 import { PostingService } from './modules/erp/posting.service.js';
 import { DigestService } from './modules/invoices/digest.js';
 import { Flow } from './modules/invoices/flow.js';
+import { DeletingService } from './modules/org/deleting.js';
 import { MailboxesService } from './modules/mailboxes/mailboxes.js';
 import { ReadingService } from './modules/invoices/reading.js';
 
@@ -31,6 +32,7 @@ export class Worker {
     mailboxes: MailboxesService,
     private readonly digest: DigestService,
     private readonly audit: AuditService,
+    private readonly deleting: DeletingService,
     @Inject(LOG) private readonly log: Log,
   ) {
     this.handlers = {
@@ -77,5 +79,6 @@ export class Worker {
     await k.updateTable('messages').set({ sender: null, subject: null }).where('receivedAt', '<', sql<Date>`now() - interval '90 days'`).where((e) => e.or([e('sender', 'is not', null), e('subject', 'is not', null)])).execute();
     // Nothing looks at an absence once it is over. The audit trail says who decided instead of whom.
     await k.deleteFrom('absences').where('lastDay', '<', sql<string>`app.today()`).execute();
+    await this.deleting.run();
   }
 }

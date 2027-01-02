@@ -20,6 +20,11 @@
   max-width: 330px;
 }
 
+/* Blocks side by side are as wide as their words. Only fields grow. */
+.rest > [role='group'] {
+  flex: none;
+}
+
 .more {
   display: none;
 }

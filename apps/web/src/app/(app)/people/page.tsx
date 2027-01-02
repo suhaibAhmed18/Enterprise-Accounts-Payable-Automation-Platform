@@ -22,6 +22,7 @@ export interface Person {
   managerName: string | null;
   conflictReason: string | null;
   active: boolean;
+  removedAt: string | null;
   lastSeenAt: string | null;
   codesOn: boolean;
   invited: boolean;
@@ -58,7 +59,7 @@ export default function People() {
       ) : !list.data ? (
         <Loading what="people" rows={9} />
       ) : list.data.rows.length === 0 ? (
-        <Empty scene="search" title={search ? 'Nobody with this name' : 'Nobody here'}>{search ? 'Check the spelling, or look among the people who are switched off.' : 'People who leave are switched off, not deleted, because old approvals point to them.'}</Empty>
+        <Empty scene="search" title={search ? 'Nobody with this name' : 'Nobody here'}>{search ? 'Check the spelling, or look among the people who are switched off.' : 'People who leave are switched off and not deleted, because old approvals point to them. Later, their details can be removed.'}</Empty>
       ) : (
         <Ledger
           label="People"
@@ -69,7 +70,7 @@ export default function People() {
           paging={{ page, size: list.data.size, total: list.data.total, onChange: setPage }}
           columns={[
             { key: 'name', label: 'Name', cell: (p) => p.name },
-            { key: 'email', label: 'Email address', cell: (p) => p.email, leave: 3 },
+            { key: 'email', label: 'Email address', cell: (p) => (p.removedAt ? 'Removed' : p.email), leave: 3 },
             { key: 'roles', label: 'Roles', cell: (p) => (p.grants.length > 1 ? `${rolesOf(p)[0]} and ${p.grants.length - 1} more` : rolesOf(p)[0]), leave: 2 },
             { key: 'limit', label: 'May approve up to', cell: (p) => (p.approvalLimit ? showMoney(p.approvalLimit) : 'No own limit'), end: true, leave: 3 },
             { key: 'state', label: 'State', cell: (p) => (!p.active ? <Flag tone="off">Switched off</Flag> : p.invited ? <Flag tone="sky">Invited</Flag> : p.absence ? <Flag tone="sky">Away</Flag> : <Flag tone="done">Active</Flag>) },

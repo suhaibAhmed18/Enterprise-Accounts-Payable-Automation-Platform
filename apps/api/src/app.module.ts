@@ -18,6 +18,7 @@ import { Attempts } from './modules/auth/attempts.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { Sessions } from './modules/auth/sessions.js';
+import { DeletingService } from './modules/org/deleting.js';
 import { OrgController, OrgService } from './modules/org/org.controller.js';
 import { PeopleController, PeopleService } from './modules/people/people.controller.js';
 import { ApprovalsController } from './modules/approvals/approvals.controller.js';
@@ -72,6 +73,7 @@ export class AppModule {
         Sessions,
         AuthService,
         OrgService,
+        DeletingService,
         PeopleService,
         AuditService,
         FileStore,

@@ -70,7 +70,7 @@ try {
       await undo(ownerUrl(), Number(values.steps), say);
       break;
     case 'create-admin': await createAdmin(); break;
-    case 'backup': await backup(readConfig(), ownerUrl(), backupDir(), log, say); await prune(backupDir(), say); break;
+    case 'backup': await backup(readConfig(), ownerUrl(), backupDir(), log, say); await prune(ownerUrl(), backupDir(), say); break;
     case 'backup-check': await check(readConfig(), ownerUrl(), backupDir(), say); break;
     case 'backup-every-night': {
       const stop = new AbortController();

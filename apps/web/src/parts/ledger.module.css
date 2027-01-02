@@ -48,6 +48,10 @@
 
 .isOpen,
 .isOpen:hover {
+  /* Words that are paler elsewhere would vanish on this ground. */
+  --soft: var(--white);
+  --line: var(--white);
+
   background: var(--ink);
   color: var(--white);
 }

@@ -28,6 +28,11 @@ it('the page about privacy says what the code does', () => {
   const tidy = files.find((f) => f.name === 'apps/api/src/worker.ts')!.text;
   const sessions = files.find((f) => f.name === 'apps/api/src/modules/auth/sessions.ts')!.text;
   for (const line of ["deleteFrom('mails').where('createdAt', '<', sql<Date>`now() - interval '90 days'`)", "deleteFrom('attempts').where('lastAt', '<', sql<Date>`now() - interval '2 days'`)", "set({ sender: null, subject: null }).where('receivedAt', '<', sql<Date>`now() - interval '90 days'`)", "deleteFrom('absences')"]) expect(tidy).toContain(line);
+  // Invoices go only when somebody chose a time, people only when somebody presses the button, and the backup follows.
+  expect(tidy).toContain('this.deleting.run()');
+  expect(files.find((f) => f.name === 'apps/api/src/modules/org/deleting.ts')!.text).toContain('if (s.keepYears !== null && s.begun)');
+  expect(files.find((f) => f.name === 'apps/api/src/modules/people/people.controller.ts')!.text).toContain('name: `Former colleague ');
+  expect(files.find((f) => f.name === 'apps/api/src/ops/backup.ts')!.text).toContain('await pruneFiles(ownerUrl, dir, say)');
   expect(sessions).toContain('const DAYS = 7;');
   // What it says about encryption: accounts and tax IDs, pages, and backups.
   for (const [file, seal] of [['modules/suppliers/suppliers.service.ts', /taxId: this\.vault\.seal\(/], ['core/files.ts', /lockFile\(/], ['ops/backup.ts', /seal\(dump\.stdout/]] as const) expect(files.find((f) => f.name === `apps/api/src/${file}`)!.text).toMatch(seal);

@@ -102,8 +102,9 @@ export class FileStore {
     return Buffer.from(await res.arrayBuffer());
   }
   async remove(place: string): Promise<void> {
-    if (this.#s3) await this.#s3.fetch(this.url(place), { method: 'DELETE' });
-    else await rm(this.at(place), { force: true });
+    if (!this.#s3) return rm(this.at(place), { force: true });
+    const res = await this.#s3.fetch(this.url(place), { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) throw new Error(`The file storage answered ${res.status}`);
   }
 
   /** Checks, scans and keeps a file, and writes it down. */

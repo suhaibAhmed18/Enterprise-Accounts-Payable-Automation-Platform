@@ -95,7 +95,7 @@ If nobody can sign in any more, `./apex admin` makes a new administrator who can
 
 A backup is made every night at 7:00 UTC, which is 2 or 3 in the morning in New York. Set `BACKUP_HOURS=7,19` for two a day. At worst, you lose what was done since the last one.
 
-- It holds the whole database and every page, encrypted with `MASTER_KEY`. Of the database, every night is kept for two weeks, one a week for two months, and one a month for a year. Each page is kept once, and for as long as you keep the folder.
+- It holds the whole database and every page, encrypted with `MASTER_KEY`. Of the database, every night is kept for two weeks, one a week for two months, and one a month for a year. Each page is kept once. Pages of deleted invoices go when the last copy of the database that names them goes.
 - **Put it on another computer.** Set `BACKUP_FOLDER` to a mounted network disk. User 1000 has to be able to write there.
 - Every Sunday the newest backup is really restored into a database of its own and compared. Settings shows when that last worked, and administrators get a mail when a backup is missing or unusable.
 - `./apex backup` and `./apex check` do both right now.

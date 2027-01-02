@@ -8,6 +8,7 @@ import type { Actor } from '../../core/actor.js';
 import { changedMeanwhile, conflict, invalid, notFound } from '../../core/problem.js';
 import { changes, type Ctx, Work } from '../../core/work.js';
 import { companySignInWorks } from '../sso/works.js';
+import { DeletingService, WAIT_DAYS } from './deleting.js';
 
 const TAKEN: Record<string, string> = {
   companies_code: 'Another company has this code already.',
@@ -22,6 +23,8 @@ export const SettingsBody = z.object({
   passwordSignIn: z.boolean(),
   /** Whom people ask about their data. Left out when it stays as it is. */
   privacyContact: z.preprocess((v) => (v === '' ? null : v), email.nullable()).optional(),
+  /** After how many years finished invoices are deleted. Left out when it stays as it is. */
+  keepYears: z.number().int().min(5, 'Books are kept for five years at least.').max(15).nullable().optional(),
   version: z.number().int().optional(),
 });
 
@@ -30,7 +33,10 @@ export const LATE_HOURS = 30;
 
 @Injectable()
 export class OrgService {
-  constructor(private readonly work: Work) {}
+  constructor(
+    private readonly work: Work,
+    private readonly deleting: DeletingService,
+  ) {}
 
   /** Everything at once. Even a large group has only a few hundred of these. */
   async tree(who: Actor) {
@@ -108,7 +114,19 @@ export class OrgService {
   }
   async settings() {
     const { one: _, updatedAt: __, data: ___, ...rest } = await this.work.read.selectFrom('settings').selectAll().executeTakeFirstOrThrow();
-    return rest;
+    return { ...rest, oldEnough: rest.keepYears === null ? 0 : await this.deleting.oldEnough(rest.keepYears) };
+  }
+  /** Deleting could also hide something. So it never begins at once, and the people who look after the books are told. */
+  private async decideDeleting(ctx: Ctx, who: Actor, before: { keepYears: number | null; deleteFrom: string | null }, years: number | null) {
+    // Keeping them longer, or for ever, takes nothing away from anybody.
+    const sooner = years !== null && (before.keepYears === null || years < before.keepYears);
+    const from = years === null ? null : sooner ? (await sql<{ day: string }>`select (app.today() + ${WAIT_DAYS}::int)::text as day`.execute(ctx.trx)).rows[0]!.day : before.deleteFrom;
+    const readers = await ctx.trx.selectFrom('users as u').select('u.email').where('u.active', '=', true).where((e) => e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'u.id').where('g.role', 'in', ['controller', 'auditor']))).execute();
+    const say = years === null
+      ? [`Invoices are not deleted any more`, `${who.name} decided that finished invoices stay without an end. Until now, they were deleted after ${before.keepYears} years.`]
+      : [`Finished invoices will be deleted after ${years} years`, `${who.name} decided that invoices are deleted ${years} years after the end of the year in which they were finished, with their pages, decisions and comments. ${sooner ? `This begins on ${new Date(`${from}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long' })}. Nobody can bring them back after that. The audit trail stays.\n\nIf you have to keep them longer, for example because of an audit or a lawsuit, talk to ${who.name} before that day.` : `Until now, it was ${before.keepYears} years.`}`];
+    for (const { email: to } of readers) ctx.mail(to, say[0]!, say[1]!);
+    return from;
   }
   async saveSettings(who: Actor, { version, ...body }: z.output<typeof SettingsBody>) {
     who.must('settings.edit', null, 'Only an administrator of all companies can change this.');
@@ -118,7 +136,8 @@ export class OrgService {
       const diff = changes(before, body);
       if (!Object.keys(diff).length) return;
       if (before.passwordSignIn && !body.passwordSignIn && !(await companySignInWorks(ctx.trx))) throw conflict('Nobody could sign in any more. Set up a company account below, switch it on, and sign in with it once as an administrator. Then switch off passwords.');
-      await ctx.trx.updateTable('settings').set({ ...body, version: before.version + 1, updatedAt: new Date() }).execute();
+      const deleteFrom = diff.keepYears ? await this.decideDeleting(ctx, who, before, body.keepYears ?? null) : undefined;
+      await ctx.trx.updateTable('settings').set({ ...body, deleteFrom, version: before.version + 1, updatedAt: new Date() }).execute();
       // Out at once, as when a company account is switched off. Administrators keep their password, see auth.service.ts.
       if (before.passwordSignIn && !body.passwordSignIn) await ctx.trx.deleteFrom('sessions').where('signedInWith', '=', 'password').where((e) => e.not(e.exists(e.selectFrom('grants as g').select('g.role').whereRef('g.userId', '=', 'sessions.userId').where('g.role', '=', 'admin')))).execute();
       ctx.audit({ action: 'settings.changed', entity: 'settings', label: body.name, data: diff });

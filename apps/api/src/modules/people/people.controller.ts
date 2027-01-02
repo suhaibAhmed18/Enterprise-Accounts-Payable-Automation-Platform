@@ -30,7 +30,7 @@ export class PeopleService {
       .selectFrom('users as u')
       .leftJoin('users as m', 'm.id', 'u.managerId')
       .select((e) => [
-        'u.id', 'u.name', 'u.email', 'u.title', 'u.approvalLimit', 'u.managerId', 'm.name as managerName', 'u.conflictReason', 'u.active', 'u.lastSeenAt',
+        'u.id', 'u.name', 'u.email', 'u.title', 'u.approvalLimit', 'u.managerId', 'm.name as managerName', 'u.conflictReason', 'u.active', 'u.removedAt', 'u.lastSeenAt',
         sql<boolean>`u.codes_on_at is not null`.as('codesOn'),
         sql<boolean>`u.password_hash is null and u.last_seen_at is null`.as('invited'),
         grantsOfU.as('grants'),
@@ -109,6 +109,7 @@ export class PeopleService {
         const before = await this.load(ctx.trx, personId);
         // Changing anything about a person of all companies takes somebody of all companies.
         if (!before.grants.some((g) => who.may('people.edit', g.companyId)) && !who.may('people.edit', null)) throw notFound('This person');
+        if (before.removedAt) throw conflict('The details of this person were removed. Add them as a new person.');
         this.mayGrant(who, before.grants, body.grants);
         const { grants, ...fields } = body;
         const diff = changes({ ...before, grants: before.grants.map(named).sort() }, { ...fields, grants: grants.map(named).sort() });
@@ -146,6 +147,7 @@ export class PeopleService {
       const before = await this.load(ctx.trx, personId);
       if (!before.grants.every((g) => who.may('people.edit', g.companyId))) throw before.grants.some((g) => who.may('people.view', g.companyId)) ? forbidden('This person also works for companies that you do not look after.') : notFound('This person');
       if (before.active === active) return;
+      if (before.removedAt) throw conflict('The details of this person were removed. Add them as a new person.');
       await ctx.trx.updateTable('users').set({ active }).where('id', '=', personId).execute();
       if (!active) {
         // Out at once, on every device.
@@ -154,6 +156,23 @@ export class PeopleService {
         await this.keepAnAdmin(ctx);
       }
       ctx.audit({ action: active ? 'person.switched_on' : 'person.switched_off', entity: 'person', entityId: personId, label: before.name });
+    });
+  }
+
+  /** For somebody who left, when nobody has to know any more who it was. What they decided stays, under a name that says nothing. */
+  async removeDetails(who: Actor, personId: string) {
+    await this.work.run(who, async (ctx) => {
+      await ctx.trx.selectFrom('users').select('id').where('id', '=', personId).forUpdate().execute();
+      const person = await this.load(ctx.trx, personId);
+      if (!person.grants.every((g) => who.may('people.edit', g.companyId))) throw person.grants.some((g) => who.may('people.view', g.companyId)) ? forbidden('This person also works for companies that you do not look after.') : notFound('This person');
+      if (person.active) throw conflict('Switch this person off first.');
+      if (person.removedAt) return;
+      const code = personId.slice(-6);
+      for (const table of ['sessions', 'mailTokens', 'recoveryCodes', 'absences', 'identities'] as const) await ctx.trx.deleteFrom(table).where('userId', '=', personId).execute();
+      await ctx.trx.deleteFrom('mails').where('toAddress', '=', person.email).execute();
+      await ctx.trx.updateTable('users').set({ name: `Former colleague ${code}`, email: `${personId}@removed.invalid`, title: null, passwordHash: null, conflictReason: null, approvalLimit: null, managerId: null, codesOnAt: null, codesSecret: null, codesLastStep: null, lastSeenAt: null, removedAt: new Date() }).where('id', '=', personId).execute();
+      // Without the old name. The entries from before keep it, because nobody can change them.
+      ctx.audit({ action: 'person.details_removed', entity: 'person', entityId: personId, label: `Former colleague ${code}` });
     });
   }
 
@@ -231,6 +250,9 @@ export class PeopleController {
   }
   @Put(':id') @Access('people.edit', { fresh: true }) change(@Who() who: Actor, @Param('id', { schema: id }) person: string, @Body({ schema: PersonBody }) body: Person) {
     return this.people.change(who, person, body);
+  }
+  @Post(':id/remove-details') @HttpCode(204) @Access('people.edit', { fresh: true }) async removeDetails(@Who() who: Actor, @Param('id', { schema: id }) person: string) {
+    await this.people.removeDetails(who, person);
   }
   @Post(':id/switch-off') @HttpCode(204) @Access('people.edit', { fresh: true }) async off(@Who() who: Actor, @Param('id', { schema: id }) person: string) {
     await this.people.setActive(who, person, false);

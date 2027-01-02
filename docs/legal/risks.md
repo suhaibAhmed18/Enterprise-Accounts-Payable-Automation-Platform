@@ -11,7 +11,7 @@ Every risk that was found in Apex AP, the most serious first. "The product" says
 | 3 | Promising that the connection to Business Central works, before it ran against a real one | Owner, before the first sale |
 | 4 | Bank accounts and tax IDs of suppliers, and the key that lies beside them | Customer |
 | 5 | It is not clear how far the source code is protected by copyright | Owner and lawyer |
-| 6 | Nothing can be deleted | Owner for a later version, customer until then |
+| 6 | Keeping too long, or too short | Customer |
 | 7 | Taxes on the sale | Owner and tax adviser |
 | 8 | Exports: the software contains encryption and comes with its source code | Owner and lawyer, before anybody outside of the United States gets it |
 | 9 | California privacy law at the customer | Customer |
@@ -75,13 +75,13 @@ Every risk that was found in Apex AP, the most serious first. "The product" says
 
 **Source.** [Copyright and Artificial Intelligence, Part 2](https://www.copyright.gov/ai/Copyright-and-Artificial-Intelligence-Part-2-Copyrightability-Report.pdf), January 2025. The statement that much of the code was written this way comes from the owner.
 
-## 6. Nothing can be deleted
+## 6. Keeping too long, or too short
 
-**What could happen.** People, suppliers, invoices and entries of the audit trail cannot be deleted, and there is no time after which they go. New York asks to dispose of certain data within a reasonable time after it is no longer needed. California wants companies to say how long they keep things and to keep them no longer than they need. In Europe, this alone would be a problem.
+**What could happen.** New York asks to dispose of certain data within a reasonable time after it is no longer needed. California wants companies to say how long they keep things and to keep them no longer than they need. On the other side, invoices that are deleted too early are missing in an audit, and deleting during a lawsuit can be punished.
 
-**The product.** It says so openly, on the page about privacy and in the notes for customers. What nobody needs goes by itself: ended sessions, wrong passwords, text of emails at once and the rest after 90 days, sender and subject of old mails after 90 days, and days away when they are over. The last two are new.
+**The product.** Administrators choose after how many years finished invoices go, five at the least. It begins 30 days later, and finance controllers and auditors get an email before. Pages, decisions and comments go along, and the copies in the backup follow. Details of people who left can be taken out. Nobody can delete a single invoice. Until somebody chooses a time, invoices stay. The audit trail stays without an end, with the names in it. What nobody needs goes by itself: ended sessions, wrong passwords, text of emails at once and the rest after 90 days, sender and subject of old mails after 90 days, and days away when they are over.
 
-**Left.** Build a function that deletes invoices with their pages after a time that the customer sets, and one that replaces the details of people who left. It has to leave the audit trail whole. Owner, before the first customer has data that is old enough, which is about three years after it starts. Until then, tell customers before they buy.
+**Left.** Choose the time together with a tax adviser, and set it to Never as soon as a lawsuit or an audit begins. Customer. Ask the lawyer whether the audit trail needs an end too. Owner.
 
 **Sources.** [899-bb](https://www.nysenate.gov/legislation/laws/GBS/899-BB), [Civil Code 1798.100 and 1798.105](https://cppa.ca.gov/regulations/pdf/ccpa_statute.pdf).
 
@@ -161,7 +161,7 @@ Twenty-three states have such a law, or 24 with Florida. Most of the others leav
 
 **When it matters.** For every company. The Internal Revenue Service wants records for as long as they can matter, in the normal case three years, and up to seven in others. Companies with $10 million or more in assets have to keep the data itself in a form that a computer can read, and not only pictures of it. Somebody who keeps scans instead of paper needs a system that keeps them whole, finds them and shows them legibly.
 
-**The product.** It keeps the page as it arrived with its fingerprint, finds it again, and gives invoices, decisions and the audit trail out as tables. It never deletes one. Backups are really restored each week to see whether they work.
+**The product.** It keeps the page as it arrived with its fingerprint, finds it again, and gives invoices, decisions and the audit trail out as tables. It deletes invoices only after a time that the customer chose, five years at the least. Backups are really restored each week to see whether they work.
 
 **Left.** Keep `MASTER_KEY` safe. Without it, no backup can be read. Ask the tax adviser whether paper may go, and for how long your state wants records. Customer. Nobody examined whether Apex AP fulfills these rules, so do not say that it does. Owner.
 
@@ -199,7 +199,7 @@ Twenty-three states have such a law, or 24 with Florida. Most of the others leav
 
 **When it matters.** As soon as a company there uses it, or people there work with it for such a company. A single user is enough when they work for an establishment there.
 
-**What is missing.** A function that deletes after a time, a notice with the legal basis and the right to complain, a basis for data that goes to the United States, and a contract about processing for support. Requests have to be answered within a month, and authorities told within 72 hours. Cookies need no banner there either, for these reasons: signing in needs its cookie, the page says that it stays for up to seven days, and the colors are remembered only when somebody chooses them and with a note beside it.
+**What is missing.** A notice with the legal basis and the right to complain, a basis for data that goes to the United States, and a contract about processing for support. Requests have to be answered within a month, and authorities told within 72 hours. Cookies need no banner there either, for these reasons: signing in needs its cookie, the page says that it stays for up to seven days, and the colors are remembered only when somebody chooses them and with a note beside it.
 
 **Left.** Do not sell there before this is solved, or write into the license that it is only for the United States. Owner.
 

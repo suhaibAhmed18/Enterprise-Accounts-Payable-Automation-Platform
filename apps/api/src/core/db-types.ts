@@ -282,6 +282,12 @@ export interface Files {
   type: string;
 }
 
+export interface GoneFiles {
+  goneAt: Generated<Timestamp>;
+  place: string;
+  stored: Generated<boolean>;
+}
+
 export interface Grants {
   companyId: string | null;
   role: string;
@@ -508,6 +514,8 @@ export interface Sessions {
 export interface Settings {
   codesRequired: Generated<boolean>;
   data: Generated<Json>;
+  deleteFrom: string | null;
+  keepYears: number | null;
   name: Generated<string>;
   one: Generated<boolean>;
   passwordSignIn: Generated<boolean>;
@@ -594,6 +602,7 @@ export interface Users {
   managerId: string | null;
   name: string;
   passwordHash: string | null;
+  removedAt: Timestamp | null;
   title: string | null;
 }
 
@@ -621,6 +630,7 @@ export interface DB {
   costCenters: CostCenters;
   departments: Departments;
   files: Files;
+  goneFiles: GoneFiles;
   grants: Grants;
   identities: Identities;
   invoiceHands: InvoiceHands;

@@ -12,22 +12,22 @@ You are. Apex AP runs on your server, and you decide what goes in, who sees it, 
 
 | What | Details | Encrypted by the program | How long |
 | :--- | :--- | :--- | :--- |
-| Accounts | Name, work email address, title, roles, limit, manager, reason for two roles, last use, identifier at the company account | Password only as an Argon2id fingerprint, secret for codes with AES-256-GCM | Until you change them. People can be switched off and not deleted |
+| Accounts | Name, work email address, title, roles, limit, manager, reason for two roles, last use, identifier at the company account | Password only as an Argon2id fingerprint, secret for codes with AES-256-GCM | Until you change them. When somebody left, switch them off, and later take their details out |
 | Open sign-ins | Network address, kind of browser, times | Only a fingerprint of the token | 12 hours without use, seven days at most, then erased in the next nights |
 | Wrong passwords | Email address, network address, number of tries | No | Two to three days |
 | Days away | First and last day, stand-in | No | Until the night after |
 | Emails sent by Apex AP | Address, subject, state | No | 90 days. The text is erased once it was sent |
 | Emails with invoices | Sender, subject | No | 90 days. An invoice keeps its sender. The emails themselves stay in your mailbox |
-| Suppliers | Name, address, email address, phone, terms, reason for a block | No | Until you change them. No way to delete them |
+| Suppliers | Name, address, email address, phone, terms, reason for a block | No | Until you change them. With a time for invoices under Settings, suppliers without invoices and orders go too, unless your ERP still has them |
 | Tax IDs and bank accounts of suppliers | The last four digits are shown | Yes, with AES-256-GCM | Until you change them. Old accounts stay, switched off |
-| Calls about bank accounts | Number, person, note, who called | No | No end |
-| Invoices | Everything that was read, lines, amounts, decisions, comments | Bank accounts yes, the rest no | No end. They can be rejected and not deleted |
-| Pages of invoices | The files as they arrived, mostly with a bank account on them | Yes, each with a key of its own. Pages that an older version stored are not | No end |
+| Calls about bank accounts | Number, person, note, who called | No | As long as the supplier |
+| Invoices | Everything that was read, lines, amounts, decisions, comments | Bank accounts yes, the rest no | No end, or 5, 7 or 10 years after the year in which they were finished, as you choose under Settings |
+| Pages of invoices | The files as they arrived, mostly with a bank account on them | Yes, each with a key of its own. Pages that an older version stored are not | As long as the invoice |
 | Audit trail | Who did what, when, from which network address, with old and new values, also of names and email addresses | No, but sealed against changes | No end |
-| Backups | All of this | Yes, as a whole | Database up to about a year, pages without an end |
+| Backups | All of this | Yes, as a whole | Up to about a year. Pages of deleted invoices go when the last copy of the database that names them goes |
 | Logs of the containers | One line for each request without names, and errors | No | Overwritten at 200 MB for each container |
 
-"No end" means that Apex AP has no function that deletes it. If the law or your own rules set a time after which you have to delete something, plan for that before you start, and talk to the seller.
+"No end" means that Apex AP does not delete it. For invoices, you decide that yourself under Settings, and until you do, they stay. The audit trail has no such setting.
 
 ## Before you start
 
@@ -39,7 +39,7 @@ You are. Apex AP runs on your server, and you decide what goes in, who sees it, 
 6. **Tell your employees** before they start. In California, a company that falls under the privacy law has to tell employees and business contacts what it collects at the moment when it does. In New York, employers who monitor email or the use of the internet have to say so in writing when they hire somebody, and have it confirmed. Ask whether the audit trail and the reports about approvers fall under this. In the European Union and the United Kingdom, more applies, see below.
 7. **Write down how you protect the data.** New York asks for a program of safeguards, and Massachusetts for a written one, from everybody who keeps certain data about their residents. The tax ID of a person who works alone can be their Social Security number, and their bank account counts as well.
 8. **Ask your bank about the rules of Nacha.** Companies that send two million or more ACH entries a year have to make account numbers unreadable where they are stored electronically. Apex AP keeps them encrypted, in the records and on the pages. Check the other places where you keep invoices, such as the mailbox and the accounting system.
-9. **Decide how long you keep invoices.** For federal taxes, the Internal Revenue Service names three years in the normal case, and up to seven in others. Your state, your auditors and your contracts can ask for more.
+9. **Decide how long you keep invoices.** For federal taxes, the Internal Revenue Service names three years in the normal case, and up to seven in others. Your state, your auditors and your contracts can ask for more. Then choose it under Settings, Keeping invoices. It begins 30 days later, and finance controllers and auditors get an email. **When there is a lawsuit or an audit, set it to Never first**, because you may not destroy anything then.
 
 ## When somebody asks about their data
 
@@ -60,11 +60,11 @@ Change it under People or Suppliers. The audit trail keeps the old and the new v
 
 ### To delete it
 
-Apex AP does not delete people, suppliers, invoices or entries of the audit trail. Check in this order:
+Nobody can delete a single invoice, and nobody can delete an entry of the audit trail. Both could hide something. Check in this order:
 
 1. **Do you have to keep it?** The laws that give a right to have data deleted have exceptions. California does not ask for it where the data is needed to keep to a law, for security, or for uses inside the company that the person could expect. Invoices, who approved them, and the audit trail usually fall under this while you have to keep your books. Write down which exception you use, and until when.
 2. **What can go now?** Empty the phone number, the email address or the title when nobody needs them any more. Take out the absence. Disconnect the company account, which erases its identifier. Delete the emails in the mailbox for invoices, which Apex AP does not do.
-3. **Somebody who left.** Switch them off. After the time for keeping your books, you can change the name to something like "Former employee 17" and the email address to one that nobody uses. From then on, old decisions show the new name. Do not do this earlier, because then your records no longer say who approved. The audit trail still has the old name, also in the entry about this change.
+3. **Somebody who left.** Switch them off. After the time for keeping your books, open them under People and choose Remove details. Name, email address, title and everything about signing in are erased, and old decisions show "Former colleague". Do not do this earlier, because then your records no longer say who approved. The audit trail still has the name in the entries from before.
 4. **The rest** stays in the audit trail and in backups. Backups of the database go after about a year. Nobody can take single entries out of the audit trail, and whoever does it directly in the database breaks its seal, which the check then shows.
 
 ### The answer
@@ -107,6 +107,6 @@ If a company of your group there uses Apex AP, or people there work with it for 
 
 - You need a legal basis for each use, a record of what you do, and a notice with more in it than `/privacy`, such as the basis, the right to complain and transfers to other countries.
 - The reports show how many decisions each approver made and how long they took. A works council may have a say in that.
-- There is no function that deletes data after a time. Storing it without an end is hard to defend there.
+- Choose a time under Settings, Keeping invoices. Storing invoices without an end is hard to defend there. The audit trail has no end.
 - The server in the United States, and the services that you connect, need a basis for the transfer.
 - The cookies need no banner there either, for the reasons on the page about cookies.

@@ -232,13 +232,32 @@ export function tooOld(names: string[], now: Date): string[] {
   }
   return sorted.filter((n) => !keep.has(n));
 }
-export async function prune(dir: string, say: Say = () => {}): Promise<void> {
+/** Pages of deleted invoices leave the backup once every copy of the database in it is younger than their end. */
+async function pruneFiles(ownerUrl: string, dir: string, say: Say): Promise<void> {
+  const oldest = (await backupsIn(dir)).at(-1);
+  if (!oldest) return;
+  const [, day, h, m, sec] = /^db-(.{10})T(..)(..)(..)$/.exec(oldest)!;
+  const db = await client(ownerUrl);
+  try {
+    // A day more, because a copy shows the moment when it began and not the one in its name.
+    const { rows } = await db.query<{ place: string }>("select place from app.gone_files where not stored and gone_at < $1::timestamptz - interval '1 day'", [`${day}T${h}:${m}:${sec}Z`]);
+    for (const { place } of rows) {
+      await rm(path.join(dir, 'files', ...`${place}.apexbk`.split('/')), { force: true });
+      await db.query('delete from app.gone_files where place = $1', [place]);
+    }
+    if (rows.length) say(`removed ${rows.length} pages of deleted invoices from the backup`);
+  } finally {
+    await db.end();
+  }
+}
+export async function prune(ownerUrl: string, dir: string, say: Say = () => {}): Promise<void> {
   for (const name of tooOld(await backupsIn(dir), new Date())) {
     // First the description: without it the rest does not count as a backup.
     await rm(path.join(dir, `${name}.json`), { force: true });
     await rm(path.join(dir, `${name}.apexbk`), { force: true });
     say(`removed the old backup ${name}`);
   }
+  await pruneFiles(ownerUrl, dir, say);
 }
 
 /** The next of these hours, in UTC. */
@@ -255,7 +274,7 @@ export async function everyNight(config: Config, ownerUrl: string, dir: string, 
     if (signal.aborted) return;
     try {
       await backup(config, ownerUrl, dir, log, say);
-      await prune(dir, say);
+      await prune(ownerUrl, dir, say);
       if (next.getUTCDay() === 0 && next.getUTCHours() === Math.min(...hours)) await check(config, ownerUrl, dir, say);
     } catch (err) {
       log.error({ err: (err as Error).message }, 'the backup failed');

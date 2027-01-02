@@ -129,9 +129,10 @@ export default async function Privacy() {
                   ['Emails from Apex AP', 'Address and subject for 90 days.'],
                   ['Emails with invoices', 'Who wrote and the subject for 90 days in the list of emails. An invoice keeps the address that it came from.'],
                   ['Days away', 'Erased in the night after they are over. The audit trail keeps that they were entered.'],
-                  ['Accounts, suppliers, invoices, comments and decisions', 'As long as the organization keeps them. Apex AP does not erase them by itself. When you leave, an administrator switches your account off, and your name stays with what you decided.'],
+                  ['Invoices, with their pages, comments and decisions', 'As long as the organization decided. It can let Apex AP erase them some years after they were finished, and otherwise they stay without an end. Suppliers that no invoice belongs to any more go with them, except those that the accounting system still has.'],
+                  ['Your account', 'When you leave, an administrator switches it off, and your name stays with what you decided. Later, an administrator can take your details out. Your decisions then stand under "Former colleague".'],
                   ['Audit trail', 'As long as the installation exists. Nobody can change or erase an entry in Apex AP.'],
-                  ['Backups', 'Copies of the database go back about a year. Copies of the pages stay as long as the organization keeps its backups.'],
+                  ['Backups', 'Copies of the database go back about a year. Whatever is erased in Apex AP is gone from them after that time, and so are the copies of its pages.'],
                   ['Technical logs', 'The program writes one line for each request, without names, amounts or addresses. When something breaks, the logs of the server can hold more, such as a network address. Old lines are overwritten when a log is full.'],
                 ]}
               />
