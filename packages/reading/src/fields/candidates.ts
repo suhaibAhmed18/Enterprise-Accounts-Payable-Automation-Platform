@@ -9,6 +9,14 @@ import type { Kind, Label } from './labels.js';
 /** A field with the words it was read from. */
 export interface Value extends Found {
   tokens: Token[];
+  /** How sure it may become at the most, when something speaks against it that a closer look at the same words cannot settle. */
+  most?: number;
+}
+
+/** Something speaks against this value, so a person looks at it, however clearly it can be read. */
+export function doubt(field: Value, most: number): void {
+  field.most = Math.min(field.most ?? 1, most);
+  field.confidence = Math.min(field.confidence, field.most);
 }
 
 export type Values = Partial<Record<FieldName, Value>>;

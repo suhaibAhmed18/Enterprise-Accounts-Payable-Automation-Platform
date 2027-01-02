@@ -20,6 +20,8 @@ const hints = learn(reading, { number: 'INV-10442', dueDate: '2026-04-03' }, hin
 - `billTo` is the name of the billed company only. Phone numbers look like `216-555-0142`. Several printed taxes are added up.
 - `total` is the total of this invoice, not what is left after a deposit and not a balance with earlier invoices.
 - `engine` is `ocr` as soon as one page had to be read from its picture. Only then do words have a confidence.
+- In some typefaces an S looks like a 5, and the recognizer then reads it wrong every time. `ocr/shapes.ts` compares the signs of invoice and order numbers with the amounts and words on the same page, and marks the number as unsure when it looks like the other sign. O and 0 cannot be told apart that way.
+- A total that the other amounts contradict is never sure on a scan.
 - An account number counts as a bank account only beside a routing number or with the word bank. `learn` remembers the place of bank details, never the numbers.
 
 ## Limits

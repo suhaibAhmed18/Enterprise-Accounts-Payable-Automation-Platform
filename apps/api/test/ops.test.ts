@@ -177,7 +177,7 @@ describe('with real data', () => {
       writeFileSync(to, await all(seal(from(await store.get(f)), was.MASTER_KEY)));
     }
     await db.query('update app.files set key = null');
-    await undo(url, 1);
+    await undo(url, Number((await db.query("select count(*) as n from public.apex_migrations where name >= '0011'")).rows[0].n));
     expect((await db.query("select 1 from information_schema.columns where table_name = 'files' and column_name = 'key'")).rowCount).toBe(0);
     const head = (await db.query("select seq::text, encode(hash, 'hex') as hash from app.audit_head")).rows[0];
     const count = async (t: string) => Number((await db.query(`select count(*) as n from app.${t}`)).rows[0].n);

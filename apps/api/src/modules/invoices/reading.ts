@@ -22,6 +22,8 @@ export const READER = Symbol('reader');
 const UNREADABLE = 'This page could not be read by the computer. Please type in what it says.';
 /** From here on a field counts as read. Below, a person compares it with the page. */
 const SURE = 0.8;
+/** How a number is built: "S1361497.001" and "S98.2" are the same, "51361497.001" is not. */
+const patternOf = (number: string) => number.replace(/[a-z]+/gi, 'A').replace(/\d+/g, '9');
 const NEEDED: [field: InvoiceField, name: string][] = [['supplier', 'supplierName'], ['number', 'number'], ['date', 'date'], ['total', 'total'], ['tax', 'tax'], ['subtotal', 'subtotal'], ['freight', 'freight'], ['dueDate', 'dueDate'], ['orderNumber', 'orderNumber'], ['currency', 'currency']];
 
 @Injectable()
@@ -120,6 +122,11 @@ export class ReadingService {
       if (routing && account && (!bank || r!.fields.routingNumber!.confidence < SURE || r!.fields.accountNumber!.confidence < SURE)) unsure.push('bank');
 
       const number = get('number')?.slice(0, 60) ?? null;
+      // A scan can turn an S into a 5, and then it looks perfectly clear. But suppliers number their invoices in the same way each time.
+      if (r?.engine === 'ocr' && number && supplierId && !unsure.includes('number')) {
+        const earlier = await ctx.trx.selectFrom('invoices').select('number').where('supplierId', '=', supplierId).where('id', '<>', invoiceId).where('state', 'in', ['approval', 'posting', 'posted']).where('number', 'is not', null).orderBy('receivedAt', 'desc').limit(8).execute();
+        if (earlier.length >= 3 && !earlier.some((e) => patternOf(e.number!) === patternOf(number))) unsure.push('number');
+      }
       const { words: _, ...kept } = r ?? { words: [] };
       await ctx.trx.updateTable('invoices').set({
         state: 'checks', companyId, supplierId, supplierName: get('supplierName')?.slice(0, 200) ?? null, number, numberKey: number ? numberKey(number) : null,

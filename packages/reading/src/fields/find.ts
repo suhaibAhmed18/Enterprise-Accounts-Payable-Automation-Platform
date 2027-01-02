@@ -2,7 +2,7 @@ import type { PageTokens, Token } from '../layout/tokens.js';
 import type { FieldName, LayoutHints, ReadLine } from '../types.js';
 import { moneyText, parseAmount } from '../values/amount.js';
 import { readBank } from './bank.js';
-import { candidatesFor, choose, readCode, readDate, readTaxId, round, type Candidate, type Values } from './candidates.js';
+import { candidatesFor, choose, doubt, readCode, readDate, readTaxId, round, type Candidate, type Values } from './candidates.js';
 import { contextOf, type Context } from './context.js';
 import { readCurrency } from './currency.js';
 import { applyHints, familiarity, taughtRoles } from './hints.js';
@@ -63,9 +63,13 @@ export function findFields(pages: PageTokens[], options: FindOptions): Findings 
       // "P0-98150" and "lNV-204" begin with PO and INV; nobody numbers anything P0.
       // A scan also shows the O twice, once as a zero.
       field.value = field.value.replace(/^P0O(?=[-\d])|^P0(?=-)/, 'PO').replace(/^[lL1|]NV(?=[-\d])/, 'INV');
-      if (isAmbiguous(field.value) || /^P0O/.test(field.tokens[0]?.text ?? '')) field.confidence = Math.min(field.confidence, 0.65);
+      if (isAmbiguous(field.value) || /^P0O/.test(field.tokens[0]?.text ?? '')) doubt(field, 0.65);
+      // A gap between digits is more often a pale scan than part of the number.
+      if (/\d \d/.test(field.value)) doubt(field, 0.7);
     }
   }
+  // The sum of everything else says something different, so the total or one of them was read wrong.
+  if (context.recognized && totals.agrees === false && fields.total) doubt(fields.total, 0.75);
   settleDates(fields, problems);
   const credit = isCredit(context);
   if (credit && context.recognized) mendSigns(goods, totals);

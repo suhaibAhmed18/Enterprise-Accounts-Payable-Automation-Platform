@@ -261,3 +261,20 @@ describe('accounts', () => {
     expect(await coded(third)).toEqual(['6100', '6100']);
   });
 });
+
+it('compares the number of a scan with how this supplier usually writes it', async () => {
+  const supplier = 'Patterned Supply';
+  await s.supplier(supplier);
+  let n = 0;
+  // Each with its own day and amount, or they would look like the same invoice sent twice.
+  const scan = (number: string, more: object = {}) => { n += 1; const net = `${n * 100}.00`; return s.add({ ...s.good, supplierName: supplier, number, date: `2026-1${n % 2}-0${n}`, dueDate: '2027-02-01', orderNumber: undefined, subtotal: net, tax: `${n * 6}.00`, total: `${n * 106}.00`, lines: [[`Part ${n}`, '1', net]], engine: 'ocr', ...more }); };
+  // The first ones have nothing to be compared with.
+  for (const n of ['S1361497.001', 'S1361512.001', 'S1361599.002']) expect(await s.kinds(await scan(n))).not.toContain('unsure');
+  const odd = await scan('51361700.001');
+  expect(await s.kinds(odd)).toContain('unsure');
+  expect((await s.see(odd)).unsure).toEqual(['number']);
+  // Written as always, or not from a scan at all.
+  expect(await s.kinds(await scan('S1361701.001'))).not.toContain('unsure');
+  expect(await s.kinds(await scan('51361702.001', { engine: 'text' }))).not.toContain('unsure');
+});
+
