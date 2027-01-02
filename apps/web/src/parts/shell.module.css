@@ -72,9 +72,26 @@
   outline-offset: -3px;
 }
 
+.places {
+  position: relative;
+  isolation: isolate;
+}
+
+.places::before {
+  content: '';
+  position: absolute;
+  top: var(--mark-top);
+  left: var(--mark-left);
+  right: var(--mark-right);
+  z-index: -1;
+  height: var(--mark-height);
+  background: var(--white);
+  transition: top 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
 .menu h2 {
-  padding: 22px 12px 5px;
-  font: 400 14px/1.3 var(--body);
+  padding: 20px 12px 5px;
+  font: 500 14px/1.3 var(--body);
   letter-spacing: 0;
   color: #cdd6ff;
 }
@@ -83,27 +100,38 @@
 .me button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  min-height: 43px;
-  padding: 9px 12px;
+  min-height: 42px;
+  padding: 8px 12px;
   font-weight: 500;
+  line-height: 1.25;
   text-decoration: none;
+  transition: color 0.2s, background-color 0.12s;
 }
 
-.menu a:hover,
+.menu a svg,
+.me button svg {
+  flex: none;
+}
+
+.places a:not([aria-current]) svg {
+  opacity: 0.82;
+}
+
+.menu a:not([aria-current]):hover,
 .me button:hover {
   background: rgb(255 255 255 / 0.15);
 }
 
 .menu a[aria-current] {
-  background: var(--white);
   color: var(--cobalt);
   font-weight: 700;
 }
 
 /* How much waits for this person. */
 .count {
+  margin-left: auto;
   min-width: 24px;
   padding: 1px 6px;
   background: var(--white);
@@ -120,9 +148,55 @@
 }
 
 .me {
+  display: grid;
+  gap: 4px;
   margin-top: 22px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 2px solid rgb(255 255 255 / 0.28);
+}
+
+.me .person {
+  --block: var(--white);
+  --letters: var(--cobalt);
+
+  padding: 7px 8px;
+}
+
+.person > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.person b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person small {
+  font-size: 14px;
+  font-weight: 440;
+}
+
+.me .person[aria-current] {
+  --block: var(--cobalt);
+  --letters: var(--white);
+
+  background: var(--white);
+}
+
+.both {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px;
+}
+
+.both > button {
+  gap: 8px;
+  padding-inline: 10px;
+  font-size: 15px;
+  white-space: nowrap;
 }
 
 .main {
@@ -241,7 +315,7 @@
 @media (min-width: 1000px) {
   .app {
     display: grid;
-    grid-template-columns: 178px minmax(0, 1fr);
+    grid-template-columns: 206px minmax(0, 1fr);
   }
 
   .tabs {

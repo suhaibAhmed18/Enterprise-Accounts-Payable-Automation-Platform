@@ -66,14 +66,14 @@ export default function People() {
           rows={list.data.rows}
           idOf={(p) => p.id}
           open={{ id: open, onChange: setOpen, content: (p) => <PersonPanel person={p} roles={rolesOf(p)} /> }}
-          small={(p) => rolesOf(p)[0]}
+          small={(p) => <>{rolesOf(p)[0]}{p.active && (p.invited || p.absence) && <><br /><Flag tone="sky">{p.invited ? 'Invited' : 'Away'}</Flag></>}</>}
           paging={{ page, size: list.data.size, total: list.data.total, onChange: setPage }}
           columns={[
             { key: 'name', label: 'Name', cell: (p) => p.name },
             { key: 'email', label: 'Email address', cell: (p) => (p.removedAt ? 'Removed' : p.email), leave: 3 },
             { key: 'roles', label: 'Roles', cell: (p) => (p.grants.length > 1 ? `${rolesOf(p)[0]} and ${p.grants.length - 1} more` : rolesOf(p)[0]), leave: 2 },
             { key: 'limit', label: 'May approve up to', cell: (p) => (p.approvalLimit ? showMoney(p.approvalLimit) : 'No own limit'), end: true, leave: 3 },
-            { key: 'state', label: 'State', cell: (p) => (!p.active ? <Flag tone="off">Switched off</Flag> : p.invited ? <Flag tone="sky">Invited</Flag> : p.absence ? <Flag tone="sky">Away</Flag> : <Flag tone="done">Active</Flag>) },
+            { key: 'state', label: 'State', cell: (p) => (!p.active ? <Flag tone="off">Switched off</Flag> : p.invited ? <Flag tone="sky">Invited</Flag> : p.absence ? <Flag tone="sky">Away</Flag> : <Flag tone="done">Active</Flag>), leave: 2 },
           ]}
         />
       )}

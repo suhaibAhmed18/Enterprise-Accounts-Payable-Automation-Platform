@@ -16,4 +16,4 @@ export { Tip } from './tip';
 export { Messages, useMessages } from './toast';
 export { DropArea, FileList, type FileRow } from './upload';
 export { Viewer } from './viewer';
-export { useGlide } from './glide';
+export { useGlide, useMark } from './glide';

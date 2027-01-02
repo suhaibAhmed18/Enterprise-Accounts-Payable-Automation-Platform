@@ -5,6 +5,11 @@
   max-width: 1180px;
 }
 
+.second {
+  display: grid;
+  gap: 14px;
+}
+
 .block {
   display: grid;
   align-content: start;

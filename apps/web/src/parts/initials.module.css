@@ -1,0 +1,17 @@
+.initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--block, var(--ink));
+  color: var(--letters, var(--white));
+  font: 900 15px/1 var(--head);
+  letter-spacing: 0;
+}
+
+.large {
+  width: 92px;
+  height: 92px;
+  font-size: 36px;
+}

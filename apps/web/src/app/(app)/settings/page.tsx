@@ -99,6 +99,7 @@ function SettingsForm({ now }: { now: Settings }) {
             <TextField label="Address for privacy questions" optional value={privacyContact} onChange={setPrivacyContact} error={fields.privacyContact} inputMode="email" autoComplete="off" hint={<>Everybody who is signed in sees it on <Link href="/privacy">the page about privacy</Link>. Visitors do not.</>} />
           </div>
         </section>
+        <div className={s.second}>
         <section className={s.block} aria-labelledby="signing-in">
           <h2 id="signing-in">Signing in</h2>
           <div className={s.choices}>
@@ -119,6 +120,7 @@ function SettingsForm({ now }: { now: Settings }) {
               : `Counted from the end of the year in which an invoice was posted or rejected.${keepYears === now.keepYears && now.deleteFrom ? ` ${now.deleteFrom > today ? `Begins on ${sayDay(now.deleteFrom)}.` : 'This happens every night.'} ${now.oldEnough === 0 ? 'No invoice is old enough today.' : `${now.oldEnough} ${now.oldEnough === 1 ? 'invoice is' : 'invoices are'} old enough today.`}` : ''}`}
           />
         </section>
+        </div>
       </div>
       <div className={s.save}>
         <Button look="main" type="submit" busy={busy}>Save settings</Button>

@@ -53,15 +53,22 @@ export default function Reports() {
       {report.isError ? <Failed error={report.error} again={() => void report.refetch()} /> : !r || !t ? <Loading what="the report" /> : t.arrived === 0 ? <Empty title="Nothing arrived in this time">Choose a longer period, or another company.</Empty> : (
         <>
           <dl className={s.numbers}>
-            <div className={`${s.first} lit`}><dt>passed every check at the first try</dt><dd>{t.done ? `${Math.round((t.untouched / t.done) * 100)}%` : 'None yet'}</dd><dd>{t.done ? `${t.untouched} of ${count(t.done, 'approved invoice')}` : 'No invoice was approved in this time'}</dd></div>
+            <div className={`${s.first} lit`}><dt>passed at the first try</dt><dd>{t.done ? `${Math.round((t.untouched / t.done) * 100)}%` : 'None yet'}</dd><dd>{t.done ? `${t.untouched} of ${count(t.done, 'approved invoice')}` : 'No invoice was approved in this time'}</dd></div>
             <div><dt>arrived</dt><dd>{t.arrived.toLocaleString('en-US')}</dd><dd>{showMoney(t.amount)} in US dollars</dd></div>
             <div><dt>until half are approved</dt><dd>{sayHours(t.hoursToApproval)}</dd><dd>and {sayHours(t.hoursToPosted).toLowerCase()} until they are posted</dd></div>
             <div><dt>still open</dt><dd>{t.open.toLocaleString('en-US')}</dd><dd>{count(t.posted, 'invoice')} posted, {t.rejected} rejected</dd></div>
           </dl>
 
+          <div className={s.wide}>
           <Section title="Month by month" aside={<div className={s.measure}><Segments label="Show" value={measure} onChange={(v) => setMeasure(v as 'amount')} options={[{ value: 'amount', label: 'Amount' }, { value: 'arrived', label: 'Number' }]} /></div>}>
             <Columns label={measure === 'amount' ? 'Amount of all invoices by month' : 'Number of invoices by month'} rows={r.months.map((m) => ({ key: m.month, name: sayMonth(m.month), value: Number(m[measure]), say: measure === 'amount' ? short(m.amount) : String(m.arrived), more: `${sayMonth(m.month, true)}: ${count(m.arrived, 'invoice')}, ${showMoney(m.amount)}` }))} />
           </Section>
+            {r.aging.length > 0 && (
+              <Section title="How long open invoices have waited">
+                <Bars label="Open invoices by age" head={['Age', 'Invoices']} rows={r.aging.map((a) => ({ key: a.days, name: AGES[a.days], note: showMoney(a.amount), value: a.invoices, say: String(a.invoices) }))} />
+              </Section>
+            )}
+          </div>
           <div className={s.two}>
             <Section title="What held invoices up">
               {r.kinds.length ? <Bars label="How often each problem came up" head={['Problem', 'How often']} rows={r.kinds.map((k) => ({ key: k.kind, name: k.name, note: [k.hours !== null && `usually solved in ${sayHours(k.hours)}`, k.open > 0 && `${k.open} open now`, k.accepted > 0 && `${k.accepted} accepted`].filter(Boolean).join(', '), value: k.count, say: String(k.count) }))} /> : <p>Nothing did.</p>}
@@ -69,11 +76,6 @@ export default function Reports() {
             <Section title="Largest suppliers">
               <Bars label="Amount by supplier" head={['Supplier', 'Amount']} rows={r.suppliers.slice(0, 10).map((x) => ({ key: x.id, name: x.name, note: `${count(x.invoices, 'invoice')}${x.problems ? `, ${x.problems} with trouble` : ''}`, value: Number(x.amount), say: showMoney(x.amount) }))} />
             </Section>
-            {r.aging.length > 0 && (
-              <Section title="How long open invoices have waited">
-                <Bars label="Open invoices by age" head={['Age', 'Invoices']} rows={r.aging.map((a) => ({ key: a.days, name: AGES[a.days], note: showMoney(a.amount), value: a.invoices, say: String(a.invoices) }))} />
-              </Section>
-            )}
           </div>
           {r.approvers.length > 0 && (
             <Section title="Who decides">

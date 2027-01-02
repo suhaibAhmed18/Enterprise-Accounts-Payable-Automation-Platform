@@ -1,6 +1,6 @@
 'use client';
 import { INVOICE_STATES, showMoney } from '@apex/shared';
-import { Check, Clock, X } from 'lucide-react';
+import { Bell, Check, Clock, Forward, Pencil, RotateCcw, X } from 'lucide-react';
 import Link from 'next/link';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { api } from '@/lib/api';
@@ -9,6 +9,7 @@ import { useSession } from '@/lib/session';
 import { sayAge, useTime } from '@/lib/time';
 import { Button, Confirm, Press } from '@/ui';
 import { CallForm } from '../call-form';
+import { Initials } from '../initials';
 import { Accept, AddSupplier, Approve, Ask, ChooseOrder, ChooseSupplier, Give, Reason, SendAgain } from './dialogs';
 import s from './invoice.module.css';
 import { Journey } from './journey';
@@ -83,10 +84,13 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
       {twin && <Link className={s.link} href={`/invoices/${twin.id}`}>Open the other invoice</Link>}
       {called && <p>{change.calledBy} called {change.calledNumber} and spoke to {change.calledPerson}. {second ? 'Confirm it only if you are convinced.' : 'Now a second person has to confirm it.'}</p>}
       <div className={s.who}>
+        {p.owner.id && <Initials name={mine ? me.name : p.owner.name} />}
+        <div>
         <h3>{mine ? 'You have' : `${p.owner.name} ${p.owner.id ? 'has' : 'should have'}`} had it for {sayAge(p.since)}</h3>
         <p>{p.words.next}</p>
+        </div>
       </div>
-      <Acts items={[[
+      <Acts solve={[
         second && (
           <Confirm key="confirm" tone="coral" trigger={<Button look="main" busy={confirm.busy}>Confirm the new account</Button>} title={`Confirm the account ending ${change.last4}?`} confirm="Confirm the new account" onConfirm={() => void confirm.save()}>
             <p>From now on, invoices of {v.supplierName} with this account pass. You are the second person, so your name stands behind it.</p>
@@ -98,13 +102,12 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
             <p>{v.supplierName} keeps the account on file. This invoice stays on hold until you reject it.</p>
           </Confirm>
         ),
-      ], [
-        !mine && p.owner.id && p.canWork && <Button key="remind" busy={remind.busy} onClick={() => void remind.save()}>Remind {p.owner.name.split(' ')[0]}</Button>,
-        p.canWork && !['approver', 'export'].includes(p.kind) && <Button key="give" onClick={() => setOpen('give')}>Pass to someone else</Button>,
-      ], [
-        edit && !['unsure', 'missing', 'coding', 'sum'].includes(p.kind) && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
-        v.can.reject && !['duplicate', 'supplier_blocked'].includes(p.kind) && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
-      ]]} />
+      ]} other={[
+        !mine && p.owner.id && p.canWork && <Button key="remind" icon={<Bell size={18} />} busy={remind.busy} onClick={() => void remind.save()}>Remind {p.owner.name.split(' ')[0]}</Button>,
+        p.canWork && !['approver', 'export'].includes(p.kind) && <Button key="give" icon={<Forward size={18} />} onClick={() => setOpen('give')}>Pass it on</Button>,
+        edit && !['unsure', 'missing', 'coding', 'sum'].includes(p.kind) && <Button key="edit" icon={<Pencil size={18} />} onClick={onEdit}>Correct it</Button>,
+        v.can.reject && !['duplicate', 'supplier_blocked'].includes(p.kind) && <Button key="reject" icon={<X size={18} />} onClick={() => setOpen('reject')}>Reject it</Button>,
+      ]} />
       {open === 'accept' && <Accept v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'ask' && <Ask v={v} problem={p} tone={p.tone} onClose={close} />}
       {open === 'give' && <Give v={v} problem={p} tone={p.tone} onClose={close} />}
@@ -120,17 +123,17 @@ function Trouble({ v, p, onChoose, onEdit }: { v: Invoice; p: Problem; onChoose:
 }
 
 /**
- * Everything that can be done, in up to three small groups: solve it, hand it on, change or end it. On a phone the most useful step stands
- * at the thumb and stays there, the others stand below the story.
+ * Everything that can be done. First what solves it, the most useful step as a solid block. Below, smaller, what is done with any invoice.
+ * On a phone the first step stands at the thumb and stays there.
  */
-function Acts({ items, first = 1 }: { items: ReactNode[][]; /** How many of the first group stay at the thumb. */ first?: number }) {
-  const [solve = [], ...others] = items.map((g) => g.filter(Boolean)).filter((g) => g.length);
-  if (!solve.length) return null;
+function Acts({ solve, other, first = 1 }: { solve: ReactNode[]; other: ReactNode[]; /** How many of the first ones stay at the thumb. */ first?: number }) {
+  const [steps, rest] = [solve.filter(Boolean), other.filter(Boolean)];
+  if (!steps.length && !rest.length) return null;
   return (
     <div className={s.acts}>
-      {first > 0 && <div className={s.lead}>{solve.slice(0, first)}</div>}
-      {solve.length > first && <div className={s.more}>{solve.slice(first)}</div>}
-      {others.map((g, i) => <div key={i} className={s.more}>{g}</div>)}
+      {first > 0 && steps.length > 0 && <div className={s.lead}>{steps.slice(0, first)}</div>}
+      {steps.length > first && <div className={s.more}>{steps.slice(first)}</div>}
+      {rest.length > 0 && <div className={s.rest}>{rest}</div>}
     </div>
   );
 }
@@ -186,16 +189,16 @@ function Calm({ v, onEdit }: { v: Invoice; onEdit: () => void }) {
       )}
       <Acts
         first={v.can.decide ? 2 : 0}
-        items={[[
+        solve={[
           v.can.decide && <Button key="approve" look="main" onClick={() => setOpen('approve')}>Approve {amount}</Button>,
           v.can.decide && <Button key="refuse" onClick={() => setOpen('refuse')}>Reject invoice</Button>,
-        ], [
-          v.state === 'approval' && v.can.pass && <Button key="pass" onClick={() => setOpen('pass')}>Pass to someone else</Button>,
-        ], [
-          v.can.edit && <Button key="edit" onClick={onEdit}>Correct the invoice</Button>,
-          v.can.reject && !v.can.decide && <Button key="reject" onClick={() => setOpen('reject')}>Reject invoice</Button>,
-          v.can.reopen && <Button key="reopen" onClick={() => setOpen('reopen')}>Open again</Button>,
-        ]]}
+        ]}
+        other={[
+          v.state === 'approval' && v.can.pass && <Button key="pass" icon={<Forward size={18} />} onClick={() => setOpen('pass')}>Pass it on</Button>,
+          v.can.edit && <Button key="edit" icon={<Pencil size={18} />} onClick={onEdit}>Correct it</Button>,
+          v.can.reject && !v.can.decide && <Button key="reject" icon={<X size={18} />} onClick={() => setOpen('reject')}>Reject it</Button>,
+          v.can.reopen && <Button key="reopen" icon={<RotateCcw size={18} />} onClick={() => setOpen('reopen')}>Open again</Button>,
+        ]}
       />
       {open === 'approve' && <Approve v={v} onClose={close} />}
       {open === 'refuse' && <Reason v={v} what="refuse" onClose={close} />}

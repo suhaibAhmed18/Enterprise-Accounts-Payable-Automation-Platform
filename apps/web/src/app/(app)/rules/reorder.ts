@@ -1,6 +1,6 @@
 'use client';
 import { type PointerEvent, useRef, useState } from 'react';
-import { feel } from '@/lib/phone';
+import { feel, ownsTouch } from '@/lib/phone';
 
 /** Moves a row with the pointer. The others make room while it is on its way. The arrows beside it do the same with the keyboard. */
 export function useReorder(onMove: (from: number, to: number) => void) {
@@ -24,6 +24,7 @@ export function useReorder(onMove: (from: number, to: number) => void) {
   return {
     held,
     handle: (index: number) => ({
+      ref: ownsTouch,
       onPointerDown: (e: PointerEvent<HTMLElement>) => {
         const list = e.currentTarget.closest('ol');
         if (e.button !== 0 || !list) return;

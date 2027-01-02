@@ -11,6 +11,7 @@ import { LOOKS, setLook, useLook } from '@/lib/look';
 import { useSession } from '@/lib/session';
 import { useTime } from '@/lib/time';
 import { CodesSetup } from '@/parts/codes-setup';
+import { Initials } from '@/parts/initials';
 import { LegalLinks } from '@/parts/legal-links';
 import { Facts, Failed, Flag, Loading, Page, Section } from '@/parts/page';
 import { Button, Confirm, Segments } from '@/ui';
@@ -34,6 +35,7 @@ export default function Account() {
   return (
     <Page title="Your account" intro="Who you are here, how you sign in, and who stands in for you.">
       <div className={s.you}>
+        <Initials name={me.name} large />
         <Facts
           items={[
             ['Name', me.name],

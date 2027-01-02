@@ -278,3 +278,12 @@ it('compares the number of a scan with how this supplier usually writes it', asy
   expect(await s.kinds(await scan('51361702.001', { engine: 'text' }))).not.toContain('unsure');
 });
 
+it('counts where the invoices are, and only those of the own companies', async () => {
+  const all = await s.marcus.get('invoices/states');
+  for (const [state, n] of Object.entries(all)) expect((await s.marcus.get(`invoices?state=${state}`)).total, state).toBe(n);
+  expect(Object.values(all as Record<string, number>).reduce((a, b) => a + b, 0)).toBe((await s.marcus.get('invoices')).total);
+  const clerk = await s.w.person('Logistics Clerk', [{ role: 'clerk', companyId: s.log }]);
+  expect(await clerk.get('invoices/states')).toEqual(await s.marcus.get(`invoices/states?companyId=${s.log}`));
+  expect((await clerk.send('GET', `invoices/states?companyId=${s.mfg}`)).status).toBe(404);
+});
+

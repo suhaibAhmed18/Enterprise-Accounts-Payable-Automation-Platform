@@ -31,3 +31,13 @@ export function useKeyboardSpace(): void {
     return () => { view.removeEventListener('resize', measure); view.removeEventListener('scroll', measure); };
   }, []);
 }
+
+/**
+ * A ref for what follows a finger. Without it, a browser takes a quick move for the start of a scroll, and spends the next tap on stopping it.
+ * React only listens passively, so this has to be its own listener.
+ */
+export function ownsTouch(el: HTMLElement | null) {
+  const mine = (e: TouchEvent) => e.preventDefault();
+  el?.addEventListener('touchmove', mine, { passive: false });
+  return () => el?.removeEventListener('touchmove', mine);
+}

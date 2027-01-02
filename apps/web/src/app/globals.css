@@ -34,11 +34,17 @@
   --head: 'Red Hat Display Variable', sans-serif;
   --body: 'Red Hat Text Variable', sans-serif;
   --control: 46px;
+  /* Under something that is pressed or can be, on any ground. */
+  --veil: light-dark(rgb(12 20 64 / 0.08), rgb(237 240 255 / 0.1));
 }
 
 /* Dark is chosen by each person, under their name. Every color below carries both values. */
 :root[data-look='dark'] {
   color-scheme: dark;
+}
+
+:root[data-look='dark'] body {
+  font-weight: 400;
 }
 
 :root[data-look='auto'] {
@@ -74,7 +80,7 @@ body {
   min-height: 100dvh;
   background: var(--white);
   color: var(--ink);
-  font: 400 16px/1.45 var(--body);
+  font: 440 16px/1.45 var(--body);
   font-variant-numeric: tabular-nums lining-nums;
 }
 

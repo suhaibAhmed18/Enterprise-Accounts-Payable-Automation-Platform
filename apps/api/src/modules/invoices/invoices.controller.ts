@@ -19,6 +19,10 @@ export class InvoicesController {
   @Get() @Access('invoices.view') list(@Who() who: Actor, @Query({ schema: InvoiceQuery }) q: Body_<typeof InvoiceQuery>) {
     return this.invoices.list(who, q);
   }
+  /** How many there are in each state, for the strip above the list. */
+  @Get('states') @Access('invoices.view') states(@Who() who: Actor, @Query({ schema: InvoiceQuery.pick({ companyId: true }) }) q: { companyId?: string }) {
+    return this.invoices.states(who, q.companyId);
+  }
   @Get('stuck') @Access('invoices.view') stuck(@Who() who: Actor, @Query({ schema: ProblemQuery }) q: Body_<typeof ProblemQuery>) {
     return this.invoices.stuck(who, q);
   }

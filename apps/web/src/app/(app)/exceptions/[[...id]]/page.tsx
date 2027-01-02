@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { type CSSProperties, useRef, useState } from 'react';
 import { useAddress } from '@/lib/address';
 import { api, query } from '@/lib/api';
+import { cx } from '@/lib/cx';
 import { useSession } from '@/lib/session';
 import { sayAge } from '@/lib/time';
 import { GiveMany } from '@/parts/invoice/many';
@@ -26,6 +27,9 @@ interface Stuck {
   totalUsd: string;
   groups: Record<ProblemGroup, number>;
 }
+
+/** What stands in the block. The list below says it in full. */
+const SHORT: Record<ProblemGroup, string> = { amount: 'Amounts', missing: 'Missing', fraud: 'Fraud check', waiting: 'Held up' };
 
 export default function Exceptions() {
   const { id } = useParams<{ id?: string[] }>();
@@ -71,12 +75,11 @@ export default function Exceptions() {
         <div className={q.head}>
           <h1 id="stuck">Stuck invoices</h1>
           <Mini title="Stuck invoices" />
-          <p>{list.data ? <Roll>{`${list.data.total} ${list.data.total === 1 ? 'invoice' : 'invoices'}, ${showMoney(list.data.totalUsd)}`}</Roll> : 'Counting'}</p>
-          <div className={q.groups} role="group" aria-label="Kind of trouble">
-            <Press className={q.group} aria-pressed={group === null} onClick={() => setGroup(null)}>All</Press>
+          <p>{list.data ? <Roll>{`${list.data.total} ${list.data.total === 1 ? 'invoice' : 'invoices'}, ${showMoney(list.data.totalUsd)}`}</Roll> : 'Counting'}{group && <Press className={q.every} onClick={() => setGroup(null)}>Show all</Press>}</p>
+          <div className={q.tiles} role="group" aria-label="Kind of trouble">
             {(Object.keys(GROUPS) as ProblemGroup[]).map((g) => (
-              <Press key={g} className={q.group} aria-pressed={group === g} onClick={() => setGroup(g)}>
-                <span className={q.square} style={tone(g)} aria-hidden="true" /> {GROUPS[g].name} {list.data?.groups[g] ?? ''}
+              <Press key={g} className={cx(q.tile, group && group !== g ? q.resting : 'lit')} style={tone(g)} aria-pressed={group === g} onClick={() => setGroup(group === g ? null : g)}>
+                <b>{list.data?.groups[g] ?? ''}</b> {SHORT[g]}
               </Press>
             ))}
           </div>

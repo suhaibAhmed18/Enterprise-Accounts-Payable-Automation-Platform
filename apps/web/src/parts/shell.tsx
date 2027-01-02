@@ -1,7 +1,7 @@
 'use client';
-import type { Permission } from '@apex/shared';
+import { type Permission, ROLES } from '@apex/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, Moon, ScrollText, Search, Stamp, Sun, TriangleAlert, Truck, Users, WifiOff } from 'lucide-react';
+import { Building2, ChartColumn, ClipboardList, Ellipsis, FileText, Link2, LogOut, Moon, ScrollText, Search, Settings2, Stamp, Sun, TriangleAlert, Truck, Users, WifiOff, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ComponentType, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -11,13 +11,14 @@ import { isDark, setLook, useLook } from '@/lib/look';
 import { useKeyboardSpace, useOnline } from '@/lib/phone';
 import { useSession } from '@/lib/session';
 import { tabsFor } from '@/lib/start';
-import { Press, Sheet } from '@/ui';
+import { Press, Sheet, useMark } from '@/ui';
+import { Initials } from './initials';
 import { Logo } from './logo';
 import { Palette } from './palette';
 import { Pull } from './pull';
 import s from './shell.module.css';
 
-interface Place { href: string; label: string; need: Permission; icon?: ComponentType<{ size?: number; 'aria-hidden'?: 'true' }> }
+interface Place { href: string; label: string; need: Permission; icon: ComponentType<{ size?: number; 'aria-hidden'?: 'true' }> }
 const WORK: Place[] = [
   { href: '/invoices', label: 'Invoices', need: 'invoices.view', icon: FileText },
   { href: '/exceptions', label: 'Exceptions', need: 'invoices.view', icon: TriangleAlert },
@@ -27,12 +28,12 @@ const WORK: Place[] = [
   { href: '/reports', label: 'Reports', need: 'reports.view', icon: ChartColumn },
 ];
 const SETUP: Place[] = [
-  { href: '/rules', label: 'Approval rules', need: 'rules.view' },
+  { href: '/rules', label: 'Approval rules', need: 'rules.view', icon: Workflow },
   { href: '/companies', label: 'Companies', need: 'org.edit', icon: Building2 },
   { href: '/people', label: 'People', need: 'people.edit', icon: Users },
   { href: '/connections', label: 'Connections', need: 'erp.view', icon: Link2 },
   { href: '/audit', label: 'Audit trail', need: 'audit.view', icon: ScrollText },
-  { href: '/settings', label: 'Settings', need: 'settings.edit' },
+  { href: '/settings', label: 'Settings', need: 'settings.edit', icon: Settings2 },
 ];
 
 /** How much waits for this person. The pages behind the numbers keep them fresh. */
@@ -42,6 +43,13 @@ function useWaiting(): Record<string, number> {
   const approvals = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ waiting: unknown[] }>('approvals'), enabled: on, refetchInterval: 60_000 });
   const stuck = useQuery({ queryKey: ['stuck', 'mine'], queryFn: () => api.get<{ total: number }>('invoices/stuck?mine=true&size=1'), enabled: on, refetchInterval: 60_000 });
   return { '/approvals': approvals.data?.waiting.length ?? 0, '/exceptions': stuck.data?.total ?? 0 };
+}
+
+/** The white block behind the place where somebody is slides to the next one. */
+function Places({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLElement>(null);
+  useMark(box, '[aria-current]');
+  return <nav ref={box} className={s.places} aria-label="Main">{children}</nav>;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -65,16 +73,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const links = (list: Place[]) =>
     list
       .filter((l) => can(l.need))
-      .map((l) => (
-        <li key={l.href}>
-          <Link href={l.href} aria-current={here(l.href)} onClick={close}>
-            {l.label} {count(l.href)}
+      .map(({ href, label, icon: Icon }) => (
+        <li key={href}>
+          <Link href={href} aria-current={here(href)} onClick={close}>
+            <Icon size={20} aria-hidden="true" /> {label} {count(href)}
           </Link>
         </li>
       ));
   const everything = (id: string) => (
     <>
-      <nav aria-label="Main">
+      <Places>
         <ul>{links(WORK)}</ul>
         {SETUP.some((l) => can(l.need)) && (
           <>
@@ -82,15 +90,23 @@ export function Shell({ children }: { children: ReactNode }) {
             <ul aria-labelledby={id}>{links(SETUP)}</ul>
           </>
         )}
-      </nav>
+      </Places>
       <div className={s.me}>
-        <Link href="/account" aria-current={here('/account')} onClick={close}>
-          {me.name}
+        <Link href="/account" className={s.person} aria-current={here('/account')} onClick={close}>
+          <Initials name={me.name} />
+          <span>
+            <b>{me.name}</b>
+            <small>{me.grants.length > 1 ? `${me.grants.length} roles` : me.grants[0] ? ROLES[me.grants[0].role].name : 'No role yet'}</small>
+          </span>
         </Link>
-        <Press onClick={() => setLook(isDark(look) ? 'light' : 'dark')}>
-          {look === 'dark' ? 'Light colors' : 'Dark colors'} {look === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
-        </Press>
-        <Press onClick={() => { dropDrafts(); void api.post('auth/sign-out').finally(() => location.assign('/sign-in')); }}>Sign out</Press>
+        <div className={s.both}>
+          <Press onClick={() => setLook(isDark(look) ? 'light' : 'dark')}>
+            {look === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />} {look === 'dark' ? 'Light' : 'Dark'}<span className="hidden-text"> colors</span>
+          </Press>
+          <Press onClick={() => { dropDrafts(); void api.post('auth/sign-out').finally(() => location.assign('/sign-in')); }}>
+            <LogOut size={18} aria-hidden="true" /> Sign out
+          </Press>
+        </div>
       </div>
     </>
   );
@@ -122,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <i className={s.here} style={{ '--at': tabs.findIndex((t) => here(t.href)) < 0 ? tabs.length : tabs.findIndex((t) => here(t.href)), '--of': tabs.length + 1 } as CSSProperties} />
         {tabs.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={here(href)}>
-            <span>{Icon && <Icon size={23} aria-hidden="true" />}{count(href)}</span>
+            <span><Icon size={23} aria-hidden="true" />{count(href)}</span>
             {label}
           </Link>
         ))}
@@ -131,7 +147,7 @@ export function Shell({ children }: { children: ReactNode }) {
           More
         </Press>
       </nav>
-      <Palette open={finding} onOpenChange={setFinding} places={[...WORK, ...SETUP].filter((l) => can(l.need)).concat({ href: '/account', label: 'My account', need: 'org.view' })} />
+      <Palette open={finding} onOpenChange={setFinding} places={[...WORK, ...SETUP].filter((l) => can(l.need)).concat({ href: '/account', label: 'My account', need: 'org.view', icon: Users })} />
       <Sheet title="Apex AP" open={more} onOpenChange={setMore}>
         <div className={s.menu}>{everything('setup-more')}</div>
       </Sheet>

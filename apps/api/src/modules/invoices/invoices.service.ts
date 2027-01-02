@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ACCEPTABLE, type AskBody, explain, FOR_PURCHASING, GROUPS, type InvoiceBody, type InvoiceQuery, numberKey, PROBLEM_KINDS, type ProblemGroup, type ProblemKind, type ProblemQuery, type Words } from '@apex/shared';
+import { ACCEPTABLE, type AskBody, explain, FOR_PURCHASING, GROUPS, type InvoiceBody, type InvoiceQuery, numberKey, PROBLEM_KINDS, type ProblemGroup, type ProblemKind, type ProblemQuery, type Words, type InvoiceState } from '@apex/shared';
 import { type SelectQueryBuilder, sql } from 'kysely';
 import type { z } from 'zod';
 import type { Actor } from '../../core/actor.js';
@@ -98,6 +98,16 @@ export class InvoicesService {
         sql<{ id: string; name: string }[]>`(select jsonb_agg(jsonb_build_object('id', u.id, 'name', u.name) order by u.name) from app.approval_tasks t join app.approval_steps x on x.id = t.step_id and x.state = 'open' join app.approvals a on a.id = x.approval_id and a.state = 'open' join app.users u on u.id = t.user_id where a.invoice_id = i.id and t.state = 'open')`.as('approvers')]).execute() : [];
     const byId = new Map(rows.map((r) => [r.id, { ...r, problems: r.problems ?? [], approvers: r.approvers ?? [] }]));
     return { rows: ids.flatMap((id) => byId.get(id) ?? []), total: sums.reduce((n, s) => n + s.n, 0), page: q.page, size: q.size, totals: Object.fromEntries(sums.filter((s) => s.t !== null).map((s) => [s.currency, s.t!])) as Record<string, string> };
+  }
+
+  async states(who: Actor, companyId?: string): Promise<Partial<Record<InvoiceState, number>>> {
+    if (companyId) who.see('invoices.view', companyId, 'This company');
+    const mine = who.companies('invoices.view');
+    const rows = await this.work.read.selectFrom('invoices as i').select((e) => ['i.state', e.fn.countAll<number>().as('n')])
+      .$if(mine !== 'all', (q) => q.where('i.companyId', 'in', mine.length ? (mine as string[]) : ['00000000-0000-0000-0000-000000000000']))
+      .$if(Boolean(companyId), (q) => q.where('i.companyId', '=', companyId!))
+      .groupBy('i.state').execute();
+    return Object.fromEntries(rows.map((r) => [r.state, r.n]));
   }
 
   /** The invoices that are stuck, the longest wait first. One row for each invoice, with its most important problem. */

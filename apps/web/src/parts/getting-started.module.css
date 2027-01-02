@@ -66,3 +66,58 @@
 .start li[data-is='next'] a {
   font-size: 19px;
 }
+
+/* Wide enough for all five beside each other: the blocks themselves show how far it is. */
+@media (min-width: 1000px) {
+  .start {
+    gap: 14px;
+    padding: 0;
+    background: none;
+  }
+
+  .bar {
+    display: none;
+  }
+
+  .start ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .start li,
+  .start li[data-is='done'] {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    gap: 22px;
+    min-height: 136px;
+    padding: 16px 16px 18px;
+    background: var(--pale);
+    color: var(--ink);
+  }
+
+  .start li > span {
+    border-width: 3px;
+  }
+
+  .start li[data-is='done'] > span {
+    border-color: var(--cobalt);
+  }
+
+  .start li[data-is='next'] {
+    background: var(--ink);
+    color: var(--white);
+  }
+
+  .start li[data-is='next'] > span {
+    border-color: var(--white);
+    background: none;
+  }
+
+  .start li[data-is='next'] p {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+}

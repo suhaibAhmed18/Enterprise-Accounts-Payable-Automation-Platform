@@ -10,6 +10,7 @@ import { sayDay } from '@/lib/dates';
 import { isSmall } from '@/lib/phone';
 import { useSession } from '@/lib/session';
 import { useTime } from '@/lib/time';
+import { Stages } from '@/parts/invoice/stages';
 import { InvoiceWork } from '@/parts/invoice/work';
 import { Filters } from '@/parts/filters';
 import { Ledger } from '@/parts/ledger';
@@ -42,7 +43,7 @@ export default function Invoices() {
   const adding = add === 'yes' && can('invoices.edit');
   const setAdding = (on: boolean) => setAdd(on ? 'yes' : '');
   const list = useQuery({
-    queryKey: ['invoices', search, state, companyId, sort, page],
+    queryKey: ['invoices', 'list', search, state, companyId, sort, page],
     queryFn: () => api.get<Rows<Row> & { totals: Record<string, string> }>(`invoices${query({ search, state: state === 'all' ? null : state, companyId: companyId === 'all' ? null : companyId, sort, page })}`),
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.rows.some((r) => r.state === 'reading') ? 3000 : 60_000),
@@ -58,8 +59,8 @@ export default function Invoices() {
   const mayAdd = can('invoices.edit');
   return (
     <Page title="Invoices" intro="Every supplier invoice, where it is, and who has it." actions={mayAdd && <Button look="main" icon={<Plus size={20} />} onClick={() => setAdding(true)}>Add invoices</Button>}>
-      <Filters set={(state === 'open' ? 0 : 1) + (companyId === 'all' ? 0 : 1)} find={<SearchField label="Find an invoice" value={search} onChange={filter(setSearch)} placeholder="Supplier, number, order or amount" />}>
-        <Select label="Show" value={state} onChange={filter(setState)} options={[{ value: 'open', label: 'Everything open' }, { value: 'all', label: 'All invoices' }, ...Object.entries(INVOICE_STATES).map(([value, label]) => ({ value, label }))]} />
+      <Stages companyId={companyId === 'all' ? null : companyId} value={state} onChange={filter(setState)} />
+      <Filters set={companyId === 'all' ? 0 : 1} find={<SearchField label="Find an invoice" value={search} onChange={filter(setSearch)} placeholder="Supplier, number, order or amount" />}>
         {me.companies.length > 1 && <Select label="Company" value={companyId} onChange={filter(setCompanyId)} options={[{ value: 'all', label: 'All companies' }, ...me.companies.map((c) => ({ value: c.id, label: c.name }))]} />}
         <Select label="Order" value={sort} onChange={filter(setSort)} options={SORTS} />
       </Filters>

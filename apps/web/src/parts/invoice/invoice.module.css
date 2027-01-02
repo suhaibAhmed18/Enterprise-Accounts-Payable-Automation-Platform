@@ -134,14 +134,16 @@
   color: var(--white);
 }
 
+/* The evidence, on a lighter ground than the story around it. */
 .compare {
   width: 100%;
   border-collapse: collapse;
+  background: rgb(255 255 255 / 0.5);
 }
 
 .compare th,
 .compare td {
-  padding: 9px 0 9px 12px;
+  padding: 9px 14px 10px 0;
   text-align: right;
   vertical-align: top;
   overflow-wrap: break-word;
@@ -151,18 +153,20 @@
   max-width: 190px;
 }
 
+
 .compare thead th {
-  padding-top: 0;
+  padding-bottom: 7px;
+  white-space: nowrap;
   font-weight: 500;
   font-size: 14.5px;
 }
 
 .compare tbody tr > * {
-  border-top: 2px solid var(--ink);
+  border-top: 1.5px solid rgb(12 20 64 / 0.3);
 }
 
 .compare th[scope='row'] {
-  padding-left: 0;
+  padding-left: 14px;
   text-align: left;
   font-weight: 500;
 }
@@ -178,11 +182,14 @@
 }
 
 .who {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
   margin-top: auto;
   padding-top: 8px;
 }
 
-/* At the end of the panel. Solve it, hand it on, change or end it: what belongs together stands together. */
+/* At the end of the panel. What solves it is loud, what is done with any invoice is quiet. */
 .acts {
   display: grid;
   gap: 6px;
@@ -193,8 +200,16 @@
   gap: 6px;
 }
 
-.more + .more {
-  margin-top: 6px;
+/* Two in a row, without lines of their own. */
+.rest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 8px;
+}
+
+.rest > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .calm .acts {
@@ -220,6 +235,24 @@
 
 .calm .acts button:hover {
   background-color: var(--pale);
+}
+
+.acts .rest > button {
+  min-height: 44px;
+  padding: 7px 12px;
+  border-color: transparent;
+  background-color: var(--veil);
+  font-size: 15px;
+}
+
+.calm .acts .rest > button {
+  background-color: var(--pale);
+}
+
+.acts .rest > button:hover,
+.calm .acts .rest > button:hover {
+  background-color: var(--ink);
+  color: var(--white);
 }
 
 .acts .lead > button:first-child {
@@ -553,6 +586,7 @@
   .lead {
     gap: 4px;
   }
+
 
   .acts .lead > button:first-child {
     min-height: 50px;

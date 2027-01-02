@@ -55,11 +55,13 @@ export default function Approvals() {
           <h1 id="approvals">Approvals</h1>
           <Mini title="Approvals" />
           <p>{list.data ? (waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'invoice waits' : 'invoices wait'} for you` : 'Nothing waits for you') : 'Counting'}</p>
-          <div className={q.groups} role="group" aria-label="Show">
-            <Press className={q.group} aria-pressed={view === 'waiting'} onClick={() => setView('waiting')}>Waiting {waiting.length}</Press>
-            <Press className={q.group} aria-pressed={view === 'decided'} onClick={() => setView('decided')}>Decided by you</Press>
+          <div className={q.line}>
+            <div className={q.pair} role="group" aria-label="Show">
+              <Press className={q.group} aria-pressed={view === 'waiting'} onClick={() => setView('waiting')}>Waiting {waiting.length}</Press>
+              <Press className={q.group} aria-pressed={view === 'decided'} onClick={() => setView('decided')}>Decided</Press>
+            </div>
+            {view === 'waiting' && waiting.length > 1 && <PickButton picks={picks} />}
           </div>
-          {view === 'waiting' && waiting.length > 1 && <div className={q.line}><PickButton picks={picks} /></div>}
         </div>
         {list.isError ? <Failed error={list.error} again={() => void list.refetch()} /> : !list.data ? <div className={q.wait}><Loading what="approvals" rows={8} /></div> : (
           <>

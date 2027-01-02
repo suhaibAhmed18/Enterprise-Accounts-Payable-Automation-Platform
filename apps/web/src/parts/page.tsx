@@ -1,5 +1,6 @@
 'use client';
 import { ApiError } from '@/lib/api';
+import { cx } from '@/lib/cx';
 import { Button } from '@/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -98,5 +99,5 @@ export function Failed({ error, again }: { error: unknown; again?: () => void })
   );
 }
 
-/** A short word about a state. `tone` carries the meaning of the three panel colors. */
-export const Flag = ({ tone, children }: { tone?: 'sun' | 'coral' | 'sky' | 'done' | 'off'; children: ReactNode }) => <span className={`${s.flag} ${tone ? s[tone] : ''}`}>{children}</span>;
+/** A short word about a state. Only the three colors of trouble make a block of it, and those stay bright in the dark. */
+export const Flag = ({ tone, children }: { tone?: 'sun' | 'coral' | 'sky' | 'done' | 'off'; children: ReactNode }) => <span className={cx(s.flag, tone && tone !== 'done' && s[tone], tone && tone !== 'done' && tone !== 'off' && 'lit')}>{children}</span>;

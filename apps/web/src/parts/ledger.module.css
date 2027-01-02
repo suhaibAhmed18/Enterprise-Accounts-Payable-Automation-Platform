@@ -14,8 +14,15 @@
   padding-block: 8px;
   font-size: 14.5px;
   color: var(--soft);
-  border-bottom: 4px solid var(--ink);
   white-space: nowrap;
+  /* Stays while the rows pass below it. A border would be left behind. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--white);
+  box-shadow: inset 0 -4px var(--ink);
+  font-weight: 500;
+  padding-bottom: 12px;
 }
 
 .ledger > * > tr > .end {
@@ -44,6 +51,25 @@
 
 .opens:hover {
   background: var(--pale);
+}
+
+/* Shows that the row opens, and which one it is. */
+.opens > th {
+  position: relative;
+}
+
+.opens > th::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--cobalt);
+  scale: 1 0;
+  transition: scale 0.16s ease-out;
+}
+
+.opens:hover > th::before {
+  scale: 1 1;
 }
 
 .isOpen,

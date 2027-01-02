@@ -12,17 +12,17 @@ export function Item({ id, href, open, tone, name, value, left, right, picks }: 
   const style = tone ? ({ '--tone': `var(--${tone})` } as CSSProperties) : undefined;
   const inside = (
     <>
-      {picks?.on ? <span className={s.tick} data-on={picks.has(id)} aria-hidden="true"><Check size={16} strokeWidth={4} /></span> : <span className={s.square} aria-hidden="true" />}
+      {picks?.on && <span className={s.tick} data-on={picks.has(id)} aria-hidden="true"><Check size={16} strokeWidth={4} /></span>}
       <b>{name}</b>
-      <span>{value}</span>
+      <span className={s.end}>{value}</span>
       <small>{left}</small>
-      <small>{right}</small>
+      <small className={s.end}>{right}</small>
     </>
   );
   return (
     <li data-id={id}>
       {picks?.on ? (
-        <Press className={s.item} style={style} role="checkbox" aria-checked={picks.has(id)} onClick={() => picks.flip(id)}>{inside}</Press>
+        <Press className={`${s.item} ${s.ticked}`} style={style} role="checkbox" aria-checked={picks.has(id)} onClick={() => picks.flip(id)}>{inside}</Press>
       ) : (
         <Link className={s.item} href={href} scroll={false} aria-current={open ? 'true' : undefined} style={style}>{inside}</Link>
       )}
@@ -45,7 +45,7 @@ export function usePicks(ids: string[]): Picks {
     all: () => setSet(chosen.length === ids.length ? new Set() : new Set(ids)),
   };
 }
-export const PickButton = ({ picks }: { picks: Picks }) => (picks.on ? null : <Button look="quiet" icon={<ListChecks size={20} />} onClick={picks.start}>Select</Button>);
+export const PickButton = ({ picks }: { picks: Picks }) => (picks.on ? null : <Press className={s.pick} onClick={picks.start}><ListChecks size={19} aria-hidden="true" /> Select</Press>);
 
 /** Stands at the end of the list, and on a phone at the thumb, while rows are being ticked. */
 export function PickBar({ picks, total, children }: { picks: Picks; total?: string; children: ReactNode }) {

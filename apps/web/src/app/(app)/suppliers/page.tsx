@@ -42,7 +42,7 @@ export default function Suppliers() {
           rows={rows.data.rows}
           idOf={(r) => r.id}
           open={{ id: open, onChange: setOpen, content: (r) => <SupplierPanel id={r.id} /> }}
-          small={(r) => [r.city, r.state].filter(Boolean).join(', ')}
+          small={(r) => <>{[r.city, r.state].filter(Boolean).join(', ')}{r.bankChange && <><br /><Flag tone="coral">New account to check</Flag></>}{!r.bankChange && r.blockedReason && ', blocked'}</>}
           total={{ label: rows.data.total === 1 ? 'Supplier' : 'Suppliers', value: rows.data.total.toLocaleString('en-US') }}
           paging={{ page, size: rows.data.size, total: rows.data.total, onChange: (p) => { setPage(p); setOpen(null); } }}
           columns={[
@@ -50,7 +50,7 @@ export default function Suppliers() {
             { key: 'city', label: 'City', cell: (r) => [r.city, r.state].filter(Boolean).join(', '), leave: 2 },
             { key: 'email', label: 'Email address', cell: (r) => r.email ?? '', leave: 3 },
             { key: 'bank', label: 'Account on file', cell: (r) => (r.accounts.length ? `ends ${r.accounts.join(', ')}` : 'None'), leave: 2 },
-            { key: 'state', label: 'State', cell: (r) => (r.bankChange ? <Flag tone="coral">New account to check</Flag> : r.blockedReason ? <Flag tone="off">Blocked</Flag> : <Flag tone="done">In use</Flag>) },
+            { key: 'state', label: 'State', cell: (r) => (r.bankChange ? <Flag tone="coral">New account to check</Flag> : r.blockedReason ? <Flag tone="off">Blocked</Flag> : <Flag tone="done">In use</Flag>), leave: 2 },
           ]}
         />
       )}
